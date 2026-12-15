@@ -25,12 +25,71 @@ from pathlib import Path
 from unittest.mock import patch
 
 import assets
+import managed
 import operations
 import plan
 import proof
 import versions
 import workload
 from versions import DEPS, GO, elf, modules, policy, save
+
+
+class SupervisorTest(unittest.TestCase):
+    @patch("managed.time.sleep")
+    def test_register_only_after_one_live_packaged_jvm_is_visible(self, pause):
+        with (
+            patch.object(managed, "supervisors", side_effect=[[], [7, 8], [7], [8]]),
+            patch.object(managed, "started", side_effect=[None, "135"]),
+        ):
+            record = managed.wait_for(managed.supervisor_record, 2)
+        self.assertEqual(record, {"java": 8, "javaStart": "135"})
+        self.assertEqual(pause.call_count, 3)
+
+    def test_absent_or_ambiguous_jvms_never_qualify(self):
+        for pids in ([], [7, 8]):
+            with (
+                self.subTest(pids=pids),
+                patch.object(managed, "supervisors", return_value=pids),
+                patch.object(managed.time, "monotonic", side_effect=[0, 1, 3]),
+                patch.object(managed.time, "sleep"),
+                self.assertRaises(TimeoutError),
+            ):
+                managed.wait_for(managed.supervisor_record, 2)
+
+    def test_cleanup_unrecorded_start_requires_own_live_jvm(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "startup.log").touch()
+            with (
+                patch.multiple(
+                    managed, case=root, home=root / "edge", pid_record=root / "children.json", create=True
+                ),
+                patch.object(managed, "supervisors", side_effect=[[7], [7], []]),
+                patch.object(managed, "started", side_effect=["135", "135", None]),
+                patch.object(managed, "opened", return_value=False),
+                patch.object(managed, "emit"),
+                patch.object(managed.os, "kill") as kill,
+            ):
+                managed.stop()
+                kill.assert_called_once_with(7, managed.signal.SIGTERM)
+
+    def test_cleanup_never_signals_a_reused_or_ambiguous_pid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "startup.log").touch()
+            for pids in ([7, 8], [7]):
+                with (
+                    self.subTest(pids=pids),
+                    patch.multiple(
+                        managed, case=root, home=root / "edge", pid_record=root / "children.json", create=True
+                    ),
+                    patch.object(managed, "supervisors", return_value=pids),
+                    patch.object(managed, "started", side_effect=["135", "136"]),
+                    patch.object(managed.os, "kill") as kill,
+                    self.assertRaises(AssertionError),
+                ):
+                    managed.stop()
+                kill.assert_not_called()
 
 
 class SelectionTest(unittest.TestCase):

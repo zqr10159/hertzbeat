@@ -31,32 +31,6 @@ from pathlib import Path
 from versions import elf, native, sha
 from versions import runtime as inspect_runtime
 
-if not __debug__ or os.getuid() == 0 or os.environ.get("HB_RELEASE_DISPOSABLE") != "1":
-    raise RuntimeError("A disposable unprivileged test environment is required")
-if [name for _, name in socket.if_nameindex()] != ["lo"]:
-    raise RuntimeError("Only the loopback interface may be present")
-os.umask(0o077)
-request = json.load(sys.stdin)
-tag, action = request["tag"], request["action"]
-assert re.fullmatch(r"hb-[a-z0-9-]+", tag)
-case = Path(os.environ["HB_RELEASE_SCRATCH"]) / tag
-assert case.is_dir() and not case.is_symlink()
-home = case / "edge"
-archive = Path(os.environ["HB_RELEASE_COLLECTOR"]).resolve(strict=True)
-arch = os.environ["HB_RELEASE_ARCH"]
-native(arch)
-runtime = Path(f"runtime/linux-{arch}/hertzbeat-otel-runtime")
-pid_record = case / "children.json"
-token = request["token"]
-assert re.fullmatch(r"[a-zA-Z0-9.~_-]{8,4096}", token)
-assert request["recipe"] in (
-    "nginx",
-    "hertzbeat_host_metrics",
-    "hertzbeat_file_logs",
-    "hertzbeat_prometheus",
-    "hertzbeat_hybrid_collector",
-)
-
 
 def emit(**data):
     record = json.dumps(dict(action=action, tag=tag, at=time.time_ns() // 1_000_000, **data))
@@ -107,6 +81,18 @@ def supervisors():
                     yield int(folder.name)
             except OSError:
                 continue
+
+
+def supervisor_record():
+    # The startup script can return before /proc shows a single live JVM.
+    candidates = list(supervisors())
+    if len(candidates) != 1:
+        return None
+    pid = candidates[0]
+    stamp = started(pid)
+    if stamp:
+        return {"java": pid, "javaStart": stamp}
+    return None
 
 
 def opened(port, host="127.0.0.1"):
@@ -196,6 +182,7 @@ def check(pid, old=None):
             return candidates[0]
 
     child = wait_for(ready, 62)
+    assert list(supervisors()) == [pid]
     parent = int(re.search(r"PPid:\s+(\d+)", Path(f"/proc/{child}/status").read_text())[1])
     assert parent == pid and exe(pid).readlink() == home / "java/bin/java"
     assert exe(child).readlink() == home / runtime
@@ -239,6 +226,7 @@ def check(pid, old=None):
 def start():
     prepare()
     assert not list(supervisors())
+    pid_record.unlink(missing_ok=True)
     env = dict(
         HOME=str(home / "home"),
         TMPDIR=str(home / "temp"),
@@ -268,17 +256,25 @@ def start():
             timeout=55,
             check=True,
         )
-    (pid,) = list(supervisors())
-    pid_record.write_text(json.dumps({"java": pid, "javaStart": started(pid)}))
-    check(pid)
+    record = wait_for(supervisor_record, 6)
+    pid_record.write_text(json.dumps(record))
+    check(record["java"])
 
 
 def stop():
+    # A launcher failure can precede PID registration. Never use a port or
+    # process name to choose a target. supervisors() matches this private
+    # installation by both working directory and executable.
+    record = None
     if pid_record.exists():
         record = json.loads(pid_record.read_text())
+    elif (case / "startup.log").is_file():
+        record = supervisor_record()
+    if record:
         pid = record["java"]
-        if pid in list(supervisors()):
-            assert started(pid) == record["javaStart"]
+        current = list(supervisors())
+        if pid in current:
+            assert current == [pid] and record["javaStart"] and started(pid) == record["javaStart"]
             os.kill(pid, signal.SIGTERM)
             wait_for(lambda: not started(pid), 42)
         if "go" in record:
@@ -289,22 +285,49 @@ def stop():
     emit(stopped=True)
 
 
-if action == "start":
-    start()
-elif action == "stop":
-    stop()
-elif action == "reconfigured":
-    record = json.loads(pid_record.read_text())
-    pid, child = record["java"], record["go"]
-    assert pid in list(supervisors()) and started(pid) == record["javaStart"]
-    assert started(child) != record["goStart"]
-    check(pid, child)
-elif action == "recover":
-    record = json.loads(pid_record.read_text())
-    pid, child = record["java"], record["go"]
-    assert pid in list(supervisors()) and started(pid) == record["javaStart"]
-    assert child in set(children(pid)) and started(child) == record["goStart"]
-    os.kill(child, signal.SIGKILL)
-    check(pid, child)
-else:
-    raise ValueError("Unknown lifecycle action")
+if __name__ == "__main__":
+    if not __debug__ or os.getuid() == 0 or os.environ.get("HB_RELEASE_DISPOSABLE") != "1":
+        raise RuntimeError("A disposable unprivileged test environment is required")
+    if [name for _, name in socket.if_nameindex()] != ["lo"]:
+        raise RuntimeError("Only the loopback interface may be present")
+    os.umask(0o077)
+    request = json.load(sys.stdin)
+    tag, action = request["tag"], request["action"]
+    assert re.fullmatch(r"hb-[a-z0-9-]+", tag)
+    case = Path(os.environ["HB_RELEASE_SCRATCH"]) / tag
+    assert case.is_dir() and not case.is_symlink()
+    home = case / "edge"
+    archive = Path(os.environ["HB_RELEASE_COLLECTOR"]).resolve(strict=True)
+    arch = os.environ["HB_RELEASE_ARCH"]
+    native(arch)
+    runtime = Path(f"runtime/linux-{arch}/hertzbeat-otel-runtime")
+    pid_record = case / "children.json"
+    token = request["token"]
+    assert re.fullmatch(r"[a-zA-Z0-9.~_-]{8,4096}", token)
+    assert request["recipe"] in (
+        "nginx",
+        "hertzbeat_host_metrics",
+        "hertzbeat_file_logs",
+        "hertzbeat_prometheus",
+        "hertzbeat_hybrid_collector",
+    )
+
+    if action == "start":
+        start()
+    elif action == "stop":
+        stop()
+    elif action == "reconfigured":
+        record = json.loads(pid_record.read_text())
+        pid, child = record["java"], record["go"]
+        assert pid in list(supervisors()) and started(pid) == record["javaStart"]
+        assert started(child) != record["goStart"]
+        check(pid, child)
+    elif action == "recover":
+        record = json.loads(pid_record.read_text())
+        pid, child = record["java"], record["go"]
+        assert pid in list(supervisors()) and started(pid) == record["javaStart"]
+        assert child in set(children(pid)) and started(child) == record["goStart"]
+        os.kill(child, signal.SIGKILL)
+        check(pid, child)
+    else:
+        raise ValueError("Unknown lifecycle action")
