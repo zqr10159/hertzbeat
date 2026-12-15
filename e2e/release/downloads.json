@@ -2,21 +2,25 @@
   "greptime": {
     "amd64": {
       "url": "https://github.com/GreptimeTeam/greptimedb/releases/download/v1.3.2/greptime-linux-amd64-v1.3.2.tar.gz",
-      "sha256": "c6016651aefaf07ace75e8baa7dbee9e958848109ababfeba1a6e0e3b782892e"
+      "sha256": "c6016651aefaf07ace75e8baa7dbee9e958848109ababfeba1a6e0e3b782892e",
+      "executableSha256": "e0736fa6605ebbce5656a2ead2660d0d2fd755d1be32e40d08777c090492a869"
     },
     "arm64": {
       "url": "https://github.com/GreptimeTeam/greptimedb/releases/download/v1.3.2/greptime-linux-arm64-v1.3.2.tar.gz",
-      "sha256": "510eabdf9915ee64b1a1c3c4e9f88f6b60544ba4cd2186a603ba1ad59d8226fb"
+      "sha256": "510eabdf9915ee64b1a1c3c4e9f88f6b60544ba4cd2186a603ba1ad59d8226fb",
+      "executableSha256": "effd05b1558f72baac32ac6b4100b8c3c4b84067d490bedcdd8ecafa9ea0f6d5"
     }
   },
   "contrib": {
     "amd64": {
       "url": "https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v0.167.0/otelcol-contrib_0.167.0_linux_amd64.tar.gz",
-      "sha256": "d18d46290e760f6bdd3bed1a5d867e3431609532f429976d70082f37418872b8"
+      "sha256": "d18d46290e760f6bdd3bed1a5d867e3431609532f429976d70082f37418872b8",
+      "executableSha256": "febca994f386b476fc8548931f7b0fc1947a6b4f112496af029de0db37d37cc5"
     },
     "arm64": {
       "url": "https://github.com/open-telemetry/opentelemetry-collector-releases/releases/download/v0.167.0/otelcol-contrib_0.167.0_linux_arm64.tar.gz",
-      "sha256": "2d5c09d39b8bfb3d5d86c6d5646388ffbd59c08262129e1efa0e24a969ee14ad"
+      "sha256": "2d5c09d39b8bfb3d5d86c6d5646388ffbd59c08262129e1efa0e24a969ee14ad",
+      "executableSha256": "4534adbf7807137c562b7aae66ea453aae2a5b9149d9ba67bc2d860fbc3cca40"
     }
   },
   "go": {
@@ -52,13 +56,15 @@
   "pwsh": {
     "arm64": {
       "url": "https://github.com/PowerShell/PowerShell/releases/download/v7.7.1/powershell-7.7.1-linux-arm64.tar.gz",
-      "sha256": "e406d329edfec0a7c14b97acfce69c58365a4c709c8b682f1b4f71c0988d8ea1"
+      "sha256": "e406d329edfec0a7c14b97acfce69c58365a4c709c8b682f1b4f71c0988d8ea1",
+      "executableSha256": "5ce7e0ff2c19192b4b3a7b8c6161d9e77ae97dca81f463e955cb7c2fcfa8df56"
     }
   },
   "vector": {
     "arm64": {
       "url": "https://github.com/vectordotdev/vector/releases/download/v0.64.0/vector-0.64.0-aarch64-unknown-linux-gnu.tar.gz",
-      "sha256": "608693a8282198e7949cda0b3ac4ed0a81442dfc38e0271e71f384f10351d2e2"
+      "sha256": "608693a8282198e7949cda0b3ac4ed0a81442dfc38e0271e71f384f10351d2e2",
+      "executableSha256": "374e04bbbe7e67c546b6ab03ac46224a9d761c159293c368988bd11858a9597b"
     }
   },
   "java-agent": {
@@ -70,7 +76,8 @@
   "logstash": {
     "arm64": {
       "url": "https://artifacts.elastic.co/downloads/logstash/logstash-9.6.0-linux-aarch64.tar.gz",
-      "sha512": "aba5a0f303abdd188d01f58c325c3bbad6baaf778ed377a185cbf72489c0dc0dec0456150695565cf02cc0ce650c07c80b4e607e4ba6699d554ae8c29e56fa99"
+      "sha512": "aba5a0f303abdd188d01f58c325c3bbad6baaf778ed377a185cbf72489c0dc0dec0456150695565cf02cc0ce650c07c80b4e607e4ba6699d554ae8c29e56fa99",
+      "executableSha256": "2e4c2fdce6f45af4e637564128a66a03ceeb539971df3ffec791a9588552de67"
     }
   },
   "php-extension": {
@@ -82,19 +89,22 @@
   "fluent-bit": {
     "arm64": {
       "url": "https://packages.fluentbit.io/ubuntu/noble/pool/main/f/fluent-bit/fluent-bit_5.2.2_arm64.deb",
-      "sha256": "653d85b26e5a96fcfd48a7dcda4919b60125634f625d117dcf48809aa5233e3a"
+      "sha256": "653d85b26e5a96fcfd48a7dcda4919b60125634f625d117dcf48809aa5233e3a",
+      "executableSha256": "278a51b510e1c4531694f05c10d290160bc6249766939b2cc3b6e751fa3d4f9f"
     }
   },
   "fluentd": {
     "arm64": {
       "url": "https://packages.treasuredata.com/lts/6/ubuntu/noble/pool/contrib/f/fluent-package/fluent-package_6.0.6-1_arm64.deb",
-      "sha256": "1562e5b5c2a08612973cb587b2841532a19db43026a87ad00882de153e30a29c"
+      "sha256": "1562e5b5c2a08612973cb587b2841532a19db43026a87ad00882de153e30a29c",
+      "executableSha256": "91226d27db803b1f90d1897cf8a39983b7b4e09466c4c666dda63665799cf954"
     }
   },
   "nginx": {
     "arm64": {
       "url": "https://ports.ubuntu.com/ubuntu-ports/pool/main/n/nginx/nginx_1.24.0-2ubuntu7.23_arm64.deb",
-      "sha256": "43e7c2e2d6cc4ac46fed1c5e5565c35ee74c7228b3c843befa791ee790174b7c"
+      "sha256": "43e7c2e2d6cc4ac46fed1c5e5565c35ee74c7228b3c843befa791ee790174b7c",
+      "executableSha256": "427436d01de501641e18766a5cb9b9caf377e69e6bfe9eed3cda24b88ba85ef0"
     }
   },
   "libpq5": {
@@ -116,11 +126,13 @@
   "jre": {
     "arm64": {
       "url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_aarch64_linux_hotspot_25.0.5.1_2.tar.gz",
-      "sha256": "c6161dcfb365024fbfbcda265343d562d6f821c78dd8e7aeaeaf294893f6ff8b"
+      "sha256": "c6161dcfb365024fbfbcda265343d562d6f821c78dd8e7aeaeaf294893f6ff8b",
+      "executableSha256": "e9604e335c21e3ae23be9f2657fddcf64d1e34af6cdef171d08dfb011c6cde9e"
     },
     "amd64": {
       "url": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jre_x64_linux_hotspot_25.0.5.1_2.tar.gz",
-      "sha256": "2edef9e4f81ec5ee426d023336d4cfbd7b4644e99884e7a73a6a867b70b17acf"
+      "sha256": "2edef9e4f81ec5ee426d023336d4cfbd7b4644e99884e7a73a6a867b70b17acf",
+      "executableSha256": "351ef0d22edde660c5b278e5bb9f2a3c774b51e37e7cba68f6527e04128c1c96"
     }
   },
   "grpc-extension": {

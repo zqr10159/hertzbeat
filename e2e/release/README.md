@@ -43,6 +43,14 @@ Its unexecuted matrix is a test plan. Only `proof.py aggregate` reads the
 actual evidence. It checks each job against the native build artifact and
 reports missing, mismatched, skipped and incomplete evidence.
 
+For GreptimeDB, the embedded JRE, Contrib and the standalone Linux tools,
+`downloads.json` records both the archive checksum and the SHA-256 of the
+executable in that archive. When updating a release, check the official
+archive digest first, then hash its executable for each supported CPU.
+The evidence reader compares the process to this second checksum and
+checks SDK and agent versions separately. Reading an archive on another
+CPU provides no runtime evidence for that architecture.
+
 ## Scope
 
 M, L and T mean metrics, logs and traces. Each active case runs twice with

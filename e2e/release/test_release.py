@@ -130,6 +130,28 @@ export OTEL_RESOURCE_ATTRIBUTES='service.namespace=orders,deployment.environment
             if arch == "amd64":
                 self.assertNotIn(group, {"logs", "relay", "cpp", "rust", "ruby", "swift", "elixir"})
 
+    def test_native_executables_are_bound_to_the_archived_artifacts(self):
+        for name in (
+            "greptime",
+            "contrib",
+            "jre",
+            "nginx",
+            "fluent-bit",
+            "fluentd",
+            "pwsh",
+            "logstash",
+            "vector",
+        ):
+            for arch, item in assets.LOCK[name].items():
+                with self.subTest(name=name, arch=arch):
+                    self.assertRegex(item["executableSha256"], r"^[a-f0-9]{64}$")
+                    self.assertNotEqual(item["executableSha256"], item.get("sha256"))
+                    other = "amd64" if arch == "arm64" else "arm64"
+                    if other in assets.LOCK[name]:
+                        self.assertNotEqual(
+                            item["executableSha256"], assets.pin(name, other)["executableSha256"]
+                        )
+
     def test_missing_architecture_transport_or_restart_is_not_inherited(self):
         results = {
             ("arm64", "file"): "passed",
@@ -181,12 +203,72 @@ class EvidenceTest(unittest.TestCase):
         self.base = Path(directory.name)
         self.tags = ["hb-12345678-001", "hb-12345678-002"]
 
+    def test_service_processes_must_match_the_greptime_and_bundled_jre_executables(self):
+        identity = {k: "test" for k in ("sha", "source", "required", "runner", "machine")}
+        identity["arch"] = "arm64"
+        build = {**identity, "index": "app"}
+        service = {
+            "greptime": versions.GREPTIME,
+            "index": build["index"],
+            "greptimeSHA256": assets.pin("greptime", "arm64")["executableSha256"],
+            "managerJavaSHA256": assets.pin("jre", "arm64")["executableSha256"],
+        }
+        save(self.base / "source.json", identity)
+        save(self.base / "downloads.json", assets.expected("arm64", "critical"))
+        save(self.base / "inventory.json", plan.browser_cases())
+        with patch.object(proof, "catalog_gaps", return_value=[]):
+            save(self.base / "services.json", service)
+            proof.check_installation(self.base, build, "critical")
+            for key in ("greptimeSHA256", "managerJavaSHA256"):
+                save(self.base / "services.json", {**service, key: "f" * 64})
+                with self.subTest(field=key), self.assertRaises(ValueError):
+                    proof.check_installation(self.base, build, "critical")
+
+    def test_contrib_rejects_plausible_but_unverified_process_digests(self):
+        tag = self.tags[0]
+        route = next(r for r in plan.ROUTES if r.source == "opentelemetry_collector")
+        save(self.base / f"{tag}-send-http.json", {"wire": "http"})
+
+        def verify(digest):
+            proc = {"pid": 8, "exe": "otelcol-contrib", "hasRelayToken": True, "sha256": digest}
+            save(self.base / f"{tag}-contrib.json", proc)
+            proof.validate_client(self.base, tag, "contrib-http", "arm64", route, set())
+
+        pin = assets.pin("contrib", "arm64")
+        verify(pin["executableSha256"])
+        for wrong in ("0" * 64, pin["sha256"], assets.pin("contrib", "amd64")["executableSha256"]):
+            with self.subTest(digest=wrong), self.assertRaises(ValueError):
+                verify(wrong)
+
+    def test_recorded_versions_must_match_the_actual_guide_and_architecture(self):
+        dotnet = {"agent": "1.20.0", "runtime": "Microsoft.AspNetCore.App 10.0.16"}
+        proof.check_versions("dotnet", "arm64", "http", dotnet)
+        for framework, changed in [
+            ("dotnet", {**dotnet, "agent": "0.0.1"}),
+            ("go", {"runtime": "go version go1.27.5 linux/amd64", "modules": []}),
+            ("swift", {"runtime": "Swift version 6.4.3", "sdk": "2.0.0"}),
+            ("java", {"runtime": 'openjdk version "25.0.5.1"', "agent": "2.34.0", "agentSHA256": "0" * 64}),
+            ("django", {"runtime": "Python 3.12.3", "opentelemetry-distro": "1.0.0"}),
+        ]:
+            with self.subTest(framework=framework), self.assertRaises(ValueError):
+                proof.check_versions(framework, "arm64", "http", changed)
+
+    def test_order_scope_only_adds_the_log_uid_to_the_original_record(self):
+        batch = {"records": [{"spanId": "ab", "traceId": "def", "logId": "ghi"}], "go": 12}
+        original = {"records": [{"spanId": "ab", "traceId": "def"}], "go": 12}
+        operations.check_order_source(batch, original)
+        for field in ("spanId", "traceId"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                modified = deepcopy(original)
+                modified["records"][0][field] = "other"
+                operations.check_order_source(batch, modified)
+
     def test_nginx_needs_the_exact_post_start_access_line_once(self):
         tag = self.tags[0]
         route = next(r for r in plan.ROUTES if r.source == "nginx")
         before = f'client "GET /{tag}-before HTTP/1.1" 204 0'
         access = f'client "GET /{tag}-access HTTP/1.1" 204 0'
-        process = {"pid": 11, "exe": "nginx", "sha256": "a" * 64}
+        process = {"pid": 11, "exe": "nginx", "sha256": assets.pin("nginx", "arm64")["executableSha256"]}
         save(self.base / f"{tag}-nginx.json", process)
         save(self.base / f"{tag}-requests.json", {"before": before, "access": access})
 
@@ -208,7 +290,42 @@ class EvidenceTest(unittest.TestCase):
         trace_id = "3" * 32
         save(self.base / f"{tag}-traces-explore.json", {"sample": {"traceId": trace_id}})
         matches = [("traces", tag), ("metrics", tag)]
-        for framework in ("java", "spring", "node", "express", "dotnet", "flask", "django", "go"):
+        java = {
+            "runtime": 'openjdk version "25.0.5.1"',
+            "agent": "2.34.0",
+            "agentSHA256": assets.pin("java-agent", "arm64")["sha256"],
+        }
+        node = {
+            "runtime": "v22.24.0",
+            "express": "5.3.0",
+            "@opentelemetry/api": "1.10.0",
+            "@opentelemetry/auto-instrumentations-node": "0.84.1",
+        }
+        python = {
+            "runtime": "Python 3.12.3",
+            "opentelemetry-distro": "0.64b0",
+            "opentelemetry-exporter-otlp": "1.43.0",
+            "opentelemetry-instrumentation-logging": "0.64b0",
+        }
+        clients = {
+            "java": java,
+            "spring": java,
+            "node": node,
+            "express": node,
+            "dotnet": {"agent": "1.20.0", "runtime": "Microsoft.AspNetCore.App 10.0.16"},
+            "django": {**python, "django": "5.2.20"},
+            "flask": {**python, "flask": "3.1.3"},
+            "go": {
+                "value": 303,
+                "runtime": f"go version go{GO} linux/arm64",
+                "modules": [
+                    "go.opentelemetry.io/otel" + path + "@v1.48.0"
+                    for path in ("", "/sdk", "/sdk/metric", "/sdk/log")
+                ]
+                + ["go.opentelemetry.io/contrib/exporters/autoexport@v0.73.0"],
+            },
+        }
+        for framework, versions_seen in clients.items():
             case = framework + "-grpc"
             route = next(r for r in plan.ROUTES if case in r.cases)
             client = {
@@ -217,7 +334,7 @@ class EvidenceTest(unittest.TestCase):
                 "framework": framework,
                 "protocol": "grpc",
                 "traceId": trace_id,
-                "versions": {"value": 303} if framework == "go" else {"agent": "test"},
+                "versions": versions_seen,
             }
             save(self.base / f"{tag}-runtime.json", client)
             if route.source == "go":

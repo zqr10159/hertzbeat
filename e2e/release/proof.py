@@ -27,6 +27,7 @@ from urllib.parse import parse_qs, urlparse
 
 import assets
 import operations
+import sdk
 from plan import (
     CONTRIB,
     DIRECT,
@@ -219,13 +220,78 @@ def validate_process(files, arch, build):
     return children
 
 
-def validate_relay(proof, tag):
+def executable(name, arch):
+    return assets.pin(name, arch)["executableSha256"]
+
+
+def check_versions(framework, arch, wire, versions):
+    """Check the versions measured inside the actual process or installed client."""
+    runtime = versions.get("runtime", "")
+    if framework in sdk.SDK:
+        valid = sdk.VERSIONS[framework] in runtime and versions.get("sdk") == sdk.SDK[framework]
+    elif framework == "dotnet":
+        valid = runtime == "Microsoft.AspNetCore.App 10.0.16" and versions.get("agent") == "1.20.0"
+    elif framework in {"java", "spring"}:
+        valid = (
+            runtime.startswith('openjdk version "25.0.5.1"')
+            and versions.get("agent") == "2.34.0"
+            and versions.get("agentSHA256") == assets.pin("java-agent", arch)["sha256"]
+        )
+    elif framework in {"node", "express"}:
+        valid = (
+            runtime == "v22.24.0"
+            and versions.get("express") == "5.3.0"
+            and versions.get("@opentelemetry/api") == "1.10.0"
+            and versions.get("@opentelemetry/auto-instrumentations-node") == "0.84.1"
+        )
+    elif framework == "go":
+        valid = runtime == f"go version go{GO} linux/{arch}" and versions.get("modules") == [
+            "go.opentelemetry.io/otel@v1.48.0",
+            "go.opentelemetry.io/otel/sdk@v1.48.0",
+            "go.opentelemetry.io/otel/sdk/metric@v1.48.0",
+            "go.opentelemetry.io/otel/sdk/log@v1.48.0",
+            "go.opentelemetry.io/contrib/exporters/autoexport@v0.73.0",
+        ]
+    elif framework in {"django", "flask"}:
+        pins = dict(
+            re.findall(
+                r"^([\w.-]+)==([\w.-]+)",
+                Path(__file__).with_name("python-preview.txt").read_text().lower(),
+                re.MULTILINE,
+            )
+        )
+        packages = (
+            framework,
+            "opentelemetry-distro",
+            "opentelemetry-exporter-otlp",
+            "opentelemetry-instrumentation-logging",
+        )
+        valid = runtime.startswith("Python 3.12.") and all(versions.get(n) == pins[n] for n in packages)
+    elif framework in {"php", "laravel"}:
+        deps = versions.get("packages", {})
+        plugin = "open-telemetry/opentelemetry-auto-"
+        valid = (
+            runtime.endswith(" 1.5.0")
+            and deps.get("open-telemetry/sdk") == "1.19.0"
+            and (wire != "grpc" or deps.get("grpc/grpc") == "1.86.0")
+            and (
+                deps.get(plugin + "psr18") == "1.5.0"
+                if framework == "php"
+                else deps.get(plugin + "laravel") == "1.12.0" and deps.get("laravel/framework") == "13.47.0"
+            )
+        )
+    else:
+        valid = False
+    require(valid, "Different runtime or instrumentation version")
+
+
+def validate_relay(proof, tag, arch):
     p = load(proof / (tag + "-contrib.json"))
     require(
         p["pid"] > 0
         and p["exe"] == "otelcol-contrib"
         and p["hasRelayToken"] is True
-        and re.fullmatch(r"[0-9a-f]{64}", p["sha256"]),
+        and p["sha256"] == executable("contrib", arch),
         "Missing authenticated Contrib process",
     )
 
@@ -234,10 +300,10 @@ def validate_client(proof, tag, case, arch, route, matches):
     def fact(key):
         return load(proof / f"{tag}-{key}.json")
 
-    def process(key, executable):
+    def process(key, name, artifact):
         p = fact(key)
         require(
-            p["pid"] > 0 and p["exe"] == executable and re.fullmatch("[a-f0-9]{64}", p["sha256"]),
+            p["pid"] > 0 and p["exe"] == name and p["sha256"] == executable(artifact, arch),
             "Missing client executable evidence",
         )
         return p["pid"]
@@ -253,6 +319,7 @@ def validate_client(proof, tag, case, arch, route, matches):
             and client["protocol"] == ("grpc" if wire == "grpc" else "http/protobuf"),
             "Wrong SDK or transport",
         )
+        check_versions(client["framework"], arch, wire, client["versions"])
         trace_ids = set()
         for signal, prefix in matches:
             sample = load(proof / (prefix + "-" + signal + "-explore.json"))["sample"]
@@ -283,25 +350,28 @@ def validate_client(proof, tag, case, arch, route, matches):
             "Broken trace correlation",
         )
     if route.path == CONTRIB:
-        validate_relay(proof, tag)
+        validate_relay(proof, tag, arch)
         if route.source == "opentelemetry_collector":
             require(fact("send-" + wire)["wire"] == wire, "Wrong Contrib transport")
         if route.source == "logstash":
-            process("jvm", "java")
+            process("jvm", "java", "logstash")
         if route.source in ("fluentd", "fluent_bit"):
-            process("sender", "ruby" if route.source == "fluentd" else "fluent-bit")
+            process(
+                "sender", "ruby" if route.source == "fluentd" else "fluent-bit", route.source.replace("_", "-")
+            )
             require(len(fact("cursor")["rows"]) == 2, "Inconsistent log delivery")
     if case.startswith("quick-"):
         require("v0.167.0" in fact("telemetrygen")["module"], "Wrong telemetrygen")
     if case == "powershell":
         require(
             fact("native")["version"] == {"version": "7.7.1", "linux": True, "arch": "Arm64"}
+            and fact("native")["sha256"] == executable("pwsh", arch)
             and fact("first-point")
             and fact("second-point"),
             "Missing Linux process measurements",
         )
     if case == "nginx":
-        process("nginx", "nginx")
+        process("nginx", "nginx", "nginx")
         sent = fact("requests")
         rows = fact("received-logs-sql")["rows"]
         require(
@@ -312,7 +382,10 @@ def validate_client(proof, tag, case, arch, route, matches):
             "Missing, unrelated or duplicated NGINX access line",
         )
     if case == "vector":
-        require(process("vector1", "vector") != process("vector2", "vector"), "No Vector restart")
+        require(
+            process("vector1", "vector", "vector") != process("vector2", "vector", "vector"),
+            "No Vector restart",
+        )
         lines = [json.loads(r["body"])["message"] for r in fact("offset-final")["rows"]]
         require(
             sorted(lines) == [tag + "-offline", tag + "-resumed", tag + "-start"]
@@ -616,7 +689,7 @@ def validate_round(root, case, tag, arch, build):
             egress["recipe"] == "opentelemetry_collector" and "configure_exporter" in egress["hashes"],
             "Wrong outbound guide",
         )
-        validate_relay(proof, tag + "-egress")
+        validate_relay(proof, tag + "-egress", arch)
     if case in ("swift", "swift-external"):
         client = load(proof / (tag + "-runtime.json"))
         pin = load(Path(__file__).with_name("examples.json"))["swift"]["anonymous" if external else "example"]
@@ -788,8 +861,9 @@ def check_installation(folder, build, group):
     require(
         service["greptime"] == GREPTIME
         and service["index"] == build["index"]
-        and all(re.fullmatch("[a-f0-9]{64}", service[key]) for key in ("greptimeSHA256", "managerJavaSHA256")),
-        "Different database or web build",
+        and service["greptimeSHA256"] == executable("greptime", build["arch"])
+        and service["managerJavaSHA256"] == executable("jre", build["arch"]),
+        "Different database, Java executable or web build",
     )
     require(not catalog_gaps(service), "Unaccounted catalog")
     require(load(folder / "inventory.json") == browser_cases(), "Lost browser coverage")

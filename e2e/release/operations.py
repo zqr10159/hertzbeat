@@ -279,7 +279,14 @@ def managed(tag, read, children):
     return data
 
 
+def check_order_source(batch, original):
+    # Only the log UID is discovered during readback. All source data must be identical.
+    sent = [{k: v for k, v in record.items() if k != "logId"} for record in batch["records"]]
+    require({**batch, "records": sent} == original, "Scoped orders differ from the source")
+
+
 def order_rows(batch, read, service, children):
+    check_order_source(batch, read("orders"))
     require(len(children) == 1 and batch["go"] == children[0][1], "Orders did not traverse the Java child")
     same(service, name=batch["checkout"], namespace=batch["namespace"], environment=batch["primary"])
     records = batch["records"]
