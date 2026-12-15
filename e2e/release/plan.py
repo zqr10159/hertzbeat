@@ -1,0 +1,211 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+"""Single source for the Actions shards, expected evidence and coverage table."""
+
+import argparse
+import json
+from dataclasses import dataclass
+
+RUNNERS = {"amd64": "ubuntu-24.04", "arm64": "ubuntu-24.04-arm"}
+SIGNALS = {"M": "metrics", "L": "logs", "T": "traces"}
+ROUNDS = 2
+
+
+@dataclass(frozen=True)
+class Route:
+    recipe: str
+    source: str
+    path: str
+    signals: str
+    group: str
+    cases: tuple[str, ...]
+    arm_only: bool = False
+
+    def offered(self, arch):
+        return not self.arm_only or arch == "arm64"
+
+    def rendered(self, arch, deployment):
+        # Only the Linux ARM64 VM recipes currently offer logs for these integrations.
+        if self.source in ("dotnet", "python", "go") and (arch != "arm64" or deployment != "vm"):
+            return self.signals.replace("L", "l")
+        return self.signals
+
+
+def both(name):
+    return name + "-http", name + "-grpc"
+
+
+HYBRID = "Java + packaged Go"
+DIRECT = "External SDK"
+CONTRIB = "External Contrib"
+NATIVE = "Linux tool"
+ROUTES = (
+    Route("hertzbeat_hybrid_collector", "hertzbeat_hybrid_collector", HYBRID, "MLT", "critical", ("otlp",)),
+    Route("hertzbeat_host_metrics", "hertzbeat_host_metrics", HYBRID, "M", "critical", ("host",)),
+    Route("hertzbeat_prometheus", "hertzbeat_prometheus", HYBRID, "M", "critical", ("prometheus",)),
+    Route("hertzbeat_file_logs", "hertzbeat_file_logs", HYBRID, "L", "critical", ("file", "permission")),
+    Route("nginx", "nginx", HYBRID, "L", "logs", ("nginx",), True),
+    Route("opentelemetry_collector", "opentelemetry_collector", CONTRIB, "MLT", "external", both("contrib")),
+    Route("opentelemetry_telemetrygen", "quick_start", NATIVE, "MLT", "external", both("quick")),
+    Route("powershell", "powershell", NATIVE, "M", "logs", ("powershell",), True),
+    Route("vector", "vector", NATIVE, "L", "logs", ("vector",), True),
+    *(
+        Route(i, i, CONTRIB, "L", "relay", both(i), True)
+        for i in ("logstash", "fluent_bit", "fluentd", "syslog")
+    ),
+    Route("java_java_jar_zero_code", "java", DIRECT, "MLT", "web", both("java")),
+    Route("java_spring_boot_zero_code", "java", DIRECT, "MLT", "web", both("spring")),
+    Route("nodejs_nodejs_zero_code", "nodejs", DIRECT, "MT", "web", both("node")),
+    Route("nodejs_express_zero_code", "nodejs", DIRECT, "MT", "web", both("express")),
+    Route("dotnet_aspnet_core_zero_code", "dotnet", DIRECT, "MLT", "application", both("dotnet")),
+    Route("go_go_generic_sdk", "go", DIRECT, "MLT", "application", both("go")),
+    Route("php_php_generic_zero_code", "php", DIRECT, "T", "php", both("php")),
+    Route("php_laravel_zero_code", "php", DIRECT, "T", "php", both("laravel")),
+    *(
+        Route(i + "_sdk", i, DIRECT, "T" if i == "elixir" else "MLT", i, (i,), True)
+        for i in ("ruby", "rust", "elixir", "cpp", "swift")
+    ),
+    # No promotion from protocol-only evidence or pre-release SDKs.
+    *(
+        Route("python_" + i + "_zero_code", "python", DIRECT, "mlt", "python", both(i))
+        for i in ("django", "flask")
+    ),
+    Route("go_ebpf_preview", "go", "Kernel", "t", "", ()),
+    Route("generic_generic_sdk_preview", "other_languages", DIRECT, "mlt", "", ()),
+    Route("existing_otlp", "", CONTRIB, "MLT", "", ()),
+)
+CONTROLS = {
+    "critical": ("unsupported",),
+    "negative": ("mismatch", "revoked", "unreachable", "idle", "directory-390", "directory-1440"),
+}
+
+
+def groups(arch):
+    if arch not in RUNNERS:
+        raise ValueError("Unsupported architecture")
+    result = {group: list(items) for group, items in CONTROLS.items()}
+    for route in ROUTES:
+        if route.group and route.offered(arch):
+            result.setdefault(route.group, []).extend(route.cases)
+    return result
+
+
+def browser_cases():
+    return sorted({case for arch in RUNNERS for ids in groups(arch).values() for case in ids})
+
+
+def jobs(scope):
+    if scope not in ("critical", "full"):
+        raise ValueError("Unknown scope")
+    return [
+        {"runner": host, "arch": arch, "group": group}
+        for arch, host in RUNNERS.items()
+        for group in groups(arch)
+        if scope == "full" or group == "critical"
+    ]
+
+
+def catalog_gaps(catalog):
+    """A newly visible source, recipe or signal must not escape release accounting."""
+    routes = {r.recipe: r for r in ROUTES}
+    recipes = {r["id"]: r for r in catalog["recipes"]}
+    sources = {s["id"]: s["recipeIds"] for s in catalog["sources"]}
+    gaps = []
+    if set(routes) != set(recipes) or len(recipes) != len(catalog["recipes"]):
+        gaps.append("recipe set")
+    if set(sources) != {r.source for r in ROUTES if r.source} or len(sources) != len(catalog["sources"]):
+        gaps.append("source set")
+    for key, ids in sources.items():
+        if sorted(ids) != sorted(r.recipe for r in ROUTES if r.source == key):
+            gaps.append("source recipes")
+    for key in routes.keys() & recipes.keys():
+        r = routes[key]
+        template = recipes[key]
+        platforms = sorted("linux_" + arch for arch in RUNNERS if r.offered(arch))
+        deployments = ["vm"] if r.arm_only or r.source == "quick_start" else ["docker", "kubernetes", "vm"]
+        if sorted(template["platforms"]) != platforms or sorted(template["environments"]) != deployments:
+            gaps.append(key + " deployment")
+        available = {s for s, status in template["signals"].items() if status in {"supported", "preview"}}
+        if available != {SIGNALS[t] for t in r.signals.upper()} or set(template["signals"]) != set(
+            SIGNALS.values()
+        ):
+            gaps.append(key + " signals")
+    return sorted(gaps)
+
+
+def wires(route, results, arch):
+    if not route.cases or not route.offered(arch):
+        return {}
+    if route.cases == ("otlp",):
+        # A single recovery journey sends both; neither qualifies on an incomplete journey.
+        return {wire: results.get((arch, "otlp"), "not-run") for wire in ("http", "grpc")}
+    return {case: results.get((arch, case), "not-run") for case in route.cases}
+
+
+def coverage(results):
+    for route in ROUTES:
+        for arch in RUNNERS:
+            for env in ("vm", "docker", "kubernetes"):
+                for key, signal in SIGNALS.items():
+                    claim = route.rendered(arch, env)
+                    # No row is promoted from render/detect rejection, omitted tests or another architecture.
+                    expected = list(route.cases)
+                    if (
+                        not route.offered(arch)
+                        or env != "vm"
+                        and (route.arm_only or route.source == "quick_start")
+                    ):
+                        state = "unsupported-deployment"
+                    elif key not in claim.upper():
+                        state = "unsupported-signal"
+                    elif not route.source:
+                        state = "api-only"
+                    elif route.recipe == "go_ebpf_preview":
+                        state = "preview-kernel"
+                    elif not route.group:
+                        state = "preview-generic"
+                    elif env != "vm":
+                        state = "untested-deployment"
+                    else:
+                        codes = [results.get((arch, case), "not-run") for case in expected]
+                        state = next((item for item in codes if item != "passed"), "passed")
+                        if state == "passed" and key.lower() in claim:
+                            state = "preview-only"
+                    yield {
+                        "recipe": route.recipe,
+                        "source": route.source,
+                        "path": route.path,
+                        "arch": arch,
+                        "deployment": env,
+                        "signal": signal,
+                        "state": state,
+                        "caseResults": wires(route, results, arch) if env == "vm" else {},
+                        "cases": expected if env == "vm" and route.offered(arch) else [],
+                    }
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("scope", choices=("critical", "full", "coverage"))
+    args = parser.parse_args()
+    print(
+        json.dumps(
+            list(coverage({})) if args.scope == "coverage" else {"include": jobs(args.scope)},
+            separators=(",", ":"),
+        )
+    )
