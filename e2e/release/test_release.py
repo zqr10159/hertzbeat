@@ -181,6 +181,28 @@ class EvidenceTest(unittest.TestCase):
         self.base = Path(directory.name)
         self.tags = ["hb-12345678-001", "hb-12345678-002"]
 
+    def test_nginx_needs_the_exact_post_start_access_line_once(self):
+        tag = self.tags[0]
+        route = next(r for r in plan.ROUTES if r.source == "nginx")
+        before = f'client "GET /{tag}-before HTTP/1.1" 204 0'
+        access = f'client "GET /{tag}-access HTTP/1.1" 204 0'
+        process = {"pid": 11, "exe": "nginx", "sha256": "a" * 64}
+        save(self.base / f"{tag}-nginx.json", process)
+        save(self.base / f"{tag}-requests.json", {"before": before, "access": access})
+
+        def verify(*lines):
+            rows = [{"body": line} for line in lines]
+            save(self.base / f"{tag}-received-logs-sql.json", {"rows": rows})
+            proof.validate_client(self.base, tag, "nginx", "arm64", route, set())
+
+        verify(access)
+        for bad in ((), (before,), (access, access), (access, tag + "-error"), (access + " other",)):
+            with self.subTest(lines=bad), self.assertRaisesRegex(ValueError, "NGINX access"):
+                verify(*bad)
+        save(self.base / f"{tag}-nginx.json", {**process, "exe": "other"})
+        with self.assertRaisesRegex(ValueError, "client executable"):
+            verify(access)
+
     def test_order_proof_rejects_unrelated_or_incorrect_measurements(self):
         tag = self.tags[0]
         trace_id = "3" * 32

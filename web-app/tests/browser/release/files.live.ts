@@ -149,14 +149,20 @@ test('Hybrid • NGINX collects a real access line and excludes error.log', { ta
     const send = async (marker: string) => {
       const r = await fetch('http://127.0.0.1:19503/' + marker, { redirect: 'error' });
       expect(r.status).toBe(204);
-      expect(readFileSync(log, 'utf8')).toContain('GET /' + marker + ' HTTP/1.1');
+      // NGINX can finish the response before its access-log phase has run.
+      const request = '"GET /' + marker + ' HTTP/1.1" 204 ';
+      const lines = () =>
+        readFileSync(log, 'utf8')
+          .split('\n')
+          .filter(line => line.includes(request));
+      await expect.poll(lines, { timeout: 5000, intervals: [25, 50, 100, 200] }).toHaveLength(1);
+      return lines()[0];
     };
     try {
-      await test.step('Verify the web server by sending a real request before tailing', async () => {
+      const before = await test.step('Verify the web server by sending a real request before tailing', async () => {
         await nginx.ready(/nginx\/1\.24\.0/);
         expect(nginx.identity('nginx', tag, s.token)).toBe('nginx');
-        await send(tag + '-before');
-        expect(statSync(log).size).toBeGreaterThan(0);
+        return send(tag + '-before');
       });
       await startCheck(s);
       await collector.start();
@@ -164,12 +170,13 @@ test('Hybrid • NGINX collects a real access line and excludes error.log', { ta
         appendFileSync(join(dir, 'error.log'), tag + '-error\n');
         await assertIdle(s);
       });
-      await test.step('Request a unique URL after the receiver starts', () => send(tag + '-access'));
+      const access = await test.step('Request a unique URL after the receiver starts', () => send(tag + '-access'));
+      evidence(tag + '-requests', { before, access });
       const d = await observe(s, ['logs']);
       await prove(s, d, [{ signal: 'logs', marker: tag + '-access', exclude: tag + '-before' }]);
       const { rows } = await query(s.service, { start: d.context.startedAt, end: Date.now() }, { signal: 'logs' });
       expect(rows).toHaveLength(1);
-      expect(rows[0].body).toBe(readFileSync(log, 'utf8').trimEnd().split('\n').at(-1));
+      expect(rows[0].body).toBe(access);
     } finally {
       try {
         await nginx.stop();

@@ -300,6 +300,17 @@ def validate_client(proof, tag, case, arch, route, matches):
             and fact("second-point"),
             "Missing Linux process measurements",
         )
+    if case == "nginx":
+        process("nginx", "nginx")
+        sent = fact("requests")
+        rows = fact("received-logs-sql")["rows"]
+        require(
+            f'"GET /{tag}-before HTTP/1.1" 204 ' in sent["before"]
+            and f'"GET /{tag}-access HTTP/1.1" 204 ' in sent["access"]
+            and len(rows) == 1
+            and rows[0]["body"] == sent["access"],
+            "Missing, unrelated or duplicated NGINX access line",
+        )
     if case == "vector":
         require(process("vector1", "vector") != process("vector2", "vector"), "No Vector restart")
         lines = [json.loads(r["body"])["message"] for r in fact("offset-final")["rows"]]
@@ -599,6 +610,8 @@ def validate_round(root, case, tag, arch, build):
     validate_client(proof, tag, case, arch, route, matches)
     if route.path == HYBRID:
         children = validate_process(proof.glob(tag + "-process-*.json"), arch, build)
+        if case == "nginx":
+            check_empty(read, guide["service"], "idle", ("logs",))
         if case in ("permission", "file"):
             check_file(case, tag, guide["service"], read)
         if case == "prometheus":
