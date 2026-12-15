@@ -26,7 +26,7 @@ from versions import require
 SCREENS = {
     "monitor-dashboard": "monitor history panels",
     "signal-route": "selected trace-log metrics http-503 http-restored",
-    "service-map": "performance logs-return",
+    "service-map": "performance logs-return edges-first edges-last edges-larger edges-reload",
     "resource-scope": "registered resources rollups",
     "time-window": "repeated missing",
     "alert-scope": "rule investigation alert-metrics alert-logs alert-traces acknowledged resolved",
@@ -413,6 +413,72 @@ def trace_filter(batch, orders, read):
         )
 
 
+def pager_viewport(evidence):
+    same(evidence["viewport"], width=390, height=844)
+    for name in ("size", "current", "total", "previous", "next"):
+        box = evidence[name]
+        require(
+            box
+            and 0 < box["height"] < 40
+            and box["width"] > 0
+            and -1 <= box["x"]
+            and box["x"] + box["width"] <= 391
+            and -1 <= box["y"]
+            and box["y"] + box["height"] <= 845,
+            "Topology controls clipped or wrapping",
+        )
+
+
+def edge_pages(calls, read):
+    by_id = {row["traceId"]: row for row in calls["records"]}
+    service = calls["checkout"]
+    require(
+        len(by_id) == len(calls["records"]) == 26
+        and {row["caller"] for row in by_id.values()} == {f"cart-{service}-{i:02d}" for i in range(1, 27)},
+        "Missing distinct callers",
+    )
+    scope = {"namespace": calls["namespace"], "environment": calls["primary"]}
+
+    def page(name, index, size):
+        result = read("edges-" + name)
+        for params in (result["request"], result["url"]):
+            same(
+                params,
+                depth="1",
+                sourceKind="all",
+                environment=calls["primary"],
+                start=str(calls["start"]),
+                end=str(calls["end"]),
+                pageIndex=str(index),
+                pageSize=str(size),
+            )
+        graph = result["graph"]
+        same(graph["edgePage"], pageIndex=index, pageSize=size, totalElements=26, hasNext=name == "first")
+        nodes = {node["id"]: node for node in graph["nodes"]}
+        require(
+            graph["partial"] == (size == 25)
+            and len(graph["edges"]) == min(size, 26 - index * size)
+            and len(nodes) == len(graph["nodes"]) == len(graph["edges"]) + 1,
+            "Incomplete topology page",
+        )
+        ids = []
+        for edge in graph["edges"]:
+            trace = edge["sampleTraceId"]
+            require(trace in by_id, "Unrelated caller")
+            record = by_id[trace]
+            same(edge, sampleSpanId=record["spanId"], relationSource="otlp-trace-call")
+            same(edge["redMetrics"], requestCount=1, errorCount=0)
+            same(nodes[edge["sourceNodeId"]], entityName=record["caller"], **scope)
+            same(nodes[edge["targetNodeId"]], entityName=service, **scope)
+            ids.append(trace)
+        return ids
+
+    expected = sorted(by_id)
+    require(sorted(page("first", 0, 25) + page("last", 1, 25)) == expected, "Repeated or missing edge")
+    for phase in ("larger", "reload"):
+        require(sorted(page(phase, 0, 50)) == expected, "Edges changed after resize or reload")
+
+
 def service_return(links):
     target, result = (urlparse(links[k]) for k in ("observed", "landed"))
     require(
@@ -450,6 +516,8 @@ def scope(case, batch, primary, read, screen):
             serviceName=[batch["checkout"]],
         )
     elif case == "service-map":
+        for phase in ("first", "last", "larger", "reload"):
+            pager_viewport(read("viewport-" + phase))
         service_return(read("logs-return"))
         for env, errors, count in ((batch["primary"], 1, 5), (batch["secondary"], 0, 2)):
             name = "graph-" + env

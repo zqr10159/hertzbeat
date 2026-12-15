@@ -72,7 +72,7 @@ evidence only. A log promotion or a missing preview signal fails the check.
 | relay | Syslog, Fluent Bit, Fluentd and a Logstash JVM through a separate Contrib exporter over HTTP and gRPC | L | arm64 |
 | ruby, rust, cpp, swift | Compile or run the wizard example with its actual SDK over HTTP | M L T | arm64 |
 | swift | Header-free Swift SDK to loopback Contrib with a separate authenticated server exporter | M L T | arm64 |
-| ui-signals | Create a monitor and dashboard, verify actual samples, follow an order through logs, trace and chart, filter by a measured HTTP 503, reload and remove the filter, check DST edits, service calls, topology and resource rollups | M L T | amd64 and arm64 |
+| ui-signals | Create a monitor and dashboard, verify actual samples, follow an order through logs, trace and chart, filter by a measured HTTP 503, reload and remove the filter, check DST edits, service calls, topology pagination (26 distinct callers at 390px, resize and reload) and resource rollups | M L T | amd64 and arm64 |
 | ui-alerts | Trigger an availability alert with a real HTTP 503, follow three scoped links, acknowledge and recover. Edit policies, receiver, template and disabled delivery rule | M L T | amd64 and arm64 |
 | ui-settings | Session lock and logout, language and validation, credential rotation, concurrent shared variable edits, model provider and profile revisions, verification and revocation, navigation | control | amd64 and arm64 |
 | ui-collector | Compare registration to the live child across restart, reject an unavailable gateway and apply core, file and Prometheus changes to one JVM | M L | amd64 and arm64 |

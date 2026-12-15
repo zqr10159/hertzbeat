@@ -551,6 +551,94 @@ class EvidenceTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 operations.trace_filter(sample, orders, bad.__getitem__)
 
+    def test_pager_must_fit_the_phone_screen(self):
+        box = {"width": 141, "height": 32, "x": 16, "y": 730}
+        page = {
+            "viewport": {"width": 390, "height": 844},
+            **dict.fromkeys(("size", "current", "total", "previous", "next"), box),
+        }
+        operations.pager_viewport(page)
+        for name, bad in (
+            ("previous", {"x": -22}),
+            ("next", {"x": 260}),
+            ("current", {"height": 88}),
+            ("size", {"y": 860}),
+            ("total", {"width": 0}),
+        ):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                operations.pager_viewport({**page, name: {**box, **bad}})
+
+    def test_topology_pagination_keeps_the_same_scope_callers_and_spans(self):
+        orders = [
+            {"caller": f"cart-checkout-{i:02d}", "traceId": f"{i:032x}", "spanId": f"{i:016x}"}
+            for i in range(1, 27)
+        ]
+        calls = {
+            "checkout": "checkout",
+            "namespace": "shop",
+            "primary": "prod",
+            "start": 1000,
+            "end": 2000,
+            "records": orders,
+        }
+        scope = {"namespace": "shop", "environment": "prod"}
+        facts = {}
+        for name, index, n in (("first", 0, 25), ("last", 1, 25), ("larger", 0, 50), ("reload", 0, 50)):
+            params = {
+                "depth": "1",
+                "sourceKind": "all",
+                "environment": "prod",
+                "start": "1000",
+                "end": "2000",
+                "pageIndex": str(index),
+                "pageSize": str(n),
+            }
+            page = orders[index * n : (index + 1) * n]
+            graph = {
+                "partial": n == 25,
+                "edgePage": {
+                    "pageIndex": index,
+                    "pageSize": n,
+                    "totalElements": 26,
+                    "hasNext": name == "first",
+                },
+                "nodes": [{"id": "server", "entityName": "checkout", **scope}]
+                + [{"id": row["caller"], "entityName": row["caller"], **scope} for row in page],
+                "edges": [
+                    {
+                        "sourceNodeId": row["caller"],
+                        "targetNodeId": "server",
+                        "relationSource": "otlp-trace-call",
+                        "sampleTraceId": row["traceId"],
+                        "sampleSpanId": row["spanId"],
+                        "redMetrics": {"requestCount": 1, "errorCount": 0},
+                    }
+                    for row in page
+                ],
+            }
+            facts["edges-" + name] = {"url": params.copy(), "request": params.copy(), "graph": graph}
+        operations.edge_pages(calls, facts.__getitem__)
+        for change in ("repeat", "caller", "environment", "url", "request", "span", "count", "reload"):
+            bad = deepcopy(facts)
+            item = bad["edges-last"]
+            if change == "repeat":
+                item["graph"]["nodes"][1] = bad["edges-first"]["graph"]["nodes"][1]
+                item["graph"]["edges"][0] = bad["edges-first"]["graph"]["edges"][0]
+            elif change == "caller":
+                item["graph"]["nodes"][1]["entityName"] = "another-service"
+            elif change == "environment":
+                item["graph"]["nodes"][0]["environment"] = "test"
+            elif change in ("url", "request"):
+                item[change]["start"] = "800"
+            elif change == "span":
+                item["graph"]["edges"][0]["sampleSpanId"] = "another-span"
+            elif change == "count":
+                item["graph"]["edgePage"]["totalElements"] = 27
+            else:
+                bad["edges-reload"]["graph"]["edges"].pop()
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                operations.edge_pages(calls, bad.__getitem__)
+
     def test_an_old_explore_replace_must_not_undo_the_return_to_services(self):
         record = {
             "observed": "/observability/services?start=1000&end=2000&environment=prod",

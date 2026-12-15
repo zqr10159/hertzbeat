@@ -391,6 +391,44 @@ def validate_operation(root, case, tag, arch, build):
             and outcome["lastReceivedAt"] in stamps,
             "Unrelated order receipt",
         )
+    if case == "service-map":
+        pages = read("callers")
+        calls = pages["calls"]
+        caller_scope = {**service, "environment": "pages-" + tag}
+        operations.same(
+            calls,
+            go=batch["go"],
+            checkout=tag,
+            namespace=batch["namespace"],
+            primary=caller_scope["environment"],
+        )
+        require(
+            pages["input"] == caller_scope
+            and "FROM hertzbeat_otlp_traces " in pages["sql"]
+            and re.fullmatch("[a-f0-9]{64}", calls["digests"]["traces"])
+            and 0 < calls["end"] - calls["start"] <= 120_000,
+            "Wrong caller batch",
+        )
+        validate_rows(pages["rows"], caller_scope, calls, "traces")
+        by_id = {row["trace_id"]: row for row in pages["rows"]}
+        require(len(by_id) == len(pages["rows"]) == 26, "Missing server spans")
+        for record in calls["records"]:
+            operations.same(
+                record,
+                environment=calls["primary"],
+                service=tag,
+                serviceNamespace=batch["namespace"],
+                httpStatus=200,
+            )
+            row = by_id[record["traceId"]]
+            operations.same(row, span_id=record["spanId"], span_name="POST /checkout")
+            attributes = row["span_attributes"]
+            require(
+                attributes["demo.order.id"] == record["orderId"]
+                and attributes["http.response.status_code"] == 200,
+                "Wrong caller order",
+            )
+        operations.edge_pages(calls, read)
     operations.scope(case, batch, primary, read, screen)
 
 

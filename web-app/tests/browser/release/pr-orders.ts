@@ -18,7 +18,7 @@ import type { Page } from '@playwright/test';
 import { api, evidence, expect, test } from './browser';
 import { edge, python } from './managed';
 import { query, windowOf } from './readback';
-import { observe, signals, startCheck, withGuide } from './wizard';
+import { observe, signals, startCheck, withGuide, type Scope } from './wizard';
 
 type Order = {
   logId?: string;
@@ -90,7 +90,8 @@ function compareOrders(expected: Order[], rows: Record<string, unknown>[], signa
 export async function purchase(
   page: Page,
   tag: string,
-  register?: (first: Purchase) => Promise<number>
+  register?: (first: Purchase) => Promise<number>,
+  afterReadback?: (service: Scope) => Promise<void>
 ): Promise<Purchase> {
   let batch: Purchase | undefined;
   await withGuide(page, tag, { id: 'hertzbeat_hybrid_collector', supported: signals }, async s => {
@@ -153,6 +154,7 @@ export async function purchase(
         expect(logs.content[0]).toMatchObject({ traceId: data.records[2].traceId, spanId: data.records[2].spanId });
         evidence(tag + '-scoped-orders', data);
       });
+      if (afterReadback) await afterReadback(s.service);
     } finally {
       await collector.stop();
     }

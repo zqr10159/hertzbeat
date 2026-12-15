@@ -18,6 +18,7 @@
 import type { Frame, Page } from '@playwright/test';
 import { api, button, capture, evidence, exchange, expect, responseData, test } from './browser';
 import { purchase, range, scope, type Purchase } from './pr-orders';
+import { recordCalls, inspectPages, type Calls } from './pr-topology-pages';
 
 const observation = '/api/entities/services/observations';
 const listPath = (batch: Purchase) => '/observability/services?' + new URLSearchParams(range(batch)).toString();
@@ -108,8 +109,11 @@ test(
   'Service performance • endpoint errors and two scoped service maps',
   { tag: '@service-map' },
   async ({ page, tag }) => {
-    test.setTimeout(210_000);
-    const batch = await purchase(page, tag);
+    test.setTimeout(270_000);
+    let calls: Calls | undefined;
+    const batch = await purchase(page, tag, undefined, async service => {
+      calls = await recordCalls(service);
+    });
     const { traceId, spanId, body } = batch.records[2];
     const dialog = page.getByRole('dialog', { name: batch.checkout, exact: true });
     await test.step('Compare the error counts, rates and signal sources for the two environments', async () => {
@@ -180,6 +184,8 @@ test(
       inspectMap(page, batch, false));
     await test.step('Check that the other deployment does not inherit a failed call', () =>
       inspectMap(page, batch, true));
+    if (!calls) throw new Error('Missing caller observations');
+    await inspectPages(page, calls);
   }
 );
 
