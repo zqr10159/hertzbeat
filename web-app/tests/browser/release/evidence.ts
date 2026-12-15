@@ -68,7 +68,9 @@ function entry(test: TestCase, result: TestResult) {
               .pop()
               ?.match(/^[a-zA-Z0-9.-]+\.ts$/)?.[0],
             line: result.error?.location?.line,
-            helper: result.error?.message?.match(/(?:sender|managed|workload|sdk) failed, source lines [0-9,]+/)?.[0]
+            helper: result.error?.message?.match(
+              /(?:sender|managed|workload|sdk|orders) failed, source lines [0-9,]+/
+            )?.[0]
           },
     errors: result.errors.map(error => error.location?.line ?? null)
   };
@@ -84,7 +86,7 @@ function reportFailure(record: ReturnType<typeof entry>, result: TestResult) {
 }
 
 function printSource(result: TestResult) {
-  const message = result.error?.message?.match(/(?:sender|managed|workload|sdk) failed, source lines [0-9,]+/);
+  const message = result.error?.message?.match(/(?:sender|managed|workload|sdk|orders) failed, source lines [0-9,]+/);
   if (message) process.stderr.write(message[0] + '\n');
   const frame = result.error?.stack?.split('\n').filter(line => /^ +at .+\/tests\/browser\/release\//.test(line));
   process.stderr.write((frame?.join('\n') ?? '') + '\n');

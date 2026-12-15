@@ -18,7 +18,7 @@
 import type { Page } from '@playwright/test';
 import { capture, evidence, expect, label, origin, responseData, test } from './browser';
 import { localPort } from './sandbox';
-import { sha256, type DetectionResponse, type Scope, type Session, type Signal } from './wizard';
+import { sha256, selectedProfile, type DetectionResponse, type Scope, type Session, type Signal } from './wizard';
 
 type Window = { start: number; end: number };
 type SQL = { output?: { records?: { schema: { column_schemas: { name: string }[] }; rows: unknown[][] } }[] };
@@ -215,8 +215,8 @@ async function explore(session: Session, id: string, d: DetectionResponse, sampl
   const link = page.locator('a[href^="/explore?signal=' + sample.signal + '&"]').first();
   const href = new URL((await link.getAttribute('href'))!, origin());
   expect(href.origin).toBe(origin());
-  expect(href.searchParams.get('intakeProfileId')).toBe('server-direct');
-  expect(href.toString().includes(session.token)).toBe(false);
+  expect(href.searchParams.get('intakeProfileId')).toBe(selectedProfile(session.selection));
+  if (session.token) expect(href.toString().includes(session.token)).toBe(false);
   const selected = session.reports.findLast(
     r =>
       r.context.startedAt === d.context.startedAt &&

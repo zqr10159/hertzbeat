@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { evidence, expect, test } from './browser';
@@ -34,7 +34,7 @@ export function privateLogs() {
   return '/var/log';
 }
 
-export function python<T>(helper: 'managed' | 'sender' | 'workload' | 'sdk', request: object) {
+export function python<T>(helper: 'managed' | 'sender' | 'workload' | 'sdk' | 'orders', request: object) {
   requireSandbox();
   const allowed = [
     'PATH',
@@ -56,17 +56,26 @@ export function python<T>(helper: 'managed' | 'sender' | 'workload' | 'sdk', req
     'HB_RELEASE_COLLECTOR'
   ];
   const env = Object.fromEntries(allowed.map(name => [name, process.env[name]]));
-  const r = spawnSync(process.env.HB_RELEASE_PYTHON ?? 'python3', ['-B', '../e2e/release/' + helper + '.py'], {
-    encoding: 'utf8',
-    input: JSON.stringify(request),
-    timeout: 140_000,
-    env
+  // Browser interception and receipt polling share this event loop. Blocking on a
+  // compiler or a JVM here can cause the in-flight detection request to expire.
+  const file = process.env.HB_RELEASE_PYTHON ?? 'python3';
+  const args = ['-B', '../e2e/release/' + helper + '.py'];
+  return new Promise<T>((resolve, reject) => {
+    const child = execFile(file, args, { encoding: 'utf8', timeout: 140_000, env }, (error, stdout, stderr) => {
+      if (error) {
+        const lines = Array.from(stderr.matchAll(/\.py", line (\d+)/g), m => m[1]).join(',');
+        reject(new Error(helper + ' failed, source lines ' + lines));
+        return;
+      }
+      try {
+        resolve(JSON.parse(stdout) as T);
+      } catch {
+        reject(new Error(helper + ' returned an invalid receipt'));
+      }
+    });
+    child.stdin!.on('error', () => reject(new Error(helper + ' could not read the request')));
+    child.stdin!.end(JSON.stringify(request));
   });
-  if (r.status !== 0) {
-    const lines = Array.from((r.stderr ?? '').matchAll(/\.py", line (\d+)/g), m => m[1]).join(',');
-    throw new Error(helper + ' failed, source lines ' + lines);
-  }
-  return JSON.parse(r.stdout) as T;
 }
 
 export function edge(s: Session) {
@@ -74,9 +83,9 @@ export function edge(s: Session) {
   let previous: ProcessInfo | undefined;
   let seq = 0;
   const bad = s.blocks.configure_environment.includes('127.0.0.1:19599/');
-  const invoke = (action: 'start' | 'stop' | 'recover') =>
-    test.step('Packaged collector ' + action, () => {
-      const data = python<ProcessInfo>('managed', {
+  const invoke = (action: 'start' | 'stop' | 'recover' | 'reconfigured') =>
+    test.step('Packaged collector ' + action, async () => {
+      const data = await python<ProcessInfo>('managed', {
         tag: s.tag,
         action,
         blocks: s.blocks,
@@ -96,7 +105,7 @@ export function edge(s: Session) {
       expect(data.listeners).toEqual(expect.arrayContaining(['127.0.0.1:4317', '127.0.0.1:4318']));
       if (previous) {
         expect(data.go).not.toBe(previous.go);
-        expect(data.java === previous.java).toBe(action === 'recover');
+        expect(data.java === previous.java).toBe(action !== 'start');
       }
       previous = data;
     });
@@ -106,5 +115,12 @@ export function edge(s: Session) {
     expect(log.includes(s.token)).toBe(false);
     return pattern.test(log);
   }
-  return { dir, start: () => invoke('start'), stop: () => invoke('stop'), recover: () => invoke('recover'), failure };
+  return {
+    dir,
+    start: () => invoke('start'),
+    stop: () => invoke('stop'),
+    recover: () => invoke('recover'),
+    reconfigured: () => invoke('reconfigured'),
+    failure
+  };
 }

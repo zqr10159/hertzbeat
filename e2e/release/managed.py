@@ -293,6 +293,12 @@ if action == "start":
     start()
 elif action == "stop":
     stop()
+elif action == "reconfigured":
+    record = json.loads(pid_record.read_text())
+    pid, child = record["java"], record["go"]
+    assert pid in list(supervisors()) and started(pid) == record["javaStart"]
+    assert started(child) != record["goStart"]
+    check(pid, child)
 elif action == "recover":
     record = json.loads(pid_record.read_text())
     pid, child = record["java"], record["go"]

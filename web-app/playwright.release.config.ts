@@ -25,7 +25,6 @@ if (!/^[a-z0-9-]{1,80}$/.test(process.env.HB_RELEASE_RUN)) throw new Error('Inva
 export default defineConfig({
   testDir: './tests/browser/release',
   testMatch: '**/*.live.ts',
-  testIgnore: '**/pr-*.live.ts',
   fullyParallel: false,
   forbidOnly: true,
   failOnFlakyTests: true,

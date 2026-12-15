@@ -51,8 +51,10 @@ export type Selection = {
   instance?: string;
   badAddress?: boolean;
   grpcOnly?: boolean;
+  anonymousCollector?: true;
   preview?: Signal[];
 };
+export const selectedProfile = (s: Selection) => (s.anonymousCollector ? 'external-none' : 'server-direct');
 export type Scope = { name: string; namespace: string; environment: string; serviceInstanceId: string };
 export type Session = {
   page: Page;
@@ -117,6 +119,12 @@ async function choose(page: Page, selection: Selection, service: Scope) {
   await input(page, 'Service namespace').fill(service.namespace);
   await input(page, 'Service instance ID (optional)').fill(service.serviceInstanceId);
   await button(page, 'Next').click();
+  if (selection.anonymousCollector) {
+    const target = button(page, /^External OpenTelemetry Collector/);
+    await target.click();
+    await expect(target).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('aside code')).toHaveText('http://127.0.0.1:4318');
+  }
   if (selection.badAddress) {
     await button(page, 'Configure Server OTLP').click();
     const dialog = page.getByRole('dialog');
@@ -126,7 +134,10 @@ async function choose(page: Page, selection: Selection, service: Scope) {
     await expect(dialog).toBeHidden();
   }
   await button(page, 'Next').click();
-  await expect(button(page, 'Create access token')).toBeEnabled();
+  if (selection.anonymousCollector) {
+    await expect(button(page, 'Create access token')).toHaveCount(0);
+    await expect(button(page, 'Next')).toBeEnabled();
+  } else await expect(button(page, 'Create access token')).toBeEnabled();
 }
 
 async function issue(page: Page, name: string) {
@@ -156,7 +167,13 @@ async function copyBlocks(page: Page, guide: RenderResponse, token: string) {
       await navigator.clipboard.writeText('');
       return clipboard;
     });
-    expect(!template.includes(token) && text === template.replaceAll('${HERTZBEAT_TOKEN}', token), block.id).toBe(true);
+    if (!token) {
+      expect(template).not.toMatch(/HERTZBEAT_TOKEN|OTEL_EXPORTER_OTLP_HEADERS|Authorization/i);
+      expect(text === template, block.id).toBe(true);
+    } else
+      expect(!template.includes(token) && text === template.replaceAll('${HERTZBEAT_TOKEN}', token), block.id).toBe(
+        true
+      );
     hashes[block.id] = sha256(template);
     blocks[block.id] = text;
   }
@@ -166,14 +183,24 @@ async function copyBlocks(page: Page, guide: RenderResponse, token: string) {
 
 async function render(page: Page, service: Scope, tag: string, selection: Selection, token: string) {
   const response = await exchange(page, 'POST', '/api/instrumentation/render', () => button(page, 'Next').click());
-  expect(response.request().postData()?.includes(token)).toBe(false);
-  expect((await response.text()).includes(token)).toBe(false);
+  if (token) {
+    expect(response.request().postData()?.includes(token)).toBe(false);
+    expect((await response.text()).includes(token)).toBe(false);
+  }
   const guide = await responseData<RenderResponse>(response);
   const request = response.request().postDataJSON() as { platform: string; environment: string };
   expect(request).toMatchObject({ platform: 'linux_' + platformName(), environment: 'vm' });
   expect(guide.recipeId).toBe(selection.recipe ?? selection.id);
   expect(guide.service).toEqual(service);
-  expect(guide.intakeProfile.id).toBe('server-direct');
+  const profile = selectedProfile(selection);
+  expect(request).toMatchObject({ intakeProfileId: profile });
+  expect(guide.intakeProfile.id).toBe(profile);
+  if (selection.anonymousCollector)
+    expect(guide.intakeProfile).toMatchObject({
+      authentication: 'none',
+      kind: 'external_otel_collector',
+      endpoints: { http_protobuf: { url: 'http://127.0.0.1:4318' } }
+    });
   for (const signal of signals) {
     const status = selection.supported.includes(signal)
       ? 'supported'
@@ -182,22 +209,25 @@ async function render(page: Page, service: Scope, tag: string, selection: Select
         : 'unsupported';
     expect(guide.signals[signal], signal).toBe(status);
   }
-  await expect(button(page, 'Start over')).toBeDisabled();
+  if (token) await expect(button(page, 'Start over')).toBeDisabled();
   const { blocks, hashes } = await copyBlocks(page, guide, token);
-  await button(page, 'I saved this token').click();
+  if (token) await button(page, 'I saved this token').click();
+  else await expect(button(page, 'I saved this token')).toHaveCount(0);
   await expect(button(page, 'Start over')).toBeEnabled();
   await expect(page.locator('body')).not.toContainText(
     'Guidance is available, but its localized description is not installed.'
   );
-  expect(
-    await page.evaluate(
-      t => [location.href, JSON.stringify(sessionStorage), JSON.stringify(localStorage)].some(s => s.includes(t)),
-      token
-    )
-  ).toBe(false);
+  if (token)
+    expect(
+      await page.evaluate(
+        t => [location.href, JSON.stringify(sessionStorage), JSON.stringify(localStorage)].some(s => s.includes(t)),
+        token
+      )
+    ).toBe(false);
   const versions = guide.components.map(c => [c.name, c.version]);
   evidence(tag + '-guide', {
     service,
+    intakeProfileId: profile,
     recipe: guide.recipeId,
     platform: request.platform,
     versions,
@@ -220,7 +250,8 @@ export async function withGuide(
     environment: 'canary-' + tag.slice(-5),
     serviceInstanceId: selection.instance ?? 'node-' + tag
   };
-  await login(page, '/observability/integration');
+  if (selection.anonymousCollector) await page.goto('/observability/integration');
+  else await login(page, '/observability/integration');
   const endpoint = '/api/config/public-access';
   const config = await api<{ serverOtlpHttpEndpoint: string; serverOtlpGrpcEndpoint: string | null }>(page, endpoint);
   expect(config.serverOtlpHttpEndpoint).toBe(origin() + '/api/otlp');
@@ -253,8 +284,9 @@ async function runGuide(
   await test.step('Select the recipe, Linux host, destination and unique service', () =>
     choose(page, selection, service));
   try {
-    const token = await test.step('Issue a seven-day token with navigation locked until acknowledgement', () =>
-      issue(page, tag));
+    const token = selection.anonymousCollector
+      ? ''
+      : await test.step('Issue a seven-day token with navigation locked until acknowledgement', () => issue(page, tag));
     const blocks =
       await test.step('Compare copied blocks with every rendered template and check credential isolation', () =>
         render(page, service, tag, selection, token));
@@ -271,7 +303,8 @@ async function runGuide(
     });
     await run({ page, tag, service, token, blocks, recipe: selection.recipe ?? selection.id, reports, selection });
   } finally {
-    await test.step('Revoke just this run’s token and read the token list again', () => revoke(page, tag));
+    if (!selection.anonymousCollector)
+      await test.step('Revoke just this run’s token and read the token list again', () => revoke(page, tag));
   }
 }
 
@@ -282,6 +315,7 @@ export async function startCheck(s: Session) {
   const d = s.reports.at(-1)!;
   expect(d.context.service).toEqual(s.service);
   expect(d.context.recipeId).toBe(s.recipe);
+  expect(d.context.intakeProfileId).toBe(selectedProfile(s.selection));
   return d;
 }
 

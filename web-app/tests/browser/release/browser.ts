@@ -46,7 +46,7 @@ export async function exchange(page: Page, method: string, path: string | RegExp
   return response;
 }
 
-export async function request(page: Page, path: string, method = 'GET', data?: unknown) {
+export async function request(page: Page, path: string, method = 'GET', data?: unknown, expected = 200) {
   if (!path.startsWith('/api/')) throw new Error('Invalid API path');
   const cookies = await page.context().cookies(origin() + '/api/');
   const csrf = cookies.find(c => c.name === 'hb_ui_csrf')?.value;
@@ -56,7 +56,7 @@ export async function request(page: Page, path: string, method = 'GET', data?: u
     maxRedirects: 0,
     headers: { Origin: origin(), 'X-HertzBeat-CSRF': decodeURIComponent(csrf ?? ''), Accept: 'application/json' }
   });
-  expect(response.status(), method + ' ' + path.split('?')[0]).toBe(200);
+  expect(response.status(), method + ' ' + path.split('?')[0]).toBe(expected);
   return response;
 }
 

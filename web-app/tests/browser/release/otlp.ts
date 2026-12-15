@@ -33,7 +33,7 @@ type Batch = {
 };
 type Control = keyof Scope | 'time' | 'none';
 
-export function send(
+export async function send(
   s: Session,
   wire: 'grpc' | 'http',
   id: string,
@@ -42,7 +42,7 @@ export function send(
 ) {
   const mark = s.tag.replaceAll('-', '_') + '_' + id;
   const external = s.recipe === 'opentelemetry_collector';
-  const v = python<Batch>('sender', { wire, tag: s.tag, mark, kinds, wrong, service: s.service, external });
+  const v = await python<Batch>('sender', { wire, tag: s.tag, mark, kinds, wrong, service: s.service, external });
   expect(v.endpoint).toBe('127.0.0.1:' + (wire === 'grpc' ? '4317' : '4318'));
   expect(v.sent.map(x => x.signal).sort()).toEqual([...kinds].sort());
   expect(v.traceId).toMatch(/^[0-9a-f]{32}$/);

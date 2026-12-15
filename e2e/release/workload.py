@@ -52,7 +52,7 @@ FAMILY = {
 }
 
 
-def exported(block, service, token, grpc, lang=None):
+def exported(block, service, token, grpc, lang=None, *, anonymous=False):
     actual = {}
     for line in block.splitlines():
         directive, assignment = shlex.split(line)
@@ -66,6 +66,12 @@ def exported(block, service, token, grpc, lang=None):
         "OTEL_SERVICE_NAME": service["name"],
         "OTEL_RESOURCE_ATTRIBUTES": f"service.namespace={service['namespace']},deployment.environment.name={service['environment']},service.instance.id={service['serviceInstanceId']}",
     }
+    if anonymous:
+        require(lang == "swift" and not grpc and token == "", "Unexpected anonymous exporter")
+        del expected["OTEL_EXPORTER_OTLP_HEADERS"]
+        expected["OTEL_EXPORTER_OTLP_ENDPOINT"] = "http://127.0.0.1:4318"
+    else:
+        require(token, "Missing exporter token")
     require(actual == expected, "Copied exporter does not match this case")
     return actual
 

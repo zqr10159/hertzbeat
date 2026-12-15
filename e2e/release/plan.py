@@ -87,9 +87,26 @@ ROUTES = (
     ),
     Route("go_ebpf_preview", "go", "Kernel", "t", "", ()),
     Route("generic_generic_sdk_preview", "other_languages", DIRECT, "mlt", "", ()),
-    Route("existing_otlp", "", CONTRIB, "MLT", "", ()),
 )
+# The same recipe can have a distinct trust boundary and forwarding process.
+VIA_COLLECTOR = "External SDK through external Contrib"
+PATHS = (*ROUTES, Route("swift_sdk", "swift", VIA_COLLECTOR, "MLT", "swift", ("swift-external",), True))
+
+UI_SCENARIOS = {
+    "ui-signals": ("monitor-dashboard", "signal-route", "time-window", "service-map", "resource-scope"),
+    "ui-alerts": ("alert-scope", "policy-group", "policy-inhibit", "policy-silence", "notice-flow"),
+    "ui-settings": (
+        "session-roundtrip",
+        "credential-revisions",
+        "shared-revisions",
+        "system-locale",
+        "model-provider",
+        "route-ownership",
+    ),
+    "ui-collector": ("collector-state", "managed-config"),
+}
 CONTROLS = {
+    **UI_SCENARIOS,
     "critical": ("unsupported",),
     "negative": ("mismatch", "revoked", "unreachable", "idle", "directory-390", "directory-1440"),
 }
@@ -99,7 +116,7 @@ def groups(arch):
     if arch not in RUNNERS:
         raise ValueError("Unsupported architecture")
     result = {group: list(items) for group, items in CONTROLS.items()}
-    for route in ROUTES:
+    for route in PATHS:
         if route.group and route.offered(arch):
             result.setdefault(route.group, []).extend(route.cases)
     return result
@@ -128,7 +145,7 @@ def catalog_gaps(catalog):
     gaps = []
     if set(routes) != set(recipes) or len(recipes) != len(catalog["recipes"]):
         gaps.append("recipe set")
-    if set(sources) != {r.source for r in ROUTES if r.source} or len(sources) != len(catalog["sources"]):
+    if set(sources) != {r.source for r in ROUTES} or len(sources) != len(catalog["sources"]):
         gaps.append("source set")
     for key, ids in sources.items():
         if sorted(ids) != sorted(r.recipe for r in ROUTES if r.source == key):
@@ -158,7 +175,7 @@ def wires(route, results, arch):
 
 
 def coverage(results):
-    for route in ROUTES:
+    for route in PATHS:
         for arch in RUNNERS:
             for env in ("vm", "docker", "kubernetes"):
                 for key, signal in SIGNALS.items():
@@ -173,8 +190,6 @@ def coverage(results):
                         state = "unsupported-deployment"
                     elif key not in claim.upper():
                         state = "unsupported-signal"
-                    elif not route.source:
-                        state = "api-only"
                     elif route.recipe == "go_ebpf_preview":
                         state = "preview-kernel"
                     elif not route.group:

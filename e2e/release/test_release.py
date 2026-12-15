@@ -25,9 +25,11 @@ from pathlib import Path
 from unittest.mock import patch
 
 import assets
+import operations
 import plan
 import proof
 import versions
+import workload
 from versions import DEPS, GO, elf, modules, policy, save
 
 
@@ -45,6 +47,47 @@ class SelectionTest(unittest.TestCase):
                 self.assertIn(key, groups["critical"])
             self.assertNotIn("go_ebpf_preview", cases)
             self.assertEqual("vector" in cases, arch == "arm64")
+
+    def test_manual_groups_cover_every_browser_operation_on_both_architectures(self):
+        cases = {case for group in plan.UI_SCENARIOS.values() for case in group}
+        self.assertEqual(cases, set(operations.SCREENS))
+        for cpu in plan.RUNNERS:
+            shards = plan.groups(cpu)
+            for group in plan.UI_SCENARIOS:
+                self.assertEqual(set(shards[group]), set(plan.UI_SCENARIOS[group]))
+            self.assertTrue(cases.isdisjoint(shards["critical"]))
+            self.assertEqual(cpu == "arm64", "swift-external" in shards.get("swift", []))
+
+    def test_swift_direct_and_forwarded_are_separate_results(self):
+        for case, path in (("swift", plan.DIRECT), ("swift-external", plan.VIA_COLLECTOR)):
+            passed = [r for r in plan.coverage({("arm64", case): "passed"}) if r["state"] == "passed"]
+            self.assertEqual(
+                {(r["path"], r["signal"]) for r in passed}, {(path, s) for s in plan.SIGNALS.values()}
+            )
+            self.assertTrue(all(r["arch"] == "arm64" and r["deployment"] == "vm" for r in passed))
+
+    def test_anonymous_swift_must_not_receive_the_relay_credential(self):
+        service = {"name": "checkout", "namespace": "orders", "environment": "lab", "serviceInstanceId": "one"}
+        block = """export OTEL_EXPORTER_OTLP_ENDPOINT='http://127.0.0.1:4318'
+export OTEL_EXPORTER_OTLP_PROTOCOL='http/protobuf'
+export OTEL_SERVICE_NAME=checkout
+export OTEL_RESOURCE_ATTRIBUTES='service.namespace=orders,deployment.environment.name=lab,service.instance.id=one'"""
+
+        def read(value, token="", framework="swift"):
+            return workload.exported(value, service, token, False, framework, anonymous=True)
+
+        self.assertNotIn("OTEL_EXPORTER_OTLP_HEADERS", read(block))
+        for wrong in [
+            block.replace("4318", "19480/api/otlp"),
+            block + "\nexport OTEL_EXPORTER_OTLP_HEADERS=anything",
+            block.replace("orders", "extra"),
+        ]:
+            with self.assertRaises(ValueError):
+                read(wrong)
+        with self.assertRaises(ValueError):
+            read(block, "example")
+        with self.assertRaises(ValueError):
+            read(block, framework="java")
 
     def test_full_matrix_has_architecture_specific_downloads(self):
         for job in plan.jobs("full"):
@@ -80,9 +123,9 @@ class SelectionTest(unittest.TestCase):
             for key in cases
         }
         rows = list(plan.coverage(result))
-        self.assertEqual(len(rows), len(plan.ROUTES) * 3 * 3 * 2)
+        self.assertEqual(len(rows), len(plan.PATHS) * 3 * 3 * 2)
         self.assertEqual(
-            len(rows), len({(r["recipe"], r["signal"], r["deployment"], r["arch"]) for r in rows})
+            len(rows), len({(r["recipe"], r["path"], r["signal"], r["deployment"], r["arch"]) for r in rows})
         )
         self.assertFalse(
             any(r["state"] == "passed" and (r["deployment"] != "vm" or "preview" in r["recipe"]) for r in rows)
@@ -153,6 +196,186 @@ class EvidenceTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 read({**row, **wrong})
 
+    def test_managed_restart_must_match_registration_pid_and_availability(self):
+        tag = "hb-check"
+        first = {"id": 8, "pid": 201, "schema": 3, "gateway": "DISABLED"}
+        stopped = {"id": 8, "status": 1, "runtimeStatus": None, "dispatchMonitorNum": 0}
+        saved = {
+            "collectorId": "edge-hb-check",
+            "state": "unavailable",
+            "capabilities": [],
+            "otlpHttpEndpoint": None,
+            "otlpGrpcEndpoint": None,
+        }
+        facts = {
+            "collector": {"first": first, "next": {**first, "pid": 301}, "stopped": stopped},
+            "intake": {"available": ["server-direct"], "saved": saved},
+        }
+        pairs = [(200, 201), (300, 301)]
+        operations.collector(tag, facts.__getitem__, pairs)
+        for key, changed in [
+            ("first", {"pid": 301}),
+            ("next", {"id": 9}),
+            ("first", {"schema": 2}),
+            ("stopped", {"dispatchMonitorNum": 1}),
+            ("stopped", {"runtimeStatus": first}),
+        ]:
+            bad = deepcopy(facts)
+            bad["collector"][key].update(changed)
+            with self.subTest(changed=changed), self.assertRaises(ValueError):
+                operations.collector(tag, bad.__getitem__, pairs)
+        facts["intake"]["available"].append("collector:edge-hb-check")
+        with self.assertRaises(ValueError):
+            operations.collector(tag, facts.__getitem__, pairs)
+
+    def test_rejection_requires_both_wires_a_refusal_and_empty_storage(self):
+        service = {"name": self.tags[0]}
+        context = {"service": service, "startedAt": 100}
+        signals = {s: {"status": "waiting"} for s in proof.ALL_SIGNALS}
+        facts = {"revoked": {"upstreamRefused": True, "context": context, "signals": signals}}
+        for signal in signals:
+            facts[f"revoked-{signal}-sql"] = {
+                "rows": [],
+                "empty": True,
+                "range": {"start": 100, "end": 9000},
+                "sample": {"signal": signal},
+                "service": service,
+                "sql": f"SELECT timestamp FROM samples WHERE service_name='{service['name']}'",
+            }
+        for wire, port in (("http", 4318), ("grpc", 4317)):
+            facts["send-rejected_" + wire] = {
+                "wire": wire,
+                "time": 600,
+                "endpoint": f"127.0.0.1:{port}",
+                "sent": [{"signal": s, "sha256": "a" * 64} for s in signals],
+            }
+        proof.check_negative("revoked", service, facts.__getitem__)
+        for key, field, value in [
+            ("send-rejected_grpc", "time", 99),
+            ("send-rejected_http", "wire", "grpc"),
+            ("revoked-logs-sql", "rows", [{"body": "accepted"}]),
+            ("revoked-traces-sql", "service", {"name": self.tags[1]}),
+            ("revoked", "upstreamRefused", False),
+        ]:
+            data = deepcopy(facts)
+            data[key][field] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                proof.check_negative("revoked", service, data.__getitem__)
+
+    def test_reject_stale_prometheus_values_and_scrape_health_false_positives(self):
+        facts = {}
+        for phase, state in (("empty", 1), ("unreachable", 0)):
+            facts[phase] = {
+                "rows": [{"table_name": "up", "greptime_value": state}],
+                "signals": {"metrics": {"status": "waiting"}},
+            }
+        requests = [{"path": "/metrics"}, {"path": "/metrics"}]
+        for phase, value in (("business", 31), ("restarted", 73)):
+            requests.append({"path": "/metrics", "value": value})
+            facts[phase + "-metrics-sql"] = {"sample": {"metric": self.tags[0], "value": value}}
+        facts["scrapes"] = {"metric": self.tags[0], "requests": requests}
+        proof.check_scrapes(facts.__getitem__)
+        for invalid in ("stale", "false-receipt", "wrong-status"):
+            data = deepcopy(facts)
+            if invalid == "stale":
+                data["restarted-metrics-sql"]["sample"]["value"] = 31
+            elif invalid == "false-receipt":
+                data["empty"]["signals"]["metrics"]["status"] = "received"
+            else:
+                data["unreachable"]["rows"][0]["greptime_value"] = 1
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                proof.check_scrapes(data.__getitem__)
+
+    def test_replay_and_late_records_do_not_satisfy_file_recovery(self):
+        tag = self.tags[0]
+        service = {"name": tag, "environment": "test", "namespace": "orders", "serviceInstanceId": "vm"}
+        attrs = {
+            "service.namespace": "orders",
+            "deployment.environment.name": "test",
+            "service.instance.id": "vm",
+            "hertzbeat.workspace_id": "default",
+        }
+        rows = [
+            {
+                "body": tag + "-" + stage,
+                "timestamp": ms * 1_000_000,
+                "service_name": tag,
+                "resource_attributes": attrs,
+            }
+            for stage, ms in (("initial", 210), ("offline", 420), ("resumed", 630))
+        ]
+        sql = f"SELECT body FROM samples WHERE service_name='{tag}'"
+        facts = {
+            "idle-logs-sql": {
+                "rows": [],
+                "sql": sql,
+                "range": {"start": 100, "end": 190},
+                "empty": True,
+                "sample": {"signal": "logs"},
+                "service": service,
+            },
+            "received-receipt": {"context": {"startedAt": 100}, "detectedAt": 300},
+            "resumed-receipt": {"detectedAt": 500},
+            "file-positions": {"sql": sql, "range": {"start": 100, "end": 700}, "rows": rows},
+        }
+        proof.check_file("file", tag, service, facts.__getitem__)
+        for wrong in [rows[:2], rows + [rows[0]], [*rows[:2], dict(rows[-1], timestamp=701_000_000)]]:
+            facts["file-positions"]["rows"] = wrong
+            with self.assertRaises(ValueError):
+                proof.check_file("file", tag, service, facts.__getitem__)
+
+    def test_removed_routes_require_signed_in_and_direct_navigation(self):
+        tag = "hb-4d2213ef-449"
+
+        def visit(url, dest=None):
+            return {"url": url, "status": 200, "destination": dest or url}
+
+        visits = [visit(url) for url in operations.CURRENT | operations.REMOVED]
+        visits += [
+            visit(url, f"/explore?signal={signal}&serviceName={tag}")
+            for url, signal in operations.bookmarks(tag).items()
+        ]
+        visits.append(visit("/alert/notice?tab=rules", "/settings/notifications/rules"))
+        visits += [dict(visit(url), status=401, missingInApp=True) for url in operations.RETIRED]
+        self.assertEqual(len(visits), 15)
+        operations.navigation(tag, lambda _: visits)
+        for field, value in [
+            ("status", 200),
+            ("missingInApp", False),
+            ("url", "/unknown"),
+            ("destination", "/observability/integration"),
+        ]:
+            invalid = deepcopy(visits)
+            invalid[-1][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                operations.navigation(tag, lambda _, rows=invalid: rows)
+        with self.assertRaises(ValueError):
+            operations.navigation("wrong-service", lambda _: visits)
+
+    def test_incomplete_operation_proof_is_never_a_pass(self):
+        tag = self.tags[0]
+        path = self.base / f"facts/{tag}-session.json"
+        session = {
+            "returnPath": "/settings/system?from=" + tag,
+            "authenticated": False,
+            "denied": 401,
+            "path": "/passport/login",
+        }
+        save(path, session)
+
+        def verify():
+            proof.validate_round(self.base, "session-roundtrip", tag, "arm64", {})
+
+        with self.assertRaises(FileNotFoundError):
+            verify()
+        (self.base / "screens").mkdir()
+        (self.base / f"screens/{tag}-unlocked.png").write_bytes(b"png")
+        verify()
+        for field, wrong in (("denied", 200), ("authenticated", True), ("returnPath", "/settings/system")):
+            save(path, {**session, field: wrong})
+            with self.assertRaises(ValueError):
+                verify()
+
     def test_reject_retry_skip_missing_round_and_unasserted_action(self):
         cases = {"test": ["directory-390"]}
         save(
@@ -187,6 +410,7 @@ class EvidenceTest(unittest.TestCase):
         save(
             self.base / f"facts/{tag}-guide.json",
             {
+                "intakeProfileId": "server-direct",
                 "recipe": "opentelemetry_collector",
                 "platform": "linux_arm64",
                 "service": {"name": tag},
@@ -258,7 +482,12 @@ class EvidenceTest(unittest.TestCase):
             "environment": "test",
             "serviceInstanceId": "node-1",
         }
-        guide = {"service": service, "recipe": "hertzbeat_prometheus", "platform": "linux_amd64"}
+        guide = {
+            "service": service,
+            "intakeProfileId": "server-direct",
+            "recipe": "hertzbeat_prometheus",
+            "platform": "linux_amd64",
+        }
         context = {
             "service": service,
             "recipeId": guide["recipe"],
@@ -315,6 +544,10 @@ class EvidenceTest(unittest.TestCase):
             return proof.validate_readback(self.base, file, guide)
 
         self.assertEqual(("metrics", "one"), check())
+        with self.assertRaises(ValueError):
+            check(browser={**explore, "href": explore["href"].replace("server-direct", "external-none")})
+        with self.assertRaises(ValueError):
+            check(report={**receipt, "context": {**context, "intakeProfileId": "external-none"}})
         for key, wrong in {
             "greptime_value": 38,
             "greptime_timestamp": 1501,

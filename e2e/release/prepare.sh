@@ -29,7 +29,7 @@ base="$work/tools"
 export PATH="$base/go/bin:$PATH"
 packages=(net-tools python3-venv)
 case "$group" in
-  critical|negative|external|logs|relay|application|web|python) ;;
+  critical|negative|ui-signals|ui-alerts|ui-settings|ui-collector|external|logs|relay|application|web|python) ;;
   php) packages+=(build-essential g++ zlib1g-dev php8.3-bcmath php8.3-cli php8.3-dev php8.3-curl php8.3-mbstring php8.3-xml unzip) ;;
   ruby) packages+=(libyaml-0-2) ;;
   rust) packages+=(build-essential pkg-config libssl-dev) ;;
@@ -73,6 +73,6 @@ exec "$root/bin/ruby" "$root/bin/fluentd" --no-supervisor "$@"
 SH
     chmod 700 "$base/bin/fluent-bit" "$base/bin/fluentd"
     ;;
-  critical|negative|logs) ;;
+  critical|negative|ui-signals|ui-alerts|ui-settings|ui-collector|logs) ;;
   *) bash e2e/release/clients.sh "$work" "$group" ;;
 esac

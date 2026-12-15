@@ -41,8 +41,14 @@ type Runtime = {
   traceId: string | null;
   protocol: string;
 };
-function runApplication(s: Session, framework: string, grpc: boolean) {
-  const result = python<Runtime>('workload', { framework, blocks: s.blocks, service: s.service, token: s.token, grpc });
+async function runApplication(s: Session, framework: string, grpc: boolean) {
+  const result = await python<Runtime>('workload', {
+    framework,
+    blocks: s.blocks,
+    service: s.service,
+    token: s.token,
+    grpc
+  });
   expect(result).toMatchObject({
     arch: platformName(),
     tag: s.tag,

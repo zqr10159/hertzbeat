@@ -35,7 +35,7 @@ async function empty(s: Session, d: DetectionResponse, suffix: string) {
   for (const signal of signals) await read(s, s.tag + '-' + suffix, d, { signal }, true);
 }
 async function roundTrip(s: Session, wire: 'http' | 'grpc', suffix: string) {
-  const batch = send(s, wire, suffix);
+  const batch = await send(s, wire, suffix);
   const d = await observe(s, signals);
   await prove(s, d, batch.samples, suffix);
 }
@@ -81,9 +81,10 @@ test(
         await collector.start();
         await test.step('Write all five counterexamples, verify them in their own scopes and reject them here', async () => {
           const axes = ['name', 'namespace', 'environment', 'serviceInstanceId', 'time'] as const;
-          const controls = axes.map((key, index) =>
-            send(s, index % 2 ? 'grpc' : 'http', 'wrong' + index, signals, key)
-          );
+          const controls = [];
+          for (const [index, key] of axes.entries()) {
+            controls.push(await send(s, index % 2 ? 'grpc' : 'http', 'wrong' + index, signals, key));
+          }
           const none = await observe(s, [], Date.now() + 8500);
           await empty(s, none, 'wrong');
           for (const [index, { v, samples, identity }] of controls.entries()) {
@@ -98,11 +99,11 @@ test(
           }
         });
         await test.step('Enable only the two observed signals then complete with a metric', async () => {
-          const partial = send(s, 'http', 'partial', ['logs', 'traces']);
+          const partial = await send(s, 'http', 'partial', ['logs', 'traces']);
           const d = await observe(s, ['logs', 'traces'], Date.now() + 1200);
           await read(s, tag + '-missing', d, { signal: 'metrics' }, true);
           await prove(s, d, partial.samples, 'partial');
-          const metric = send(s, 'grpc', 'completion', ['metrics']);
+          const metric = await send(s, 'grpc', 'completion', ['metrics']);
           await prove(s, await observe(s, signals), metric.samples, 'complete');
         });
       } finally {
@@ -129,7 +130,7 @@ for (const mode of ['revoked', 'unreachable'] as const) {
               await startCheck(s);
             });
           await test.step('Verify local acceptance, upstream failure, pending receipt and empty database', async () => {
-            for (const wire of ['grpc', 'http'] as const) send(s, wire, 'rejected_' + wire);
+            for (const wire of ['grpc', 'http'] as const) await send(s, wire, 'rejected_' + wire);
             const d = await observe(s, [], Date.now() + 16_000);
             await empty(s, d, mode);
             const pattern = bad

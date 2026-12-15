@@ -55,7 +55,10 @@ test(
         await prove(s, await observe(s, ['logs']), [{ signal: 'logs', marker: two, exclude: one }], 'resumed');
         await test.step('Read back records written before, during and after restart', async () => {
           append(three);
-          const list = () => query(s.service, { start, end: Date.now() }, { signal: 'logs' });
+          const list = async () => {
+            const range = { start, end: Date.now() };
+            return { range, ...(await query(s.service, range, { signal: 'logs' })) };
+          };
           await expect
             .poll(async () => (await list()).rows.map(row => row.body).sort())
             .toEqual([one, two, three].sort());
@@ -97,14 +100,11 @@ test(
           appendFileSync(join(dir, 'allow.log'), control + '\n');
           const receipt = await observe(s, ['logs']);
           await prove(s, receipt, [{ signal: 'logs', marker: control, exclude: blocked }]);
-          const result = await query(
-            s.service,
-            { start: baseline.context.startedAt, end: Date.now() },
-            { signal: 'logs' }
-          );
+          const range = { start: baseline.context.startedAt, end: Date.now() };
+          const result = await query(s.service, range, { signal: 'logs' });
           expect(result.rows.map(r => r.body)).toEqual([control]);
           expect(statSync(denied).mode & 0o777).toBe(0o200);
-          evidence(tag + '-permission', { mode: '0200', reason: 'EACCES', denied: blocked, control, ...result });
+          evidence(tag + '-permission', { mode: '0200', reason: 'EACCES', denied: blocked, control, range, ...result });
         });
       } finally {
         try {

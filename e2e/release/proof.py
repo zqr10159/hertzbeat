@@ -26,13 +26,15 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import assets
+import operations
 from plan import (
     CONTRIB,
     DIRECT,
     HYBRID,
+    PATHS,
     ROUNDS,
-    ROUTES,
     SIGNALS,
+    VIA_COLLECTOR,
     browser_cases,
     catalog_gaps,
     coverage,
@@ -54,7 +56,7 @@ from versions import (
     source,
 )
 
-CASES = {case: r for r in ROUTES for case in r.cases}
+CASES = {case: r for r in PATHS for case in r.cases}
 SAFE = re.compile(r"[a-zA-Z0-9_.-]+")
 SECRET = re.compile(
     rb"(?i)bearer(?:\s+|%20)\S+|eyJ[\w-]{10,}\.[\w-]+\.|(?:set-cookie|cookie|password|authorization)\s*[:=]"
@@ -64,6 +66,37 @@ BAD = (KeyError, ValueError, TypeError, OSError, IndexError)
 
 def load(path):
     return json.loads(path.read_text())
+
+
+def validate_rows(rows, service, window, signal):
+    stamps = set()
+    for row in rows:
+        stamp = int(row["greptime_timestamp"]) if signal == "metrics" else int(row["timestamp"]) // 1_000_000
+        stamps.add(stamp)
+        require(
+            window["start"] <= stamp <= window["end"] and row["service_name"] == service["name"],
+            "Unrelated data",
+        )
+        if signal == "metrics":
+            require(
+                row["service_namespace"] == service["namespace"]
+                and row["deployment_environment_name"] == service["environment"]
+                and row["service_instance_id"] == service["serviceInstanceId"]
+                and row["hertzbeat_workspace_id"] == "default",
+                "Unscoped metric",
+            )
+        else:
+            attrs = row["resource_attributes"]
+            if isinstance(attrs, str):
+                attrs = json.loads(attrs)
+            require(
+                attrs["service.namespace"] == service["namespace"]
+                and attrs["deployment.environment.name"] == service["environment"]
+                and attrs["service.instance.id"] == service["serviceInstanceId"]
+                and attrs["hertzbeat.workspace_id"] == "default",
+                "Unscoped log or trace",
+            )
+    return stamps
 
 
 def validate_readback(root, file, guide):
@@ -91,7 +124,7 @@ def validate_readback(root, file, guide):
         and receipt["context"]["recipeId"] == guide["recipe"]
         and receipt["context"]["platform"] == guide["platform"]
         and receipt["context"]["environment"] == "vm"
-        and receipt["context"]["intakeProfileId"] == "server-direct"
+        and receipt["context"]["intakeProfileId"] == guide["intakeProfileId"]
         and window["end"] == min(receipt["detectedAt"], receipt["context"]["windowEndAt"])
         and receipt["signals"][signal]["status"] == "received",
         "Unrelated receipt",
@@ -104,7 +137,7 @@ def validate_readback(root, file, guide):
             require(
                 url.path == "/explore"
                 and args.get("signal") == [signal]
-                and args.get("intakeProfileId") == ["server-direct"],
+                and args.get("intakeProfileId") == [guide["intakeProfileId"]],
                 "Wrong Explore destination",
             )
         elif signal == "metrics":
@@ -137,35 +170,7 @@ def validate_readback(root, file, guide):
         require(read["sql"].startswith("SELECT ") and service["name"] in read["sql"], "Bad readback")
         latest = receipt["signals"][signal]["lastReceivedAt"]
         require(read["latest"] == latest and window["start"] <= latest <= window["end"], "Bad last receipt")
-        stamps = set()
-        for row in read["rows"]:
-            stamp = (
-                int(row["greptime_timestamp"]) if signal == "metrics" else int(row["timestamp"]) // 1_000_000
-            )
-            stamps.add(stamp)
-            require(
-                window["start"] <= stamp <= window["end"] and row["service_name"] == service["name"],
-                "Unrelated data",
-            )
-            if signal == "metrics":
-                require(
-                    row["service_namespace"] == service["namespace"]
-                    and row["deployment_environment_name"] == service["environment"]
-                    and row["service_instance_id"] == service["serviceInstanceId"]
-                    and row["hertzbeat_workspace_id"] == "default",
-                    "Unscoped metric",
-                )
-            else:
-                attrs = row["resource_attributes"]
-                if isinstance(attrs, str):
-                    attrs = json.loads(attrs)
-                require(
-                    attrs["service.namespace"] == service["namespace"]
-                    and attrs["deployment.environment.name"] == service["environment"]
-                    and attrs["service.instance.id"] == service["serviceInstanceId"]
-                    and attrs["hertzbeat.workspace_id"] == "default",
-                    "Unscoped log or trace",
-                )
+        stamps = validate_rows(read["rows"], service, window, signal)
         if sample.get("last") is not False:
             require(latest in stamps, "No record for the receipt time")
         if "exclude" in sample:
@@ -214,6 +219,17 @@ def validate_process(files, arch, build):
     return children
 
 
+def validate_relay(proof, tag):
+    p = load(proof / (tag + "-contrib.json"))
+    require(
+        p["pid"] > 0
+        and p["exe"] == "otelcol-contrib"
+        and p["hasRelayToken"] is True
+        and re.fullmatch(r"[0-9a-f]{64}", p["sha256"]),
+        "Missing authenticated Contrib process",
+    )
+
+
 def validate_client(proof, tag, case, arch, route, matches):
     def fact(key):
         return load(proof / f"{tag}-{key}.json")
@@ -227,7 +243,7 @@ def validate_client(proof, tag, case, arch, route, matches):
         return p["pid"]
 
     wire = "grpc" if case.endswith("-grpc") else "http"
-    if route.path == DIRECT:
+    if route.path in {DIRECT, VIA_COLLECTOR}:
         client = fact("runtime")
         require(
             client["arch"] == arch
@@ -252,7 +268,7 @@ def validate_client(proof, tag, case, arch, route, matches):
             "Broken trace correlation",
         )
     if route.path == CONTRIB:
-        process("contrib", "otelcol-contrib")
+        validate_relay(proof, tag)
         if route.source == "opentelemetry_collector":
             require(fact("send-" + wire)["wire"] == wire, "Wrong Contrib transport")
         if route.source == "logstash":
@@ -262,25 +278,6 @@ def validate_client(proof, tag, case, arch, route, matches):
             require(len(fact("cursor")["rows"]) == 2, "Inconsistent log delivery")
     if case.startswith("quick-"):
         require("v0.167.0" in fact("telemetrygen")["module"], "Wrong telemetrygen")
-    if case == "file":
-        require(
-            sorted(r["body"] for r in fact("file-positions")["rows"])
-            == [tag + "-initial", tag + "-offline", tag + "-resumed"],
-            "File replay or lost line",
-        )
-    if case == "permission":
-        denied = fact("permission")
-        require(
-            denied["reason"] == "EACCES"
-            and denied["mode"] == "0200"
-            and [r["body"] for r in denied["rows"]] == [tag + "-readable"],
-            "Unreadable file was not rejected",
-        )
-    if case == "prometheus":
-        require(
-            fact("unreachable") and fact("empty") and len(fact("scrapes")["requests"]) >= 4,
-            "Missing unsuccessful scrape controls",
-        )
     if case == "powershell":
         require(
             fact("native")["version"] == {"version": "7.7.1", "linux": True, "arch": "Arm64"}
@@ -299,7 +296,238 @@ def validate_client(proof, tag, case, arch, route, matches):
         )
 
 
+def validate_guide(root, tag, arch, profile="server-direct"):
+    guide = load(root / "facts" / (tag + "-guide.json"))
+    require(
+        guide["platform"] == "linux_" + arch
+        and guide["service"]["name"] == tag
+        and guide["intakeProfileId"] == profile
+        and guide["hashes"],
+        "Missing copied template or wrong destination",
+    )
+    require(
+        all(re.fullmatch("[0-9a-f]{64}", value) for value in guide["hashes"].values()), "Unverified clipboard"
+    )
+    require((root / "screens" / (tag + "-guide.png")).stat().st_size > 0, "Missing wizard evidence")
+    return guide
+
+
+def validate_operation(root, case, tag, arch, build):
+    def screen(key):
+        require((root / "screens" / f"{tag}-{key}.png").stat().st_size > 0, "Incomplete browser operations")
+
+    def read(key):
+        return load(root / "facts" / f"{tag}-{key}.json")
+
+    for name in operations.SCREENS[case].split():
+        screen(name)
+    if case not in operations.MANAGED:
+        operations.settings(case, tag, read)
+        return
+    children = validate_process((root / "facts").glob(tag + "-process-*.json"), arch, build)
+    guide = validate_guide(root, tag, arch)
+    service = guide["service"]
+    if case == "managed-config":
+        require(guide["recipe"] == "hertzbeat_file_logs", "Wrong file guide")
+        data = operations.managed(tag, read, children)
+        for signal in ("logs", "metrics"):
+            validate_rows(data[signal]["rows"], service, data["time"], signal)
+        validate_readback(root, root / "facts" / (tag + "-updated-logs-explore.json"), guide)
+        require(
+            read("updated-logs-explore")["sample"]["marker"] == tag + "-revision-3", "Missing earlier revision"
+        )
+        return
+    require(guide["recipe"] == "hertzbeat_hybrid_collector", "Wrong managed guide")
+    if case == "collector-state":
+        operations.collector(tag, read, children)
+        return
+    batch = read("scoped-orders")
+    primary = operations.order_rows(batch, read, service, children)
+    receipt = read("orders-receipt")
+    request = receipt["context"]
+    operations.same(
+        request,
+        service=service,
+        recipeId=guide["recipe"],
+        intakeProfileId=guide["intakeProfileId"],
+        platform=guide["platform"],
+        environment="vm",
+    )
+    window = {"start": request["startedAt"], "end": min(request["windowEndAt"], receipt["detectedAt"])}
+    require(0 <= window["end"] - window["start"] <= 120_000, "Invalid receipt")
+    for signal in SIGNALS.values():
+        result = read("orders-" + signal)
+        stamps = validate_rows(result["rows"], service, window, signal)
+        outcome = receipt["signals"][signal]
+        require(
+            window == result["time"]
+            and outcome["status"] == "received"
+            and outcome["lastReceivedAt"] in stamps,
+            "Unrelated order receipt",
+        )
+    operations.scope(case, batch, primary, read, screen)
+
+
+ALL_SIGNALS = tuple(SIGNALS.values())
+
+
+def check_empty(read, service, phase, signals=ALL_SIGNALS):
+    window = None
+    for signal in signals:
+        row = read(f"{phase}-{signal}-sql")
+        require(
+            row["rows"] == []
+            and row["empty"] is True
+            and row["sample"]["signal"] == signal
+            and row["service"] == service
+            and service["name"] in row["sql"]
+            and row["sql"].startswith("SELECT "),
+            "Unproven absence in the requested scope",
+        )
+        window = window or row["range"]
+        require(
+            row["range"] == window and 0 < window["end"] - window["start"] <= 120_000, "Wrong negative window"
+        )
+    return window
+
+
+def check_sender(read, phase, wire, signals=ALL_SIGNALS):
+    batch = read("send-" + phase)
+    port = 4317 if wire == "grpc" else 4318
+    require(
+        batch["wire"] == wire
+        and batch["endpoint"] == f"127.0.0.1:{port}"
+        and sorted(s["signal"] for s in batch["sent"]) == sorted(signals)
+        and all(re.fullmatch(r"[0-9a-f]{64}", s["sha256"]) for s in batch["sent"]),
+        "Missing OTLP delivery attempt",
+    )
+    return batch
+
+
+def check_negative(case, service, read):
+    if case == "idle":
+        idle = read("waiting")
+        require(
+            idle["polls"] >= 2
+            and idle["deadline"] == idle["startedAt"] + 120_000
+            and idle["restartedAt"] >= idle["deadline"]
+            and all(idle[k]["logs"]["status"] == "waiting" for k in ("before", "after")),
+            "No complete idle window",
+        )
+        return
+    if case in ("revoked", "unreachable"):
+        rejection = read(case)
+        context = rejection["context"]
+        require(
+            rejection["upstreamRefused"]
+            and context["service"] == service
+            and all(rejection["signals"][s]["status"] == "waiting" for s in ALL_SIGNALS),
+            "Missing upstream rejection",
+        )
+        window = check_empty(read, service, case)
+        require(window["start"] == context["startedAt"], "Rejection outside the detection window")
+        for wire in ("http", "grpc"):
+            batch = check_sender(read, "rejected_" + wire, wire)
+            require(window["start"] <= batch["time"] <= window["end"], "No attempt in the rejection window")
+        return
+    require(case == "mismatch", "Unexpected receipt control")
+    window = check_empty(read, service, "wrong")
+    for i, field in enumerate(("name", "namespace", "environment", "serviceInstanceId", "time")):
+        batch = check_sender(read, f"wrong{i}", "http" if i % 2 == 0 else "grpc")
+        require(batch["control"] == field, "Incorrect negative control")
+        expected = service.copy()
+        if field == "time":
+            require(batch["time"] < window["start"], "Expected a stale sample")
+        else:
+            expected[field] += "-other"
+        for signal in ALL_SIGNALS:
+            other = read(f"counterexample-{i}-{signal}")
+            rows = other["rows"]
+            require(
+                other["identity"] == expected
+                and rows
+                and other["sample"]["signal"] == signal
+                and expected["name"] in other["sql"],
+                "Missing out-of-scope control",
+            )
+            validate_rows(rows, expected, other["range"], signal)
+            if signal == "metrics":
+                require(
+                    batch["metric"] in other["sql"] and batch["value"] in [r["greptime_value"] for r in rows],
+                    "Missing counterexample metric",
+                )
+            else:
+                require(batch["traceId"] in [r["trace_id"] for r in rows], "Unrelated counterexample")
+    check_sender(read, "partial", "http", ("logs", "traces"))
+    check_sender(read, "completion", "grpc", ("metrics",))
+    missing = check_empty(read, service, "missing", ["metrics"])
+    partial, complete = read("partial-receipt"), read("complete-receipt")
+    require(
+        partial["signals"]["metrics"]["status"] == "waiting"
+        and missing["start"] == partial["context"]["startedAt"] == complete["context"]["startedAt"]
+        and all(complete["signals"][s]["status"] == "received" for s in ALL_SIGNALS),
+        "Partial receipt incorrectly counted as complete",
+    )
+
+
+def check_file(case, tag, service, read):
+    check_empty(read, service, "idle", ["logs"])
+    data = read("file-positions" if case == "file" else "permission")
+    if case == "file":
+        expected = [tag + "-" + name for name in ("initial", "offline", "resumed")]
+    else:
+        expected = [tag + "-readable"]
+        require(
+            data["mode"] == "0200"
+            and data["reason"] == "EACCES"
+            and data["denied"] == tag + "-no-read"
+            and data["control"] == expected[0],
+            "Missing explicit permission failure",
+        )
+    rows = data["rows"]
+    require(
+        service["name"] in data["sql"] and sorted(row["body"] for row in rows) == sorted(expected),
+        "Unexpected file replay, skipped line or denied read",
+    )
+    window = data["range"]
+    require(
+        window["start"] == read("received-receipt")["context"]["startedAt"]
+        and window["end"] >= read("resumed-receipt" if case == "file" else "received-receipt")["detectedAt"],
+        "File query excludes part of the detection window",
+    )
+    validate_rows(rows, service, window, "logs")
+
+
+def check_scrapes(read):
+    for phase, up in (("unreachable", 0), ("empty", 1)):
+        data = read(phase)
+        rows = data["rows"]
+        require(
+            data["signals"]["metrics"]["status"] == "waiting"
+            and all(r["table_name"] == "up" or r["table_name"].startswith("scrape_") for r in rows)
+            and next((r["greptime_value"] for r in rows if r["table_name"] == "up"), None) == up,
+            "Scraper health cannot substitute for a business metric",
+        )
+    scrapes = read("scrapes")
+    requests, metric = scrapes["requests"], scrapes["metric"]
+    require(
+        len(requests) >= 4 and any("value" not in r for r in requests), "Missing unsuccessful scrape controls"
+    )
+    samples = [read(f"{phase}-metrics-sql")["sample"] for phase in ("business", "restarted")]
+    require(
+        all(
+            s["metric"] == metric
+            and any(r["path"] == "/metrics" and r.get("value") == s["value"] for r in requests)
+            for s in samples
+        )
+        and samples[0]["value"] != samples[1]["value"],
+        "Same scrape reused after restart",
+    )
+
+
 def validate_round(root, case, tag, arch, build):
+    if case in operations.SCREENS:
+        return validate_operation(root, case, tag, arch, build)
     proof = root / "facts"
     if case.startswith("directory-"):
         require(
@@ -315,42 +543,58 @@ def validate_round(root, case, tag, arch, build):
             "Missing invalid selection",
         )
         return
-    guide = load(proof / (tag + "-guide.json"))
-    require(
-        guide["platform"] == "linux_" + arch and guide["service"]["name"] == tag and guide["hashes"],
-        "Missing copied template",
-    )
-    require((root / "screens" / (tag + "-guide.png")).stat().st_size > 0, "Missing wizard evidence")
+    external = case == "swift-external"
+    guide = validate_guide(root, tag, arch, "external-none" if external else "server-direct")
     route = CASES.get(case)
+    if external:
+        egress = validate_guide(root, tag + "-egress", arch)
+        require(
+            egress["recipe"] == "opentelemetry_collector" and "configure_exporter" in egress["hashes"],
+            "Wrong outbound guide",
+        )
+        validate_relay(proof, tag + "-egress")
+    if case in ("swift", "swift-external"):
+        client = load(proof / (tag + "-runtime.json"))
+        pin = load(Path(__file__).with_name("examples.json"))["swift"]["anonymous" if external else "example"]
+        require(
+            client["anonymous"] is external and client["code"] == guide["hashes"]["sdk_example"] == pin,
+            "Swift example does not match the selected profile",
+        )
+
+    def read(name):
+        return load(proof / f"{tag}-{name}.json")
+
     if not route:
-        name = "waiting" if case == "idle" else case
-        if case == "mismatch":
-            require(len(list(proof.glob(tag + "-counterexample-*.json"))) == 15, "Missing counterexample")
-            require(load(proof / (tag + "-missing-metrics-sql.json"))["rows"] == [], "False positive")
-        else:
-            require(load(proof / (tag + "-" + name + ".json")), "Missing negative control")
+        check_negative(case, guide["service"], read)
         if case != "idle":
             validate_process(proof.glob(tag + "-process-*.json"), arch, build)
+        phases = {
+            "mismatch": {"partial": ("logs", "traces"), "complete": ("metrics",)},
+            "revoked": {"valid": ALL_SIGNALS},
+        }
+        for phase, signals in phases.get(case, {}).items():
+            for signal in signals:
+                validate_readback(root, proof / f"{tag}-{phase}-{signal}-explore.json", guide)
         return
     require(route.recipe == guide["recipe"] and route.offered(arch), "Wrong guide")
-    require(
-        all(re.fullmatch("[0-9a-f]{64}", value) for value in guide["hashes"].values()), "Unverified clipboard"
-    )
     matches = {validate_readback(root, f, guide) for f in proof.glob(tag + "-*-explore.json")}
     expected = {SIGNALS[k] for k in route.rendered(arch, "vm").upper()}
     require(expected == {signal for signal, _ in matches}, "Missing promised signal")
     validate_client(proof, tag, case, arch, route, matches)
     if route.path == HYBRID:
         children = validate_process(proof.glob(tag + "-process-*.json"), arch, build)
+        if case in ("permission", "file"):
+            check_file(case, tag, guide["service"], read)
+        if case == "prometheus":
+            check_scrapes(read)
         if case == "otlp":
+            check_empty(read, guide["service"], "idle")
             require(
                 len(children) == 3 and children[0][0] == children[1][0] != children[2][0],
                 "Recovery not proven",
             )
             for phase, wire in (("before", "http"), ("recovered", "grpc"), ("restarted", "http")):
-                require(
-                    load(proof / (tag + "-send-" + phase + ".json"))["wire"] == wire, "Wrong OTLP transport"
-                )
+                check_sender(read, phase, wire)
                 require(all((s, tag + "-" + phase) in matches for s in expected), "Missing recovery signal")
         if case in ("file", "host", "prometheus"):
             require(len({p for p, _ in children}) >= 2, "No package restart")

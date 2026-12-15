@@ -1,0 +1,455 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+"""Cross-check browser operations against the job's process, SQL and response records."""
+
+import json
+import re
+from urllib.parse import parse_qs, urlparse
+
+from versions import require
+
+SCREENS = {
+    "monitor-dashboard": "monitor history panels",
+    "signal-route": "selected trace-log metrics",
+    "service-map": "performance logs-return",
+    "resource-scope": "registered resources rollups",
+    "time-window": "repeated missing",
+    "alert-scope": "rule investigation alert-metrics alert-logs alert-traces acknowledged resolved",
+    "policy-group": "policy",
+    "policy-inhibit": "policy",
+    "policy-silence": "policy",
+    "notice-flow": "disabled",
+    "credential-revisions": "revoked",
+    "shared-revisions": "variable conflict boolean",
+    "system-locale": "chinese",
+    "session-roundtrip": "unlocked",
+    "model-provider": "model profile revoked-model",
+    "route-ownership": "current bookmark removed retired",
+    "managed-config": "core file-source prom-source updated-receipt",
+    "collector-state": "online-1 offline online-3 intake",
+}
+
+ORDERS = {"signal-route", "service-map", "resource-scope", "alert-scope"}
+MANAGED = ORDERS | {"managed-config", "collector-state"}
+
+
+def same(item, **fields):
+    require(all(item[k] == v for k, v in fields.items()), "Unrelated browser evidence")
+
+
+def monitor(tag, read):
+    probe = read("probe")
+    panels = read("panels")
+    require(
+        probe["visits"] and panels["key"] and panels["id"] == probe["id"] and tag in panels["title"],
+        "Monitor identity",
+    )
+    expected = {"keyword", "statusCode", "responseTime"}
+    require(
+        {item["name"] for item in panels["metrics"]} == expected
+        and all(item["monitor"]["ids"] == [probe["id"]] for item in panels["metrics"]),
+        "Wrong dashboard bindings",
+    )
+    samples = {f["field"]: f for f in read("samples")}
+    require(set(samples) == expected, "Missing sample")
+    for key, frame in samples.items():
+        same(frame["monitor"], id=probe["id"], name=tag + "-review", app="api")
+        require(
+            frame["points"] and all(frame["start"] <= v["timestamp"] <= frame["end"] for v in frame["points"]),
+            "Sample outside selected interval",
+        )
+        if key == "statusCode":
+            require(all(v["value"] == 200 for v in frame["points"]), "Probe did not succeed")
+
+
+def time_window(tag, read):
+    saved = read("time")
+    url = parse_qs(saved["edited"]["href"].lstrip("?"))
+    same(url, timeZone=["America/Los_Angeles"], signal=["logs"])
+    for args in (url, parse_qs(saved["edited"]["request"])):
+        same(args, serviceName=[tag], start=["1793521447000"], end=["1793525109000"])
+    require(saved["before"] == "?" + saved["after"] and not saved["sent"], "Invalid time submitted")
+    same(parse_qs(saved["after"]), serviceName=[tag], start=["1772963999999"], end=["1772964600000"])
+
+
+def bookmarks(tag):
+    return {
+        f"/{area}/manage?serviceName={tag}": signal
+        for area, signal in (("metrics", "metrics"), ("log", "logs"), ("trace", "traces"))
+    }
+
+
+TABS = ("receivers", "templates", "rules")
+CURRENT = {
+    "/observability/integration",
+    "/explore?signal=metrics",
+    *("/settings/notifications/" + t for t in TABS),
+}
+REMOVED = {"/alerts/notifications/" + t for t in TABS}
+RETIRED = {
+    "/ingestion/otlp?tab=java",
+    "/ingestion/otlp/metrics?query=cpu",
+    "/ingestion/otlp/grpc/java?tab=setup",
+}
+
+
+def navigation(tag, read):
+    visits = read("routes")
+    legacy = bookmarks(tag)
+    expected = CURRENT | REMOVED | RETIRED | legacy.keys() | {"/alert/notice?tab=rules"}
+    require(len(visits) == len(expected) and {v["url"] for v in visits} == expected, "Missing navigation")
+    for v in visits:
+        url, dest = v["url"], urlparse(v["destination"])
+        require(not dest.scheme and not dest.netloc and not dest.fragment, "External destination")
+        if url in RETIRED:
+            # The authentication filter obscures whether the SPA still serves this route.
+            same(v, status=401, missingInApp=True, destination=url)
+            continue
+        same(v, status=200)
+        params = parse_qs(dest.query, keep_blank_values=True)
+        if url in legacy:
+            require(dest.path == "/explore", "Broken published bookmark")
+            same(params, signal=[legacy[url]], serviceName=[tag])
+        elif url == "/alert/notice?tab=rules":
+            require(
+                dest.path == "/settings/notifications/rules" and "tab" not in params, "Lost notification tab"
+            )
+        else:
+            require(urlparse(url).path == dest.path, "Unexpected alias")
+            if url in REMOVED:
+                same(v, destination=url)
+            elif dest.path == "/explore":
+                same(params, signal=["metrics"])
+
+
+def settings(case, tag, read):
+    if case.startswith("policy-"):
+        policy = read("policy")
+        same(policy, type=case.removeprefix("policy-"), was=tag, now=tag + "-v2", enable=False)
+        require(policy["id"] > 0 and policy["expected"], "Unknown policy")
+    elif case == "notice-flow":
+        n = read("notices")
+        steps = ["POST receiver", "PUT receiver", "POST template", "PUT template", "POST rule"]
+        expect = [s.replace(" ", " /api/notice/") for s in steps]
+        require(
+            n["attempts"]
+            == expect + [f"DELETE /api/notice/{k}/{n[k]}" for k in ("rule", "template", "receiver")],
+            "Incomplete delivery rule lifecycle",
+        )
+    elif case == "session-roundtrip":
+        same(
+            read("session"),
+            returnPath="/settings/system?from=" + tag,
+            authenticated=False,
+            denied=401,
+            path="/passport/login",
+        )
+    elif case == "model-provider":
+        m = read("model")
+        require(m["uid"] and m["removed"] and len(m["requests"]) == 5, "Missing provider cleanup")
+        for row, path, ok in zip(
+            m["requests"],
+            ["chat/completions", "chat/completions"] + ["responses"] * 3,
+            [False, True, True, True, True],
+            strict=True,
+        ):
+            same(row, model=tag, path="/v1/" + path, authenticated=ok)
+        profile = read("profile")
+        ident = profile["first"]["p"]["profileId"]
+        for version, key in enumerate(("first", "second"), 1):
+            item = profile[key]
+            revision = f"{ident}@{version}"
+            same(
+                item["p"],
+                profileId=ident,
+                revisionId=revision,
+                version=version,
+                providerUid=m["uid"],
+                credentialRevoked=False,
+                capability="LANGUAGE",
+                model=tag,
+                protocol="responses",
+            )
+            same(item["receipt"], revisionId=revision, status="OK")
+        same(profile["revoked"], revisionId=ident + "@2", credentialRevoked=True)
+        require(profile["reason"] == "MODEL_CREDENTIAL_REVOKED", "Missing revocation")
+    elif case == "credential-revisions":
+        same(read("credential"), first=1, rotated=2, final=2, revoked=True)
+    elif case == "shared-revisions":
+        var = read("variable")
+        old = var["first"]
+        same(old, version=1, type="TEXT", valueJson=json.dumps(tag))
+        same(
+            var["after"],
+            id=old["id"],
+            version=2,
+            type="NUMBER",
+            valueJson="1.0000000000000001",
+            reference=f"var:{old['id']}@2",
+        )
+        latest = read("latest")
+        require(latest["conflict"] == 409, "No stale conflict")
+        same(latest["latest"], version=3, type="BOOLEAN", valueJson="false", id=old["id"])
+    elif case == "system-locale":
+        system = read("system")
+        same(system, changed="zh_CN", last=system["first"])
+        require(system["first"]["locale"] == "en_US", "Unexpected initial locale")
+    elif case == "monitor-dashboard":
+        monitor(tag, read)
+    elif case == "time-window":
+        time_window(tag, read)
+    elif case == "route-ownership":
+        navigation(tag, read)
+    else:
+        raise ValueError("Operation without evidence requirements")
+
+
+def collector(tag, read, children):
+    record = read("collector")
+    require(len(children) == 2 and children[0][0] != children[1][0], "No JVM restart")
+    ident = record["first"]["id"]
+    for key, (_, pid) in zip(("first", "next"), children, strict=True):
+        same(record[key], id=ident, pid=pid, schema=3, gateway="DISABLED")
+    same(record["stopped"], id=ident, status=1, runtimeStatus=None, dispatchMonitorNum=0)
+    intake = read("intake")
+    require(
+        "collector:edge-" + tag not in intake["available"] and "server-direct" in intake["available"],
+        "Disabled intake advertised",
+    )
+    same(
+        intake["saved"],
+        collectorId="edge-" + tag,
+        state="unavailable",
+        capabilities=[],
+        otlpHttpEndpoint=None,
+        otlpGrpcEndpoint=None,
+    )
+
+
+def managed(tag, read, children):
+    require(
+        len(children) == 4 and len({java for java, _ in children}) == 1,
+        "Configuration must take effect in the same JVM",
+    )
+    for rev in (2, 3, 4):
+        config = read("revision-" + str(rev))
+        report = config["report"]
+        same(report, pid=children[rev - 1][1], active=rev, desired=rev)
+        same(
+            config["updated"],
+            revision=rev,
+            schemaVersion=3,
+            hostMetricsEnabled=False,
+            hostMetricsInterval="PT20S",
+        )
+        expected = ["FILE_LOG", "PROMETHEUS"][: rev - 2]
+        require(sorted(s["type"] for s in report["sources"]) == expected, "A source was lost")
+        for row in report["sources"]:
+            same(row, name=tag, state="ACTIVE")
+    data = read("changed-sources")
+    logs = data["logs"]["rows"]
+    require(
+        len(logs) == 1
+        and logs[0]["body"] == tag + "-revision-4"
+        and logs[0]["resource_attributes"]["hertzbeat.config.revision"] == "4",
+        "Resume or revision failed",
+    )
+    require(
+        data["metric"] == "managed_" + tag.replace("-", "_") + "_orders"
+        and '"' + data["metric"] + '"' in data["metrics"]["sql"]
+        and any(data["time"]["start"] <= at <= data["time"]["end"] for at in data["scrapes"])
+        and 7059 in {r["greptime_value"] for r in data["metrics"]["rows"]},
+        "Missing managed scrape",
+    )
+    return data
+
+
+def order_rows(batch, read, service, children):
+    require(len(children) == 1 and batch["go"] == children[0][1], "Orders did not traverse the Java child")
+    same(service, name=batch["checkout"], namespace=batch["namespace"], environment=batch["primary"])
+    records = batch["records"]
+    require(
+        [x["httpStatus"] for x in records] == [200, 200, 503, 200, 200, 200, 200]
+        and len({x["traceId"] for x in records}) == 7,
+        "Unrelated orders",
+    )
+    require(
+        {x["environment"] for x in records} == {batch["primary"], batch["secondary"]},
+        "No counterexample environment",
+    )
+    primary = [x for x in records if x["environment"] == batch["primary"]]
+    require(len(primary) == 5 and primary[1]["httpStatus"] == 503, "Wrong purchase scope")
+    for signal in ("metrics", "logs", "traces"):
+        result = read("orders-" + signal)
+        same(result, signal=signal, service=service)
+        rows = result["rows"]
+        table = '"' + batch["metric"] + '"' if signal == "metrics" else "hertzbeat_otlp_" + signal
+        require(
+            len(rows) == 5
+            and "FROM " + table + " " in result["sql"]
+            and re.fullmatch("[a-f0-9]{64}", batch["digests"][signal]),
+            "Missing order data",
+        )
+        if signal == "metrics":
+            actual = {r["greptime_timestamp"]: r["greptime_value"] for r in rows}
+            for item in primary:
+                require(
+                    abs(actual[item["metricTimestampMs"]] - item["metricValue"]) < 1e-6,
+                    "Duration differs from measurement",
+                )
+            continue
+        by_id = {(r["trace_id"], r["span_id"]): r for r in rows}
+        for item in primary:
+            row = by_id[(item["traceId"], item["spanId"])]
+            attrs = row["log_attributes" if signal == "logs" else "span_attributes"]
+            require(
+                attrs["demo.order.id"] == item["orderId"]
+                and attrs["http.response.status_code"] == item["httpStatus"],
+                "Order mismatch",
+            )
+            if signal == "logs":
+                require(row["body"] == item["body"] and attrs["log.record.uid"] == item["logId"], "Wrong log")
+            else:
+                same(row, span_name="POST /checkout")
+    return primary
+
+
+def metric_labels(labels, batch):
+    same(
+        labels,
+        __name__=batch["metric"],
+        service_name=batch["checkout"],
+        service_namespace=batch["namespace"],
+        deployment_environment_name=batch["primary"],
+    )
+
+
+def alert(batch, primary, read):
+    fired = read("fired")
+    context = read("investigation")
+    rule = read("rule")
+    require(
+        fired["status"] == "firing"
+        and context["alertId"] == fired["id"]
+        and fired["labels"]["defineid"] == str(rule["id"]),
+        "Unrelated alarm",
+    )
+    same(context["collection"]["event"], outcome="FAILURE", target=fired["labels"]["instance"])
+    ids = {row["traceId"] for row in primary}
+    logs = {r["logId"] for r in primary}
+    require(
+        {r["logRecordUid"] for r in context["logs"]["records"]} == logs
+        and {r["traceId"] for r in context["traces"]["traces"]} == ids,
+        "Alert has wrong trace or log",
+    )
+    window = context["window"]
+    require(
+        window["anchor"] - window["start"] == window["end"] - window["anchor"] == 900_000,
+        "Wrong investigation window",
+    )
+    for signal in ("metrics", "logs", "traces"):
+        link = read("alert-" + signal)
+        same(link, signal=signal, range={k: window[k] for k in ("start", "end")})
+        actual = link["actual"]
+        if signal == "metrics":
+            metric_labels(actual["labels"], batch)
+            total = primary[-1]["metricValue"] + primary[1]["metricValue"]
+            require(
+                any(
+                    abs(float(v) - total) < 1e-7 and primary[-1]["metricTimestampMs"] <= ts <= window["end"]
+                    for ts, v in actual["data"]
+                ),
+                "Wrong investigation metric",
+            )
+        if signal == "logs":
+            require(
+                len(actual) == 5 and all(any(r["body"] in text for text in actual) for r in primary),
+                "Missing order log",
+            )
+        if signal == "traces":
+            require(set(actual) == ids, "Unrelated investigation link")
+
+
+def scope(case, batch, primary, read, screen):
+    if case == "signal-route":
+        error = primary[1]
+        same(
+            read("clipboard"),
+            blocked=True,
+            traceId=error["traceId"],
+            spanId=error["spanId"],
+            body=error["body"],
+            logRecordUid=error["logId"],
+        )
+        chart = read("chart")
+        for phase in ("initial", "series"):
+            frame = chart[phase]["results"]["frames"][0]
+            metric_labels(frame["schema"]["labels"], batch)
+            require(frame["data"], "Empty chart")
+        same(
+            parse_qs(urlparse(chart["link"]).query),
+            step=["1"],
+            query=[batch["metric"]],
+            start=[str(batch["start"])],
+            end=[str(batch["end"])],
+            serviceName=[batch["checkout"]],
+        )
+    elif case == "service-map":
+        links = read("logs-return")
+        require(
+            parse_qs(urlparse(links["observed"]).query) == parse_qs(urlparse(links["landed"]).query),
+            "Lost service scope on return",
+        )
+        for env, errors, count in ((batch["primary"], 1, 5), (batch["secondary"], 0, 2)):
+            name = "graph-" + env
+            screen(name)
+            graph = read(name)["graph"]
+            require(
+                not graph["partial"]
+                and len(graph["edges"]) == 1
+                and {n["entityName"] for n in graph["nodes"]} == {batch["checkout"], batch["storefront"]},
+                "Wrong map",
+            )
+            edge = graph["edges"][0]
+            same(edge["redMetrics"], requestCount=count, errorCount=errors, errorRate=errors / count)
+            require(
+                edge["sampleTraceId"] in {x["traceId"] for x in batch["records"] if x["environment"] == env},
+                "Wrong topology trace",
+            )
+    elif case == "resource-scope":
+        result = read("rollups")
+        same(result, state="ready", source="greptime_flow", resolutionSeconds=60)
+        same(result["summary"], requestCount=5, errorCount=1, errorRate=0.2)
+        same(
+            result["identity"],
+            serviceName=batch["checkout"],
+            deploymentEnvironment=batch["primary"],
+            serviceNamespace=batch["namespace"],
+        )
+        for row in read("orders-logs")["rows"]:
+            require(
+                row["resource_attributes"]["hertzbeat.entity_id"] == result["identity"]["entityId"],
+                "Wrong entity",
+            )
+        require(
+            read("unregistered")["end"] <= batch["start"]
+            and sum(p["requestCount"] for p in result["series"]) == 5,
+            "Wrong resource interval",
+        )
+    else:
+        alert(batch, primary, read)

@@ -50,13 +50,14 @@ VERSIONS = {
 }
 
 
-def write_examples(name, case, blocks):
+def write_examples(name, case, blocks, example="example"):
     manifest, source, _, lock = FILES[name]
     # Validate the setup and all code before invoking a compiler or package manager.
     for item in ("setup", "example"):
         value = blocks["sdk_" + item]
         require(
-            hashlib.sha256(value.encode()).hexdigest() == EXAMPLES[name][item],
+            hashlib.sha256(value.encode()).hexdigest()
+            == EXAMPLES[name][example if item == "example" else item],
             "Unreviewed " + name + " " + item,
         )
     require(blocks["sdk_run"] == EXAMPLES[name]["run"], "Unexpected launch command")
@@ -83,6 +84,11 @@ def prefetch(name, case):
         start = text.split((name + "_" + item).upper() + ' = """\n', 1)[1]
         block = start.split('            """;', 1)[0]
         blocks["sdk_" + item] = "\n".join(line[12:] for line in block.split("\n")).replace("\\\\", "\\")
+    if name == "swift":
+        # Only the dependency prefetch uses this text. Both live examples must come from the UI.
+        blocks["sdk_example"] = blocks["sdk_example"].replace(
+            "let headers = %s", 'let headers = pairs("OTEL_EXPORTER_OTLP_HEADERS")'
+        )
     return write_examples(name, case, blocks)
 
 
@@ -141,20 +147,27 @@ def execute(data):
     require(re.fullmatch("hb-[a-z0-9-]+", tag) and lang in FILES, "Unknown application")
     tools = Path(os.environ["HB_RELEASE_CLIENTS"])
     case = Path(os.environ["HB_RELEASE_SCRATCH"]) / tag
-    source = write_examples(lang, case, blocks)
+    anonymous = data.get("anonymous") is True
+    require(not anonymous or lang == "swift", "Unexpected profile")
+    example = "anonymous" if anonymous else "example"
+    source = write_examples(lang, case, blocks, example)
     env = environment(lang, case, tools, blocks)
     version = run(FILES[lang][2], case, env).strip()
     require(VERSIONS[lang] in version, "Wrong language runtime")
     if lang == "elixir":
         require("Erlang/OTP 29" in version, "Wrong BEAM")
-    env.update(exported(blocks["configure_exporter"], data["service"], data["token"], False, lang))
+    env.update(
+        exported(
+            blocks["configure_exporter"], data["service"], data["token"], False, lang, anonymous=anonymous
+        )
+    )
     outputs = [run(shlex.split(command), case, env) for command in blocks["sdk_run"].split(" && ")]
     match = re.search(r"trace-id ([0-9a-fA-F]{32}) bytes ([1-9][0-9]*)", outputs[-1])
     require(match and int(match[1], 16) and int(match[2]) == source.stat().st_size, "Wrong source readback")
     lock = FILES[lang][-1]
     if lock:
         require(sha(case / lock) == sha(LOCKS / lock), "Dependency lock changed")
-    require(sha(source) == EXAMPLES[lang]["example"], "Example changed on disk")
+    require(sha(source) == EXAMPLES[lang][example], "Example changed on disk")
     return {
         "tag": tag,
         "arch": "arm64",
@@ -163,6 +176,7 @@ def execute(data):
         "traceId": match[1].lower(),
         "value": int(match[2]),
         "versions": {"runtime": version, "sdk": SDK[lang]},
+        "anonymous": anonymous,
         "code": sha(source),
         "lock": sha(case / lock) if lock else None,
     }

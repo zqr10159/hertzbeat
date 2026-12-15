@@ -20,7 +20,7 @@ import { evidence, expect, test, origin } from './browser';
 import { binary, execute, launch, scratch, write } from './program';
 import { send } from './otlp';
 import { prove, query, read } from './readback';
-import { localPort } from './sandbox';
+import { withContrib } from './contrib';
 import { observe, sha256, signals, startCheck, withGuide, type Session } from './wizard';
 
 for (const wire of ['http', 'grpc'] as const) {
@@ -33,37 +33,11 @@ for (const wire of ['http', 'grpc'] as const) {
         tag,
         { id: 'opentelemetry_collector', supported: signals, grpcOnly: wire === 'grpc' },
         async s => {
-          const dir = scratch(tag);
-          const exporter = 'otlp_' + wire + '/hertzbeat';
-          const server = wire === 'http' ? origin() + '/api/otlp' : '127.0.0.1:' + localPort('GRPC');
-          const config =
-            'receivers:\n  otlp:\n    protocols:\n      http:\n        endpoint: 127.0.0.1:4318\n      grpc:\n        endpoint: 127.0.0.1:4317\n' +
-            s.blocks.configure_exporter +
-            '\nservice:\n  pipelines:\n' +
-            signals
-              .map(signal => '    ' + signal + ':\n      receivers: [otlp]\n      exporters: [' + exporter + ']\n')
-              .join('');
-          const bin = binary('CONTRIB');
-          await test.step('Keep the real exporter and token reference intact', () => {
-            expect(s.blocks.configure_environment === 'HERTZBEAT_TOKEN=' + s.token).toBe(true);
-            expect(s.blocks.configure_exporter).toContain('  ' + exporter + ':\n    endpoint: ' + server + '\n');
-            expect(config.includes(s.token)).toBe(false);
-            expect(execute(dir, bin, ['--version'])).toContain('0.167.0');
-            write(dir, 'collector.yaml', config);
+          await withContrib(s, wire, async () => {
+            await startCheck(s);
+            const batch = await send(s, wire, wire);
+            await prove(s, await observe(s, signals), batch.samples);
           });
-          const child = launch(dir, bin, ['--config', 'collector.yaml'], { HERTZBEAT_TOKEN: s.token });
-          try {
-            await test.step('Send marked OTLP through the external process and prove its identity', async () => {
-              await child.ready(/Everything is ready|begin running and processing data/);
-              child.identity('contrib', tag, s.token, true);
-              await startCheck(s);
-              const batch = send(s, wire, wire);
-              await prove(s, await observe(s, signals), batch.samples);
-              expect(child.live()).toBe(true);
-            });
-          } finally {
-            await child.stop();
-          }
         }
       );
     }

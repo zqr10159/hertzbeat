@@ -22,6 +22,7 @@
   "swift": {
     "setup": "024eb3790b5e8e132d734abb8d1c16d42f54cc3eaf305a67efc370fcfcd5bc38",
     "example": "ca98996bf30b0468240128313146228805743ce48dc1256371d9efd8f18ab88a",
+    "anonymous": "8424b3c09e4ebe6ec060f9ae966354e2630c101755185833c417b157ea87457d",
     "run": "swift run checkout"
   }
 }

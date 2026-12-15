@@ -51,19 +51,25 @@ def attr(k, v):
     return KeyValue(key=k, value=AnyValue(string_value=v))
 
 
+def managed_child(tag):
+    assert re.fullmatch(r"hb-[a-z0-9-]+", tag)
+    case = Path(os.environ["HB_RELEASE_SCRATCH"]) / tag
+    pids = json.loads((case / "children.json").read_text())
+    proc = Path("/proc", str(pids["go"]))
+    arch = os.environ["HB_RELEASE_ARCH"]
+    assert os.uname().machine == {"arm64": "aarch64", "amd64": "x86_64"}[arch]
+    assert (proc / "exe").readlink() == case / f"edge/runtime/linux-{arch}/hertzbeat-otel-runtime"
+    assert int(re.search(r"PPid:\s+(\d+)", (proc / "status").read_text())[1]) == pids["java"]
+    return pids["go"]
+
+
 def send(tag, wire, mark, kinds, wrong, service, external=False):
     assert re.fullmatch(r"hb-[a-z0-9-]+", tag)
     assert re.fullmatch(r"[a-z0-9_]+", mark)
     assert wire in ("grpc", "http")
     assert kinds and set(kinds) <= {"metrics", "logs", "traces"}
     if not external:
-        case = Path(os.environ["HB_RELEASE_SCRATCH"]) / tag
-        pids = json.loads((case / "children.json").read_text())
-        proc = Path("/proc", str(pids["go"]))
-        arch = os.environ["HB_RELEASE_ARCH"]
-        assert os.uname().machine == {"arm64": "aarch64", "amd64": "x86_64"}[arch]
-        assert (proc / "exe").readlink() == case / f"edge/runtime/linux-{arch}/hertzbeat-otel-runtime"
-        assert int(re.search(r"PPid:\s+(\d+)", (proc / "status").read_text())[1]) == pids["java"]
+        managed_child(tag)
     resources = {"service.name": service["name"]}
     names = {
         "name": "service.name",

@@ -1,0 +1,281 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import type { Page } from '@playwright/test';
+import { api, button, capture, evidence, exchange, expect, responseData, test } from './browser';
+import { purchase, range, scope, type Purchase } from './pr-orders';
+
+const observation = '/api/entities/services/observations';
+const listPath = (batch: Purchase) => '/observability/services?' + new URLSearchParams(range(batch)).toString();
+const row = (page: Page, batch: Purchase, env = batch.primary) =>
+  page.getByRole('row').filter({
+    hasText: batch.namespace + ' · ' + env,
+    has: button(page, batch.checkout)
+  });
+function location(page: Page, path: string, expected: Record<string, string>) {
+  const current = new URL(page.url());
+  expect(current.pathname).toBe(path);
+  for (const [key, value] of Object.entries(expected)) expect(current.searchParams.getAll(key), key).toEqual([value]);
+  return current.searchParams;
+}
+
+type Counts = { requestCount: number; errorCount: number; errorRate: number };
+type Relation = {
+  graph: {
+    nodes: { id: string; entityName: string; namespace: string; environment: string }[];
+    edges: {
+      sourceNodeId: string;
+      targetNodeId: string;
+      relationSource: string;
+      sampleTraceId: string;
+      sampleSpanId: string;
+      redMetrics: Counts;
+    }[];
+    partial: boolean;
+  };
+};
+async function inspectMap(page: Page, batch: Purchase, secondary: boolean) {
+  const environment = secondary ? batch.secondary : batch.primary;
+  const counts = secondary
+    ? { requestCount: 2, errorCount: 0, errorRate: 0 }
+    : { requestCount: 5, errorCount: 1, errorRate: 0.2 };
+  await page.goto(listPath(batch));
+  const r = row(page, batch, environment);
+  await expect(r).toHaveCount(1);
+  const response = await exchange(page, 'GET', '/api/topology/relations', () =>
+    button(r, 'Service map · ' + batch.checkout).click()
+  );
+  const { graph } = await responseData<Relation>(response);
+  const context = {
+    ...range(batch),
+    environment,
+    centerNamespace: batch.namespace,
+    centerService: batch.checkout,
+    sourceKind: 'otlp-trace-call'
+  };
+  const params = location(page, '/topology', context);
+  expect(graph.partial).toBe(false);
+  expect(graph.nodes.map(n => n.entityName).sort()).toEqual([batch.checkout, batch.storefront].sort());
+  for (const node of graph.nodes) expect(node).toMatchObject({ environment, namespace: batch.namespace });
+  const id = (name: string) => graph.nodes.find(n => n.entityName === name)!.id;
+  expect(params.get('centerNodeId')).toBe(id(batch.checkout));
+  expect(graph.edges).toHaveLength(1);
+  const edge = graph.edges[0];
+  expect(edge).toMatchObject({
+    sourceNodeId: id(batch.storefront),
+    targetNodeId: id(batch.checkout),
+    relationSource: 'otlp-trace-call',
+    redMetrics: counts
+  });
+  expect(batch.records.filter(x => x.environment === environment).map(x => x.traceId)).toContain(edge.sampleTraceId);
+  evidence(batch.checkout + '-graph-' + environment, { graph, context });
+  await button(page, 'Toggle evidence').click();
+  const edgeRow = page.getByRole('row').filter({ has: page.getByRole('cell', { name: 'Edge', exact: true }) });
+  await expect(edgeRow).toHaveCount(1);
+  await expect(edgeRow).toContainText(batch.checkout);
+  await expect(edgeRow).toContainText(secondary ? '0.00%' : '20.00%');
+  await capture(page, batch.checkout + '-graph-' + environment);
+  const open = page.getByRole('link', { name: 'Open trace', exact: true });
+  if (secondary) {
+    await expect(open).toHaveCount(0);
+    return;
+  }
+  const { traceId, spanId } = batch.records[2];
+  expect(edge.sampleTraceId).toBe(traceId);
+  await open.click();
+  await expect(page.locator('[data-trace-selected-identity]')).toContainText(spanId);
+  const trace = location(page, '/explore', { ...range(batch), signal: 'traces', traceId, spanId });
+  expect(trace.get('returnTo')).toContain('/topology?');
+  await button(page, 'Back to service map').click();
+  await expect(button(page, 'Toggle evidence')).toBeVisible();
+  expect(location(page, '/topology', context).get('nodeId')).toBe(id(batch.checkout));
+}
+test(
+  'Service performance • endpoint errors and two scoped service maps',
+  { tag: '@service-map' },
+  async ({ page, tag }) => {
+    test.setTimeout(210_000);
+    const batch = await purchase(page, tag);
+    const { traceId, spanId, body } = batch.records[2];
+    const dialog = page.getByRole('dialog', { name: batch.checkout, exact: true });
+    await test.step('Compare the error counts, rates and signal sources for the two environments', async () => {
+      await page.goto(listPath(batch));
+      const selected = row(page, batch);
+      await expect(selected).toHaveCount(1);
+      await expect(selected.getByRole('cell', { name: '20%', exact: true })).toBeVisible();
+      await expect(selected.getByRole('cell', { name: '1', exact: true })).toBeVisible();
+      await expect(selected).toContainText('Metrics · Logs · Traces');
+      const other = row(page, batch, batch.secondary);
+      await expect(other.getByRole('cell', { name: '0%', exact: true })).toBeVisible();
+      await button(selected, batch.checkout).click();
+      const overview = dialog.getByRole('region', { name: 'Service overview' });
+      await expect(
+        overview.getByRole('cell', { name: /Observed requests.*5/ }).filter({ hasText: /^5$/ })
+      ).toBeVisible();
+      await expect(overview.getByRole('cell', { name: /Error requests.*1/ }).filter({ hasText: /^1$/ })).toBeVisible();
+      location(page, '/observability/services', scope(batch));
+      await capture(page, tag + '-performance');
+    });
+    await test.step('Inspect only failed calls, open the measured server span and return to that endpoint', async () => {
+      await button(dialog, 'Error requests · POST /checkout · 1').click();
+      const open = button(dialog, 'Open trace · ' + spanId);
+      await expect(open).toBeVisible();
+      await expect(button(dialog, /^Open trace · /)).toHaveCount(1);
+      const endpoint = { ...scope(batch), endpointTraceId: traceId, endpointSpanId: spanId, endpointErrors: 'true' };
+      location(page, '/observability/services', endpoint);
+      await open.click();
+      await expect(page.locator('[data-trace-selected-identity]')).toContainText(spanId);
+      location(page, '/explore', { ...range(batch), signal: 'traces', traceId, spanId });
+      await button(page, 'Back to services').click();
+      await expect(open).toBeVisible();
+      location(page, '/observability/services', endpoint);
+      await button(dialog, 'Back to endpoints').click();
+      await expect(open).toHaveCount(0);
+    });
+    await test.step('Open the logs for the selected service and keep its absolute time and deployment on return', async () => {
+      await button(dialog, 'Open service logs').click();
+      const rows = page.locator('[data-log-index]');
+      await expect(rows).toHaveCount(5);
+      await expect(rows.nth(3)).toContainText(body);
+      location(page, '/explore', { ...scope(batch), signal: 'logs' });
+      const observed = new URL(page.url()).searchParams.get('servicesReturnTo');
+      expect(observed).toContain('/observability/services?');
+      const target = new URL(observed!, page.url());
+      for (const [k, v] of Object.entries(scope(batch))) expect(target.searchParams.get(k)).toBe(v);
+      await button(page, 'Back to services').click();
+      try {
+        await expect(dialog).toBeVisible();
+      } finally {
+        const current = new URL(page.url());
+        evidence(tag + '-logs-return', { observed, landed: current.pathname + current.search });
+        await capture(page, tag + '-logs-return');
+      }
+      location(page, '/observability/services', scope(batch));
+    });
+    await test.step('Verify graph direction, workload IDs, failed edge and return link in the affected environment', () =>
+      inspectMap(page, batch, false));
+    await test.step('Check that the other deployment does not inherit a failed call', () =>
+      inspectMap(page, batch, true));
+  }
+);
+
+type Red = {
+  state: string;
+  window: { start: number; end: number };
+  identity: Record<string, string>;
+  summary: Counts;
+  series: (Counts & { timestamp: number })[];
+};
+test(
+  'Service catalog • register after discovery, then verify entity-bound traffic',
+  { tag: '@resource-scope' },
+  async ({ page, tag }) => {
+    test.setTimeout(290_000);
+    let entity = 0;
+    const batch = await purchase(page, tag, async first =>
+      test.step('Register the observed service and read back its entity ID before the second workload', async () => {
+        const directory = await page.context().newPage();
+        try {
+          await directory.goto(listPath(first));
+          await button(row(directory, first), tag).click();
+          const register = button(directory, 'Register service');
+          const raw = await exchange(directory, 'POST', observation + '/register', () => register.click());
+          const id = await responseData<number>(raw);
+          expect(Number.isSafeInteger(id)).toBe(true);
+          expect(id).toBeGreaterThan(0);
+          await expect(button(directory, 'Open resource details')).toBeVisible();
+          const saved = await api<{ entity: { entity: Record<string, unknown> } }>(
+            directory,
+            '/api/entities/' + id + '/detail'
+          );
+          expect(saved.entity.entity).toMatchObject({
+            id,
+            type: 'service',
+            displayName: tag,
+            namespace: first.namespace
+          });
+          await capture(directory, tag + '-registered');
+          entity = id;
+          return id;
+        } finally {
+          await directory.close();
+        }
+      })
+    );
+    const context = { ...scope(batch), entityId: String(entity) };
+    await test.step('Follow the exact deployment to resource details and compare its five raw traces', async () => {
+      await page.goto(listPath(batch));
+      await button(row(page, batch), tag).click();
+      await expect(button(page, 'Open resource details')).toBeVisible();
+      location(page, '/observability/services', context);
+      const response = await exchange(page, 'GET', '/api/traces/list', () =>
+        button(page, 'Open resource details').click()
+      );
+      const result = await responseData<{ totalElements: number; content: { traceId: string }[] }>(response);
+      expect(result.totalElements).toBe(5);
+      expect(result.content.map(v => v.traceId).sort()).toEqual(
+        batch.records
+          .filter(x => x.environment === batch.primary)
+          .map(x => x.traceId)
+          .sort()
+      );
+      location(page, '/entities/' + entity, { ...scope(batch), deployment: 'observed' });
+      await page.getByRole('tab', { name: 'Operational evidence' }).click();
+      await expect(page.getByRole('tabpanel')).toContainText(batch.storefront);
+      await capture(page, tag + '-resources');
+      await button(page, 'Back').click();
+      await expect(button(page, 'Open resource details')).toBeVisible();
+      location(page, '/observability/services', context);
+    });
+    await test.step('Evaluate the full minute buckets for the second workload and compare with the registered resource', async () => {
+      const from = Math.floor(batch.start / 60_000) * 60_000;
+      const until = (Math.floor(batch.end / 60_000) + 1) * 60_000;
+      const query = new URLSearchParams({ ...scope(batch), start: String(from), end: String(until) });
+      const path = '/api/entities/' + entity + '/signals/red?' + query.toString();
+      const expected = { requestCount: 5, errorCount: 1, errorRate: 0.2 };
+      await expect
+        .poll(async () => (await api<Red>(page, path)).summary, { timeout: 100_000, intervals: [700, 1400, 3000] })
+        .toMatchObject(expected);
+      const data = await api<Red>(page, path);
+      expect(data).toMatchObject({
+        state: 'ready',
+        source: 'greptime_flow',
+        resolutionSeconds: 60,
+        window: { start: from, end: until },
+        identity: {
+          entityId: String(entity),
+          serviceName: batch.checkout,
+          serviceNamespace: batch.namespace,
+          deploymentEnvironment: batch.primary
+        },
+        summary: expected
+      });
+      expect(data.series.reduce((sum, v) => sum + v.requestCount, 0)).toBe(5);
+      expect(data.series.reduce((sum, v) => sum + v.errorCount, 0)).toBe(1);
+      for (const sample of data.series) {
+        expect(sample.timestamp % 60000).toBe(0);
+        expect(sample.timestamp).toBeGreaterThanOrEqual(from);
+        expect(sample.timestamp).toBeLessThan(until);
+      }
+      evidence(tag + '-rollups', data);
+      await page.goto('/entities/' + entity + '?deployment=observed&' + query.toString());
+      await expect(page.locator('#entity-overview')).toContainText('60 s rollups');
+      await expect(page.locator('#entity-overview')).toContainText('20%');
+      await capture(page, tag + '-rollups');
+    });
+  }
+);

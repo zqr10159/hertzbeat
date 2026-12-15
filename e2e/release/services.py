@@ -129,7 +129,7 @@ def client(admin, password, index):
     return call
 
 
-def server(root, java):
+def server(root, java, group):
     (jar,) = root.glob("apache-hertzbeat-*.jar")
     args = [
         "-Xms256m",
@@ -154,6 +154,15 @@ def server(root, java):
         "-Dhertzbeat.otlp.grpc.port=19487",
         "-Dwarehouse.store.greptime.query.repeated-errors-jdbc-url=jdbc:postgresql://127.0.0.1:19485/public?sslmode=disable",
     ]
+    if group == "swift":
+        prop = "-Dhertzbeat.instrumentation.external-otel-collector."
+        args.extend(
+            [
+                prop + "profile-id=external-none",
+                prop + "otlp-http-endpoint=http://127.0.0.1:4318",
+                prop + "authentication=none",
+            ]
+        )
     return [
         java,
         *args,
@@ -285,7 +294,9 @@ def main(work, arch, group, run, *focus):
     password = (work / "administrator").read_text()
     with (
         running(db, gt, environment, "http://127.0.0.1:19482/health") as gtproc,
-        running(main, server(main, java), {**environment, **properties}, BASE + "/api/setup/status") as hb,
+        running(
+            main, server(main, java, group), {**environment, **properties}, BASE + "/api/setup/status"
+        ) as hb,
     ):
         index = main / "dist/index.html"
         call = client(name, password, index)
