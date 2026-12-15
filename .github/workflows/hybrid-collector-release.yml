@@ -18,6 +18,12 @@
 name: Hybrid Collector Release Gate
 
 on:
+  # A pull request cannot restore a cache saved by another pull request, so master has to build the Go runtime once.
+  push:
+    branches: [ master ]
+    paths:
+      - '.github/workflows/hybrid-collector-release.yml'
+      - 'hertzbeat-otel-runtime/**'
   pull_request:
     paths:
       - '.github/workflows/hybrid-collector-release.yml'
@@ -87,6 +93,11 @@ on:
       - 'script/ci/*otel-runtime*'
       - 'script/docker/collector/**'
   workflow_call:
+    inputs:
+      gate:
+        description: Run Linux telemetry acceptance on the caller's release ref
+        type: string
+        default: linux-telemetry
   workflow_dispatch:
     inputs:
       gate:
@@ -102,19 +113,23 @@ permissions:
   contents: read
 
 concurrency:
-  group: hybrid-collector-${{ github.ref }}-${{ inputs.gate || github.event_name }}
+  group: hybrid-collector-${{ github.event_name }}-${{ github.ref }}-${{ inputs.gate || 'default' }}
   cancel-in-progress: true
 
 jobs:
   contract:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v6
         with:
           go-version-file: hertzbeat-otel-runtime/go.mod
-          cache-dependency-path: hertzbeat-otel-runtime/go.mod
+          # builder-config.yaml and the Makefile pin what gets compiled; go.mod alone would keep a stale cache.
+          cache-dependency-path: |
+            hertzbeat-otel-runtime/go.mod
+            hertzbeat-otel-runtime/builder-config.yaml
+            hertzbeat-otel-runtime/Makefile
       - uses: actions/setup-java@v4
         with:
           java-version: 25
@@ -153,6 +168,7 @@ jobs:
           sh ./script/ci/verify-hybrid-collector-jvm-package.sh "$1" linux-amd64
 
   source-policy:
+    if: github.event_name != 'push'
     strategy:
       fail-fast: false
       matrix:
@@ -291,7 +307,7 @@ jobs:
           if-no-files-found: error
 
   telemetry-plan:
-    if: github.repository == 'apache/hertzbeat' && inputs.gate != 'packages'
+    if: github.repository == 'apache/hertzbeat' && (github.event_name == 'pull_request' || inputs.gate == 'linux-telemetry')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -432,7 +448,7 @@ jobs:
 
   telemetry-results:
     needs: [telemetry-plan, telemetry-package, telemetry-test]
-    if: always() && github.repository == 'apache/hertzbeat' && inputs.gate != 'packages'
+    if: always() && github.repository == 'apache/hertzbeat' && (github.event_name == 'pull_request' || inputs.gate == 'linux-telemetry')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
