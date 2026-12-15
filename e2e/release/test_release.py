@@ -1,0 +1,369 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+"""Exercise gate behavior with bad evidence. Never use these fixtures to claim runtime coverage."""
+
+import json
+import tempfile
+import unittest
+from copy import deepcopy
+from pathlib import Path
+from unittest.mock import patch
+
+import assets
+import plan
+import proof
+import versions
+from versions import DEPS, GO, elf, modules, policy, save
+
+
+class SelectionTest(unittest.TestCase):
+    def test_matrix_only_selects_native_linux(self):
+        self.assertEqual({"amd64": "ubuntu-24.04", "arm64": "ubuntu-24.04-arm"}, plan.RUNNERS)
+        self.assertEqual(["critical", "critical"], [x["group"] for x in plan.jobs("critical")])
+        jobs = plan.jobs("full")
+        for arch, runner in plan.RUNNERS.items():
+            groups = plan.groups(arch)
+            self.assertEqual(set(groups), {j["group"] for j in jobs if j["runner"] == runner})
+            cases = [name for names in groups.values() for name in names]
+            self.assertEqual(len(set(cases)), len(cases))
+            for key in ("otlp", "prometheus", "host", "file", "permission", "unsupported"):
+                self.assertIn(key, groups["critical"])
+            self.assertNotIn("go_ebpf_preview", cases)
+            self.assertEqual("vector" in cases, arch == "arm64")
+
+    def test_full_matrix_has_architecture_specific_downloads(self):
+        for job in plan.jobs("full"):
+            group = job["group"]
+            arch = job["arch"]
+            for target in ("build", group):
+                for name, digest in assets.expected(arch, target).items():
+                    pin = assets.pin(name, arch)
+                    self.assertTrue(pin["url"].startswith("https://"))
+                    self.assertRegex(digest, r"^[a-f0-9]{128}$" if "sha512" in pin else r"^[a-f0-9]{64}$")
+            if arch == "amd64":
+                self.assertNotIn(group, {"logs", "relay", "cpp", "rust", "ruby", "swift", "elixir"})
+
+    def test_missing_architecture_transport_or_restart_is_not_inherited(self):
+        results = {
+            ("arm64", "file"): "passed",
+            ("amd64", "permission"): "passed",
+            ("arm64", "contrib-http"): "passed",
+        }
+        self.assertFalse(any(r["state"] == "passed" for r in plan.coverage(results)))
+        results["arm64", "permission"] = "passed"
+        results["arm64", "contrib-grpc"] = "passed"
+        passed = [r for r in plan.coverage(results) if r["state"] == "passed"]
+        self.assertEqual({"hertzbeat_file_logs", "opentelemetry_collector"}, {r["recipe"] for r in passed})
+        self.assertEqual({("arm64", "vm")}, {(r["arch"], r["deployment"]) for r in passed})
+        self.assertEqual(len(passed), 4)
+
+    def test_all_signals_share_neither_release_status_nor_transport_evidence(self):
+        result = {
+            (cpu, key): "passed"
+            for cpu in plan.RUNNERS
+            for cases in plan.groups(cpu).values()
+            for key in cases
+        }
+        rows = list(plan.coverage(result))
+        self.assertEqual(len(rows), len(plan.ROUTES) * 3 * 3 * 2)
+        self.assertEqual(
+            len(rows), len({(r["recipe"], r["signal"], r["deployment"], r["arch"]) for r in rows})
+        )
+        self.assertFalse(
+            any(r["state"] == "passed" and (r["deployment"] != "vm" or "preview" in r["recipe"]) for r in rows)
+        )
+
+        def route(recipe, cpu, signal):
+            return next(
+                r["state"]
+                for r in rows
+                if (r["recipe"], r["arch"], r["signal"], r["deployment"]) == (recipe, cpu, signal, "vm")
+            )
+
+        self.assertEqual(route("nginx", "amd64", "logs"), "unsupported-deployment")
+        self.assertEqual(route("go_go_generic_sdk", "amd64", "logs"), "preview-only")
+        self.assertEqual(route("elixir_sdk", "arm64", "logs"), "unsupported-signal")
+        self.assertEqual(route("generic_generic_sdk_preview", "arm64", "logs"), "preview-generic")
+        self.assertEqual(route("go_ebpf_preview", "arm64", "traces"), "preview-kernel")
+
+
+class EvidenceTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.base = Path(directory.name)
+        self.tags = ["hb-12345678-001", "hb-12345678-002"]
+
+    def test_wrong_go_or_otel_pin_fails_closed(self):
+        pins = dict(versions.REQUIRED)
+        for key in ("go", "core", "contrib"):
+            with self.assertRaises(ValueError):
+                policy({"required": pins, "source": {**pins, key: "0.0.0"}})
+        lines = ["runtime: go" + GO, "\tbuild\tGOOS=linux", "\tbuild\tGOARCH=amd64", "\tbuild\tCGO_ENABLED=0"]
+        lines.extend(f"\tdep\t{name}\tv{v}" for name, v in DEPS.items())
+        self.assertEqual(len(modules("\n".join(lines), "amd64")), len(DEPS))
+        for modified in (
+            lines[:-1],
+            [*lines, "\t=>\t/tmp/unverified"],
+            [s.replace("amd64", "arm64") for s in lines],
+        ):
+            with self.assertRaises(ValueError):
+                modules("\n".join(modified), "amd64")
+
+    def test_binary_stamp_fails_for_a_modified_or_unidentified_tree(self):
+        stamp = "\tbuild\tvcs=git\n\tbuild\tvcs.modified=false\n\tbuild\tvcs.revision=" + "d" * 40
+        self.assertEqual("d" * 40, versions.revision(stamp))
+        for bad in ("", stamp.replace("false", "true"), stamp[:-1], stamp + "\n" + stamp):
+            with self.assertRaises(ValueError):
+                versions.revision(bad)
+
+    def test_wrong_executable_and_relabelled_runner(self):
+        cpu = next(k for k, v in versions.TARGETS.items() if v[0] != versions.os.uname().machine)
+        with self.assertRaises(ValueError):
+            elf(Path("/proc/self/exe"), cpu)
+        with self.assertRaises(ValueError):
+            versions.native(cpu)
+
+    def test_hybrid_must_have_one_actual_parent_and_four_equal_digests(self):
+        path, stop = self.base / "1", self.base / "2"
+        row = {"go": 21, "java": 11, "ppid": 11, "native_arch": "arm64", "hashes": ["a"] * 4, "sha256": "a"}
+        save(stop, {"stopped": True})
+
+        def read(value):
+            save(path, value)
+            return proof.validate_process([path, stop], "arm64", {"fresh": {"sha256": "a"}})
+
+        self.assertEqual(read(row), [(11, 21)])
+        for wrong in ({"native_arch": "amd64"}, {"hashes": ["a"] * 3 + ["b"]}, {"ppid": 13}, {"sha256": "b"}):
+            with self.assertRaises(ValueError):
+                read({**row, **wrong})
+
+    def test_reject_retry_skip_missing_round_and_unasserted_action(self):
+        cases = {"test": ["directory-390"]}
+        save(
+            self.base / "summary.json",
+            {"arch": "arm64", "passed": True, "invalid": [], "expected": 2, "finished": 2},
+        )
+        rows = []
+        for index, tag in enumerate(self.tags, 1):
+            row = {"caseId": "directory-390", "round": index}
+            save(self.base / f"facts/{tag}.json", {"tag": tag, **row})
+            save(self.base / f"facts/{tag}-sources.json", {"count": 1})
+            (self.base / "screens").mkdir(exist_ok=True)
+            (self.base / f"screens/{tag}-directory.png").touch()
+            rows.append({**row, "result": "passed", "actions": [{"passed": True, "checks": 1}], "retry": 0})
+
+        def run(items):
+            save(self.base / "results.json", items)
+            with patch.object(proof, "groups", return_value=cases):
+                return proof.score(self.base, "arm64", "test", {})["directory-390"]
+
+        self.assertEqual(run(rows), "passed")
+        self.assertNotEqual(run(rows[:1]), "passed")
+        for wrong in ({"result": "skipped"}, {"retry": 1}, {"actions": [{"checks": 0, "passed": True}]}):
+            items = deepcopy(rows)
+            items[-1].update(wrong)
+            self.assertNotEqual(run(items), "passed")
+        with self.assertRaises(ValueError):
+            run(rows + rows)
+
+    def test_missing_signals_and_distinct_commits_cannot_satisfy_the_gate(self):
+        tag = self.tags[0]
+        save(
+            self.base / f"facts/{tag}-guide.json",
+            {
+                "recipe": "opentelemetry_collector",
+                "platform": "linux_arm64",
+                "service": {"name": tag},
+                "hashes": {"example": "f" * 64},
+            },
+        )
+        (self.base / "screens").mkdir()
+        (self.base / f"screens/{tag}-guide.png").write_bytes(b"png")
+        with self.assertRaisesRegex(ValueError, "signal"):
+            proof.validate_round(self.base, "contrib-http", tag, "arm64", {})
+        for cpu in plan.RUNNERS:
+            folder = self.base / f"telemetry-{cpu}-critical"
+            save(folder / "result.json", {"sha": "first", "arch": cpu, "group": "critical", "passed": True})
+            save(folder / "build.json", {"sha": "other", "arch": cpu})
+        with self.assertRaises(ValueError):
+            proof.aggregate(self.base, self.base, "critical", "first")
+        matrix = json.loads((self.base / "matrix.json").read_text())
+        self.assertFalse(matrix["passed"])
+        self.assertTrue(all(r["state"] != "passed" for r in matrix["coverage"]))
+
+    def test_same_claimed_lock_on_an_older_branch_still_fails(self):
+        version = {**versions.REQUIRED, "go": "1.26.12"}
+        with self.assertRaisesRegex(ValueError, "lock"):
+            policy({"source": version, "required": version})
+
+    def test_different_archive_invalidates_the_shard_even_with_a_green_result(self):
+        revision = "e" * 40
+        for arch in plan.RUNNERS:
+            report = self.base / f"telemetry-{arch}-critical"
+            save(report / "source.json", {"sha": revision, "arch": arch})
+            save(
+                report / "result.json",
+                {
+                    "arch": arch,
+                    "group": "critical",
+                    "passed": True,
+                    "sha": revision,
+                    "cases": {name: "passed" for name in plan.groups(arch)["critical"]},
+                },
+            )
+            save(self.base / f"telemetry-build-{arch}/build.json", {"inputs": {"runtime": "first"}})
+            save(report / "build.json", {"inputs": {"runtime": "second"}})
+        with (
+            patch.object(proof, "score", side_effect=AssertionError("wrong input was scored")),
+            self.assertRaises(ValueError),
+        ):
+            proof.aggregate(self.base, self.base, "critical", revision)
+        matrix = proof.load(self.base / "matrix.json")
+        self.assertEqual({value for job in matrix["jobs"] for value in job["cases"].values()}, {"unverified"})
+        self.assertEqual(len(matrix["coverage"]) + 1, len((self.base / "matrix.csv").read_text().splitlines()))
+
+    def test_version_blocked_and_unexecuted_remain_distinct(self):
+        revision = "c" * 40
+        folder = self.base / "telemetry-arm64-critical"
+        ident = {"arch": "arm64", "sha": revision}
+        save(folder / "result.json", {**ident, "group": "critical", "passed": False})
+        save(folder / "source.json", {**ident, "source": {"go": "0.0.0"}, "required": versions.REQUIRED})
+        with self.assertRaises(ValueError):
+            proof.aggregate(self.base, self.base, "critical", revision)
+        matrix = proof.load(self.base / "matrix.json")
+        states = {job["arch"]: set(job["cases"].values()) for job in matrix["jobs"]}
+        self.assertEqual(states, {"arm64": {"blocked-version"}, "amd64": {"missing"}})
+        self.assertFalse(any(row["state"] == "passed" for row in matrix["coverage"]))
+
+    def test_receipt_sql_and_explore_must_identify_the_same_sample(self):
+        service = {
+            "name": "checkout",
+            "namespace": "orders",
+            "environment": "test",
+            "serviceInstanceId": "node-1",
+        }
+        guide = {"service": service, "recipe": "hertzbeat_prometheus", "platform": "linux_amd64"}
+        context = {
+            "service": service,
+            "recipeId": guide["recipe"],
+            "environment": "vm",
+            "platform": guide["platform"],
+            "intakeProfileId": "server-direct",
+            "startedAt": 1000,
+            "windowEndAt": 121000,
+        }
+        receipt = {
+            "detectedAt": 2000,
+            "context": context,
+            "signals": {"metrics": {"status": "received", "lastReceivedAt": 1500}},
+        }
+        scope = (
+            "serviceName=checkout&serviceNamespace=orders&environment=test&instance=node-1&start=1000&end=2000"
+        )
+        common = {
+            "sample": {"signal": "metrics", "metric": "requests", "value": 37},
+            "range": {"start": 1000, "end": 2000},
+            "service": service,
+        }
+        explore = {
+            **common,
+            "status": 200,
+            "sha256": "1" * 64,
+            "href": "/explore?signal=metrics&intakeProfileId=server-direct&" + scope,
+            "query": "/api/ingestion/otlp/metrics/console?query=requests&" + scope,
+        }
+        row = {
+            "service_name": "checkout",
+            "service_namespace": "orders",
+            "deployment_environment_name": "test",
+            "service_instance_id": "node-1",
+            "hertzbeat_workspace_id": "default",
+            "greptime_timestamp": 1500,
+            "greptime_value": 37,
+        }
+        sql = {
+            **common,
+            "empty": False,
+            "latest": 1500,
+            "rows": [row],
+            "sql": "SELECT * FROM \"requests\" WHERE service_name='checkout'",
+        }
+        file = self.base / "facts/one-metrics-explore.json"
+        (self.base / "screens").mkdir()
+        (self.base / "screens/one-metrics.png").write_bytes(b"png")
+
+        def check(browser=explore, stored=sql, report=receipt):
+            save(file, browser)
+            save(self.base / "facts/one-metrics-sql.json", stored)
+            save(self.base / "facts/one-receipt.json", report)
+            return proof.validate_readback(self.base, file, guide)
+
+        self.assertEqual(("metrics", "one"), check())
+        for key, wrong in {
+            "greptime_value": 38,
+            "greptime_timestamp": 1501,
+            "service_instance_id": "node-2",
+            "deployment_environment_name": "prod",
+            "service_namespace": "billing",
+            "hertzbeat_workspace_id": "other",
+            "service_name": "another",
+        }.items():
+            with self.subTest(field=key), self.assertRaises(ValueError):
+                check(stored={**sql, "rows": [{**row, key: wrong}]})
+        for original, replacement in (
+            ("orders", "other"),
+            ("end=2000", "end=2001"),
+            ("requests", "another"),
+            ("/console", "/unrelated"),
+            ("environment=test", "environment=test&environment=prod"),
+        ):
+            with self.subTest(replacement=replacement), self.assertRaises(ValueError):
+                check(browser={**explore, "query": explore["query"].replace(original, replacement)})
+        with self.assertRaises(ValueError):
+            check(report={**receipt, "signals": {"metrics": {"status": "waiting"}}})
+        with self.assertRaises(ValueError):
+            check(report={**receipt, "detectedAt": 1600})
+        save(self.base / "facts/one-refreshed-metrics-receipt.json", receipt)
+        save(self.base / "facts/one-refreshed-metrics-sql.json", sql)
+        self.assertEqual(
+            ("metrics", "one"),
+            check(
+                stored={**sql, "range": {"start": 1000, "end": 1600}}, report={**receipt, "detectedAt": 1600}
+            ),
+        )
+
+    def test_only_typed_diagnostics_escape_private_logs(self):
+        path = self.base / "manager/private.log"
+        path.parent.mkdir()
+        path.write_text("authorization: Bearer private\nClassNotFoundException: private details")
+        proof.failure_report(self.base, ["run=failure"])
+        self.assertEqual(
+            "run failure\nmanager ClassNotFoundException x 1\n", (self.base / "proof/failure.log").read_text()
+        )
+        with self.assertRaises(ValueError):
+            proof.failure_report(self.base, ["run=Bearer private"])
+
+    def test_do_not_export_secrets_or_raw_logs(self):
+        path = self.base / "browser"
+        path.mkdir()
+        (path / "private.log").write_text("private")
+        save(path / "results.json", {"unsafe": "Bearer hidden"})
+        with self.assertRaises(ValueError):
+            proof.export(path, self.base / "safe", self.base)
+        self.assertFalse(list((self.base / "safe").rglob("*")))
