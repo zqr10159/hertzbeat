@@ -25,7 +25,7 @@ from versions import require
 
 SCREENS = {
     "monitor-dashboard": "monitor history panels",
-    "signal-route": "selected trace-log metrics",
+    "signal-route": "selected trace-log metrics http-503 http-restored",
     "service-map": "performance logs-return",
     "resource-scope": "registered resources rollups",
     "time-window": "repeated missing",
@@ -385,6 +385,31 @@ def alert(batch, primary, read):
             require(set(actual) == ids, "Unrelated investigation link")
 
 
+def trace_filter(batch, orders, read):
+    applied = read("http-applied")
+    restored = read("http-restored")
+
+    def pairs(sample):
+        return [(x["traceId"], x["spanId"]) for x in sample]
+
+    for row, filtered in ((applied["initial"], True), (applied["reload"], True), (restored, False)):
+        scope = row["query"]
+        same(
+            scope,
+            serviceName=batch["checkout"],
+            serviceNamespace=batch["namespace"],
+            environment=batch["primary"],
+        )
+        same(row["window"], start=batch["start"], end=batch["end"])
+        expected = [x for x in orders if x["httpStatus"] == 503] if filtered else orders
+        require(
+            scope.get("attributeFilter") == ("hertzbeat.http.status_code=503" if filtered else None)
+            and len(expected) == (1 if filtered else 5)
+            and sorted(pairs(expected)) == sorted(pairs(row["rows"])),
+            "Unexpected traces for HTTP status",
+        )
+
+
 def service_return(links):
     target, result = (urlparse(links[k]) for k in ("observed", "landed"))
     require(
@@ -398,6 +423,7 @@ def service_return(links):
 
 def scope(case, batch, primary, read, screen):
     if case == "signal-route":
+        trace_filter(batch, primary, read)
         error = primary[1]
         same(
             read("clipboard"),

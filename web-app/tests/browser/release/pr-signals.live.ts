@@ -18,6 +18,7 @@
 import type { Page } from '@playwright/test';
 import { button, capture, evidence, exchange, expect, responseData, test } from './browser';
 import { purchase, scope, type Purchase } from './pr-orders';
+import { checkHttpStatus } from './pr-http-status';
 
 function assertLocation(link: string, spec: Record<string, string>) {
   const uri = new URL(link);
@@ -259,4 +260,5 @@ test('Investigations • order, exact log and span, scoped metrics', { tag: '@si
     if (!(await detail.isVisible())) await rows.nth(3).press('Enter');
     await checkLog();
   });
+  await checkHttpStatus(page, batch);
 });

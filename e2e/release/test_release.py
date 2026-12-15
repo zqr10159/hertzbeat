@@ -434,6 +434,40 @@ class EvidenceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             run(rows + rows)
 
+    def test_status_filter_keeps_its_exact_span_across_reload_and_resubmission(self):
+        sample = {"checkout": "shop", "namespace": "orders", "primary": "prod", "start": 100, "end": 900}
+        orders = [
+            {"traceId": str(i), "spanId": "s" + str(i), "httpStatus": 503 if i == 1 else 200} for i in range(5)
+        ]
+        original = {
+            "query": {"serviceName": "shop", "serviceNamespace": "orders", "environment": "prod"},
+            "window": {"start": 100, "end": 900},
+            "rows": orders,
+        }
+        filtered = deepcopy(original)
+        filtered["query"]["attributeFilter"] = "hertzbeat.http.status_code=503"
+        filtered["rows"] = filtered["rows"][1:2]
+        facts = {
+            "http-applied": {"initial": filtered, "reload": deepcopy(filtered)},
+            "http-restored": deepcopy(original),
+        }
+        operations.trace_filter(sample, orders, facts.__getitem__)
+        for change in ("scope", "window", "id", "incomplete", "stale"):
+            bad = deepcopy(facts)
+            reload = bad["http-applied"]["reload"]
+            if change == "scope":
+                reload["query"]["environment"] = "test"
+            elif change == "window":
+                reload["window"]["end"] += 1
+            elif change == "id":
+                reload["rows"][0]["spanId"] = "unrelated"
+            elif change == "incomplete":
+                bad["http-restored"]["rows"].pop()
+            else:
+                bad["http-restored"]["query"]["attributeFilter"] = "hertzbeat.http.status_code=503"
+            with self.assertRaises(ValueError):
+                operations.trace_filter(sample, orders, bad.__getitem__)
+
     def test_an_old_explore_replace_must_not_undo_the_return_to_services(self):
         record = {
             "observed": "/observability/services?start=1000&end=2000&environment=prod",
