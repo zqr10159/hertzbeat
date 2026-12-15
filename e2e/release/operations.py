@@ -19,6 +19,7 @@
 
 import json
 import re
+from decimal import ROUND_HALF_UP, Decimal
 from urllib.parse import parse_qs, urlparse
 
 from versions import require
@@ -497,6 +498,22 @@ def service_return(links):
     )
 
 
+def check_metric_cells(points, cells):
+    # The order sample is a duration in ms. Preserve raw precision separately from
+    # the six significant digits rendered by the browser (newest point first).
+    require(len(points) == len(cells) > 0, "Missing sample row")
+    for (at, raw), cell in zip(reversed(points), cells, strict=True):
+        number = float(raw)
+        require(
+            cell["at"] == at and 0 < number < float("inf") and float(cell["raw"]) == number,
+            "Different metric sample",
+        )
+        value = Decimal(str(number))
+        rounded = value.quantize(Decimal(1).scaleb(value.adjusted() - 5), rounding=ROUND_HALF_UP)
+        label = re.fullmatch(r"([0-9]+(?:\.[0-9]+)?(?:E-?[0-9]+)?) ms", cell["text"])
+        require(label and float(label[1]) == float(rounded), "Wrong duration or unit")
+
+
 def scope(case, batch, primary, read, screen):
     if case == "signal-route":
         trace_filter(batch, primary, read)
@@ -514,6 +531,7 @@ def scope(case, batch, primary, read, screen):
             frame = chart[phase]["results"]["frames"][0]
             metric_labels(frame["schema"]["labels"], batch)
             require(frame["data"], "Empty chart")
+        check_metric_cells(chart["series"]["results"]["frames"][0]["data"], chart["cells"])
         same(
             parse_qs(urlparse(chart["link"]).query),
             step=["1"],

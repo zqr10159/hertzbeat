@@ -19,6 +19,7 @@ import type { Page } from '@playwright/test';
 import { button, capture, evidence, exchange, expect, responseData, test } from './browser';
 import { purchase, scope, type Purchase } from './pr-orders';
 import { checkHttpStatus } from './pr-http-status';
+import { checkMetricCell } from './readback';
 
 function assertLocation(link: string, spec: Record<string, string>) {
   const uri = new URL(link);
@@ -104,10 +105,13 @@ async function inspectChart(page: Page, batch: Purchase, original: string) {
     const series = await responseData<Chart>(response);
     const points = compareFrame(series, batch, true);
     await expect(samples).toHaveCount(points.length);
-    for (const [index, [, v]] of [...points].reverse().entries()) {
-      await expect(samples.nth(index)).toContainText('GMT+9');
-      const number = await samples.nth(index).locator('td').last().innerText();
-      expect(Number(number.replace(/ ms$/, ''))).toBeCloseTo(Number(v), 6);
+    const cells = [];
+    for (const [index, [at, value]] of [...points].reverse().entries()) {
+      const row = samples.nth(index);
+      await expect(row).toContainText('GMT+9');
+      await expect(row.locator('time')).toHaveAttribute('datetime', new Date(at).toISOString());
+      const cell = await checkMetricCell(row.locator('td[data-value]'), Number(value), 'ms');
+      cells.push({ at, ...cell });
     }
     await button(page, 'Copy chart link with time range').click();
     const link = assertLocation(await clipboard(page), {
@@ -120,7 +124,7 @@ async function inspectChart(page: Page, batch: Purchase, original: string) {
     expect(JSON.parse(link.searchParams.get('metricView')!)).toMatchObject({ mode: 'table' });
     const plan = JSON.parse(link.searchParams.get('metricPlan')!) as { queries: unknown[] };
     expect(plan.queries[0]).toMatchObject({ metric: batch.metric, step: '1' });
-    evidence(tag + '-chart', { initial, series, link: link.pathname + link.search });
+    evidence(tag + '-chart', { initial, series, cells, link: link.pathname + link.search });
     await capture(page, tag + '-metrics');
     await page.locator('[data-metric-view-tab="chart"]').click();
     await expect(plot.locator('canvas').first()).toBeVisible();

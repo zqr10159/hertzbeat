@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { capture, evidence, expect, label, origin, responseData, test } from './browser';
 import { localPort } from './sandbox';
 import { sha256, selectedProfile, type DetectionResponse, type Scope, type Session, type Signal } from './wizard';
@@ -171,26 +171,33 @@ function assertScope(url: URL, s: Scope, range: Window) {
 
 const visible = async (page: Page) => (await page.locator('body').innerText()).replaceAll('\u200b', '');
 
+// The en-US samples table keeps the raw value in the tooltip and accessible name.
+// The visible number has six significant digits, including for scientific notation.
+export async function checkMetricCell(cell: Locator, value: number, unit?: string) {
+  expect(Number.isFinite(value)).toBe(true);
+  const amount = cell.locator('span[title]');
+  const size = Math.abs(value);
+  const visible = new Intl.NumberFormat('en-US', {
+    maximumSignificantDigits: 6,
+    useGrouping: false,
+    notation: size >= 1e6 || (size > 0 && size < 0.001) ? 'scientific' : 'standard'
+  }).format(value);
+  await expect(amount).toHaveAttribute('title', String(value));
+  await expect(amount).toHaveAttribute('aria-label', String(value));
+  await expect(amount).toHaveText(visible);
+  if (unit !== undefined) await expect(cell).toHaveText(visible + ' ' + unit);
+  return { raw: await amount.getAttribute('title'), text: await cell.innerText() };
+}
+
 async function checkDisplay(view: Page, sample: Sample, range: Window) {
   if (sample.signal === 'metrics') {
     await label(view, 'Data').first().click();
     await expect.poll(() => visible(view)).toContain('#1 ' + sample.metric);
     if (sample.value !== undefined) {
-      const value = sample.value;
-      await expect
-        .poll(async () => {
-          const rows = (await visible(view)).split('\n').map(line => line.split('\t'));
-          return rows.some(row => {
-            if (row[1] !== '#1') return false;
-            const text = row[2]?.replaceAll(',', '').split(' ')[0];
-            if (!text) return false;
-            if (Number(text) === value) return true;
-            if (!/[Ee]/.test(text)) return false;
-            const precision = text.split(/[Ee]/)[0].replace('.', '').length;
-            return precision >= 4 && Number(value.toPrecision(precision)) === Number(text);
-          });
-        })
-        .toBe(true);
+      const amount = view.locator(`td[data-value] span[title="${sample.value}"]`);
+      const row = view.locator('tbody tr').filter({ has: amount }).first();
+      await expect(row.locator('td').nth(1)).toHaveText('#1');
+      await checkMetricCell(row.locator('td[data-value]'), sample.value);
     }
     return;
   }

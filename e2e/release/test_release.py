@@ -203,6 +203,26 @@ class EvidenceTest(unittest.TestCase):
         self.base = Path(directory.name)
         self.tags = ["hb-12345678-001", "hb-12345678-002"]
 
+    def test_six_significant_digits_do_not_replace_raw_metric_values_or_units(self):
+        points = [[100, "0.195248"], [1100, "1.708668"], [2100, "1200000"]]
+        cells = [
+            {"at": 2100, "raw": "1200000", "text": "1.2E6 ms"},
+            {"at": 1100, "raw": "1.708668", "text": "1.70867 ms"},
+            {"at": 100, "raw": "0.195248", "text": "0.195248 ms"},
+        ]
+        operations.check_metric_cells(points, cells)
+        for change in [
+            {"raw": "1.708667"},
+            {"at": 100},
+            {"text": "1.70866 ms"},
+            {"text": "1.70867 s"},
+            {"text": "1.70867"},
+        ]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                operations.check_metric_cells(points, [cells[0], {**cells[1], **change}, cells[2]])
+        with self.assertRaises(ValueError):
+            operations.check_metric_cells(points, cells[1:])
+
     def test_service_processes_must_match_the_greptime_and_bundled_jre_executables(self):
         identity = {k: "test" for k in ("sha", "source", "required", "runner", "machine")}
         identity["arch"] = "arm64"
