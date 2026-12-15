@@ -28,6 +28,7 @@ type Alert = {
   status: string;
   commonLabels: Record<string, string>;
   commonAnnotations: Record<string, string>;
+  alerts: { id: number; status: string; activeAt: number | null; startAt: number }[];
 };
 const define = '/api/alert/define';
 const all = '/api/alerts/group?pageIndex=0&pageSize=100';
@@ -113,11 +114,16 @@ async function investigate(page: Page, batch: Purchase, group: Alert, monitorId:
   await message.click();
   const open = page.getByRole('link', { name: /^Investigate/ });
   await expect(open).toHaveCount(1);
-  const window = await handoffs(page, batch);
-  const section = await exchange(page, 'GET', /^\/api\/alerts\/\d+\/investigation$/, () => open.click());
-  const snapshot = await responseData<Snapshot>(section);
-  assertSnapshot(snapshot, batch, monitorId, window);
-  evidence(tag + '-investigation', snapshot);
+  const [single] = group.alerts;
+  await handoffs(page, batch, single.activeAt ?? single.startAt, async window => {
+    const section = await exchange(page, 'GET', '/api/alerts/' + single.id + '/investigation', () => open.click());
+    const params = new URL(section.url()).searchParams;
+    for (const [key, value] of Object.entries(window)) expect(params.getAll(key)).toEqual([String(value)]);
+    const snapshot = await responseData<Snapshot>(section);
+    expect(snapshot.alertId).toBe(single.id);
+    assertSnapshot(snapshot, batch, monitorId, window);
+    evidence(tag + '-investigation', snapshot);
+  });
   const root = page.locator('[data-alert-investigation]');
   await expect(root).toBeVisible();
   await capture(page, tag + '-investigation');
@@ -131,9 +137,13 @@ async function investigate(page: Page, batch: Purchase, group: Alert, monitorId:
     button(page, 'Confirm acknowledge').click()
   );
   await responseData(accepted);
-  expect(new URL(accepted.url()).searchParams.getAll('ids')).toContain(String(group.id));
-  await expect.poll(async () => (await activeAlert(page, tag))[0]?.status).toBe('acknowledged');
+  const ids = new URL(accepted.url()).searchParams.getAll('ids');
+  expect(ids).toEqual([String(group.id)]);
+  await expect
+    .poll(async () => (await activeAlert(page, tag))[0])
+    .toMatchObject({ id: group.id, status: 'acknowledged' });
   await capture(page, tag + '-acknowledged');
+  return Number(ids[0]);
 }
 
 test(
@@ -143,7 +153,9 @@ test(
     test.setTimeout(300_000);
     const batch = await purchase(page, tag);
     await page.goto('/monitors');
-    await withProbe(page, tag, async ({ id, visits, respond, current }) => {
+    // Give slower runners time to open the four links before another scheduled failure.
+    const intervalSeconds = 30;
+    await withProbe(page, tag, intervalSeconds, async ({ id, visits, respond, current }) => {
       const rule = await test.step('Bind the rule to exactly the new monitor and its service labels', () =>
         createRule(page, batch, id));
       const group =
@@ -151,28 +163,41 @@ test(
           expect(await activeAlert(page, tag)).toEqual([]);
           const before = visits.length;
           respond(503);
-          await expect.poll(() => visits.length, { timeout: 35_000 }).toBeGreaterThan(before);
+          await expect.poll(() => visits.length, { timeout: 65_000 }).toBeGreaterThan(before);
           await expect
             .poll(async () => (await activeAlert(page, tag)).length, { timeout: 70_000, intervals: [500, 1500, 2500] })
             .toBe(1);
           const [alarm] = await activeAlert(page, tag);
           expect(alarm.status).toBe('firing');
           expect(alarm.commonLabels).toMatchObject({ ...labels(batch), severity: 'critical' });
-          evidence(tag + '-fired', { id: alarm.id, status: alarm.status, labels: alarm.commonLabels });
+          expect(alarm.alerts).toHaveLength(1);
+          const [single] = alarm.alerts;
+          expect(single.status).toBe('firing');
+          evidence(tag + '-fired', {
+            id: alarm.id,
+            singleId: single.id,
+            status: alarm.status,
+            activeAt: single.activeAt ?? single.startAt,
+            labels: alarm.commonLabels
+          });
           return alarm;
         });
-      await test.step('Open the alert investigation, verify order evidence and acknowledge only its group', () =>
-        investigate(page, batch, group, id));
+      const acknowledged =
+        await test.step('Open the alert investigation, verify order evidence and acknowledge only its group', () =>
+          investigate(page, batch, group, id));
       await test.step('Recover the endpoint and read the same group in the resolved filter', async () => {
         const before = visits.length;
         respond(200);
-        await expect.poll(() => visits.length, { timeout: 35_000 }).toBeGreaterThan(before);
-        await expect.poll(async () => (await current()).status, { timeout: 35_000 }).toBe(1);
+        await expect.poll(() => visits.length, { timeout: 65_000 }).toBeGreaterThan(before);
+        await expect.poll(async () => (await current()).status, { timeout: 65_000 }).toBe(1);
         const resolved = async () =>
           (await api<{ content: Alert[] }>(page, all + '&status=resolved')).content.find(a => a.id === group.id);
         await expect
           .poll(resolved, { timeout: 75_000, intervals: [700, 1500, 2500] })
           .toMatchObject({ status: 'resolved', commonLabels: labels(batch) });
+        const recovered = await resolved();
+        expect(recovered?.status).toBe('resolved');
+        evidence(tag + '-outcome', { acknowledged, resolved: recovered?.id });
         await page.goto('/alerts?status=resolved');
         const row = page.getByRole('row').filter({ hasText: tag });
         await expect(row).toContainText('Resolved');

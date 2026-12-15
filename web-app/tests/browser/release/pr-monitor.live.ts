@@ -189,7 +189,7 @@ test(
   async ({ signedIn: page, tag }) => {
     test.setTimeout(210_000);
     const newName = tag + '-review';
-    await withProbe(page, tag, async ({ id, port, visits, current }) => {
+    await withProbe(page, tag, 10, async ({ id, port, visits, current }) => {
       await test.step('Re-query the same HTTP monitor using Enter', async () => {
         const row = page.getByRole('row').filter({ hasText: tag });
         const search = input(page, 'Search name or endpoint');

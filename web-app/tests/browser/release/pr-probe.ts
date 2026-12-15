@@ -39,7 +39,14 @@ export async function setMonitorState(page: Page, name: string, action: 'Pause' 
   await expect(dialog).toBeHidden();
 }
 
-async function enterDetails(page: Page, tag: string, port: string, visits: number[], list: () => Promise<Monitor[]>) {
+async function enterDetails(
+  page: Page,
+  tag: string,
+  port: string,
+  visits: number[],
+  list: () => Promise<Monitor[]>,
+  intervalSeconds: number
+) {
   await test.step('Search monitor types by keyboard, validate required fields and test a real HTTP request', async () => {
     await button(page, 'New monitor').click();
     await page.getByRole('searchbox', { name: 'Search monitor types' }).fill('HTTP API');
@@ -48,7 +55,7 @@ async function enterDetails(page: Page, tag: string, port: string, visits: numbe
     await input(page, 'Task Name').fill(tag);
     await page.getByRole('spinbutton', { name: 'Port' }).fill(port);
     await input(page, 'URI').fill('/' + tag);
-    await page.getByRole('spinbutton', { name: 'Interval (seconds)' }).fill('10');
+    await page.getByRole('spinbutton', { name: 'Interval (seconds)' }).fill(String(intervalSeconds));
     await button(page, 'Test connection').click();
     await expect(label(page, 'Review this field.').first()).toBeVisible();
     expect(visits).toHaveLength(0);
@@ -68,7 +75,12 @@ type Probe = {
   current: () => Promise<Monitor>;
   respond: (code: 200 | 503) => void;
 };
-export async function withProbe(page: Page, tag: string, run: (probe: Probe) => Promise<void>) {
+export async function withProbe(
+  page: Page,
+  tag: string,
+  intervalSeconds: number,
+  run: (probe: Probe) => Promise<void>
+) {
   const visits: number[] = [];
   let status = 200;
   const endpoint = createServer((req, res) => {
@@ -89,7 +101,7 @@ export async function withProbe(page: Page, tag: string, run: (probe: Probe) => 
   const list = async () => (await api<{ content: Monitor[] }>(page, '/api/monitors?page=0&size=100')).content;
   const current = async () => (await api<{ monitor: Monitor }>(page, '/api/monitor/' + id)).monitor;
   try {
-    await enterDetails(page, tag, port, visits, list);
+    await enterDetails(page, tag, port, visits, list, intervalSeconds);
     await test.step('Save and verify a new scheduled HTTP request against the live monitor', async () => {
       await responseData(await exchange(page, 'POST', '/api/monitor', () => button(page, 'Save').click()));
       const row = page.getByRole('row').filter({ hasText: tag });
@@ -98,7 +110,7 @@ export async function withProbe(page: Page, tag: string, run: (probe: Probe) => 
       expect(records).toHaveLength(1);
       expect(records[0]).toMatchObject({ app: 'api', instance: '127.0.0.1:' + port });
       id = records[0].id;
-      await expect.poll(() => visits.length, { timeout: 45000 }).toBeGreaterThan(1);
+      await expect.poll(() => visits.length, { timeout: intervalSeconds * 1000 + 35_000 }).toBeGreaterThan(1);
       await expect.poll(async () => (await current()).status, { timeout: 25000 }).toBe(1);
     });
     let succeeded = false;

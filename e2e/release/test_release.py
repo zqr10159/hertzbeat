@@ -497,6 +497,26 @@ class EvidenceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             run(rows + rows)
 
+    def test_alert_group_and_single_alert_follow_the_same_trigger(self):
+        # The group's ID and the single alert's ID come from different tables.
+        fired = {"id": 30, "singleId": 42, "activeAt": 1_000_000, "status": "firing"}
+        snapshot = {
+            "alertId": 42,
+            "window": {"start": 100_000, "anchor": 1_000_000, "end": 1_900_000},
+        }
+        outcome = {"acknowledged": 30, "resolved": 30}
+        operations.alert_trigger(fired, snapshot, outcome)
+        for changes in [
+            {"alertId": 30},
+            {"window": {"start": 110_109, "anchor": 1_010_109, "end": 1_910_109}},
+            {"window": {"start": 100_000, "anchor": 1_000_000, "end": 1_900_001}},
+        ]:
+            with self.assertRaises(ValueError):
+                operations.alert_trigger(fired, {**snapshot, **changes}, outcome)
+        for key in outcome:
+            with self.assertRaises(ValueError):
+                operations.alert_trigger(fired, snapshot, {**outcome, key: 42})
+
     def test_status_filter_keeps_its_exact_span_across_reload_and_resubmission(self):
         sample = {"checkout": "shop", "namespace": "orders", "primary": "prod", "start": 100, "end": 900}
         orders = [

@@ -108,34 +108,43 @@ async function results(page: Page, batch: Purchase, signal: string) {
   return observed;
 }
 
-export async function handoffs(page: Page, batch: Purchase) {
+export async function handoffs(
+  page: Page,
+  batch: Purchase,
+  anchor: number,
+  investigate: (window: Range) => Promise<void>
+) {
   const links = page
     .getByRole('group')
     .filter({ has: page.getByRole('link', { name: /^Investigate:/ }) })
     .last();
-  const target: Range[] = [];
-  for (const action of ['Metrics', 'Logs', 'Traces']) {
-    const signal = action.toLowerCase();
-    await test.step(
-      'Open ' + signal + ' from the alert and compare the scoped result with measured orders',
-      async () => {
-        const link = links.getByRole('link', { name: action, exact: true });
-        const [tab] = await Promise.all([page.context().waitForEvent('page'), link.click({ modifiers: ['Control'] })]);
-        try {
+  const window = { start: anchor - 900_000, end: anchor + 900_000 };
+  const tabs = new Map<string, Page>();
+  try {
+    // A fresh 503 updates activeAt and all four links. Open this firing's links before reading slow charts.
+    for (const action of ['Metrics', 'Logs', 'Traces']) {
+      const link = links.getByRole('link', { name: action, exact: true });
+      // A control-click can create an independent tab with no opener in Chromium.
+      const [tab] = await Promise.all([page.context().waitForEvent('page'), link.click({ modifiers: ['Control'] })]);
+      tabs.set(action.toLowerCase(), tab);
+    }
+    await investigate(window);
+    for (const [signal, tab] of tabs) {
+      await test.step(
+        'Compare the alert ' + signal + ' link with the firing time and the measured orders',
+        async () => {
           await tab.waitForURL('**/explore?**');
           const range = assertScope(new URL(tab.url()), batch, signal);
-          target.push(range);
-          expect(range).toEqual(target[0]);
+          expect(range).toEqual(window);
           const actual = signal === 'metrics' ? await chart(tab, batch, range) : await results(tab, batch, signal);
           evidence(batch.checkout + '-alert-' + signal, { signal, range, actual });
           await capture(tab, batch.checkout + '-alert-' + signal);
-        } finally {
-          await tab.close();
         }
-      }
-    );
+      );
+    }
+  } finally {
+    await Promise.all([...tabs.values()].map(tab => tab.close()));
   }
-  return target[0];
 }
 
 export function assertSnapshot(data: Snapshot, batch: Purchase, monitorId: number, window: Range) {

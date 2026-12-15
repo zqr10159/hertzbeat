@@ -339,16 +339,23 @@ def metric_labels(labels, batch):
     )
 
 
+def alert_trigger(fired, context, outcome):
+    anchor = fired["activeAt"]
+    require(fired["status"] == "firing" and anchor > 900_000, "Missing firing alert")
+    same(
+        context,
+        alertId=fired["singleId"],
+        window={"start": anchor - 900_000, "anchor": anchor, "end": anchor + 900_000},
+    )
+    same(outcome, acknowledged=fired["id"], resolved=fired["id"])
+
+
 def alert(batch, primary, read):
     fired = read("fired")
     context = read("investigation")
     rule = read("rule")
-    require(
-        fired["status"] == "firing"
-        and context["alertId"] == fired["id"]
-        and fired["labels"]["defineid"] == str(rule["id"]),
-        "Unrelated alarm",
-    )
+    alert_trigger(fired, context, read("outcome"))
+    same(fired["labels"], defineid=str(rule["id"]))
     same(context["collection"]["event"], outcome="FAILURE", target=fired["labels"]["instance"])
     ids = {row["traceId"] for row in primary}
     logs = {r["logId"] for r in primary}
@@ -358,10 +365,6 @@ def alert(batch, primary, read):
         "Alert has wrong trace or log",
     )
     window = context["window"]
-    require(
-        window["anchor"] - window["start"] == window["end"] - window["anchor"] == 900_000,
-        "Wrong investigation window",
-    )
     for signal in ("metrics", "logs", "traces"):
         link = read("alert-" + signal)
         same(link, signal=signal, range={k: window[k] for k in ("start", "end")})
