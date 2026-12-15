@@ -17,6 +17,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { topology } from '../../src/assets/i18n/en-us.json';
 import { installBackendContract } from './production-browser-support';
+import { waitForTopologyPanel } from './release/topology-controls';
 
 const total = 1501;
 const labels = topology.pagination;
@@ -86,6 +87,7 @@ async function reveal(page: Page) {
   await expect(toggle).toBeVisible();
   if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
   await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await waitForTopologyPanel(toggle);
 }
 
 async function fits(control: Locator, width: number) {

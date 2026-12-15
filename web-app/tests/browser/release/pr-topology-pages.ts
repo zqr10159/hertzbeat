@@ -18,6 +18,7 @@ import type { Page } from '@playwright/test';
 import { button, capture, evidence, exchange, expect, responseData, test } from './browser';
 import { python } from './managed';
 import { query } from './readback';
+import { waitForTopologyPanel } from './topology-controls';
 import type { Scope } from './wizard';
 
 type Call = { traceId: string; spanId: string; caller: string; orderId: string; httpStatus: number };
@@ -123,6 +124,7 @@ export async function inspectPages(page: Page, calls: Calls) {
       await expect(table.filter({ hasText: tag })).toHaveCount(count);
       const current = page.getByText('Edge page ' + (index + 1), { exact: true });
       const total = page.getByText('Matching edges (26)', { exact: true });
+      await waitForTopologyPanel(toggle);
       for (const control of [size, current, total, previous, next]) {
         await expect(control).toBeVisible();
         await control.scrollIntoViewIfNeeded();
