@@ -16,7 +16,7 @@
  */
 import { evidence, expect, test } from './browser';
 import { python } from './managed';
-import { prove, query, scrapeSeries, windowOf, type Sample } from './readback';
+import { prove, query, windowOf, type Sample } from './readback';
 import { platformName } from './sandbox';
 import { observe, signals, startCheck, withGuide, type Selection, type Session, type Signal } from './wizard';
 
@@ -94,13 +94,10 @@ async function application(s: Session, framework: string, grpc: boolean) {
   if (id === 'go') {
     samples.push({ signal: 'metrics', metric: 'hb_order_response_size', value: Number(result.versions.value) });
   } else if (all.includes('metrics')) {
-    const { rows } = await scrapeSeries(s.service);
-    const names = Array.from(new Set(rows.map(row => String(row.table_name))));
-    evidence(s.tag + '-series', { names });
-    const metric = names.find(name =>
-      /^http_(?:server|client)_(?:request_)?duration_(?:seconds|milliseconds)_count$/.test(name)
-    );
-    expect(metric, 'No HTTP duration count for this order').toBeDefined();
+    // A single request also generates client and process metrics. Read the order's
+    // server counter in the receipt window, independent of the number of physical rows.
+    const metric =
+      id === 'python' ? 'http_server_duration_milliseconds_count' : 'http_server_request_duration_seconds_count';
     samples.push({ signal: 'metrics', metric, value: 1, last: false });
   }
   await prove(s, d, samples);

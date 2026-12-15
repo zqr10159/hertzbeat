@@ -181,6 +181,47 @@ class EvidenceTest(unittest.TestCase):
         self.base = Path(directory.name)
         self.tags = ["hb-12345678-001", "hb-12345678-002"]
 
+    def test_order_proof_rejects_unrelated_or_incorrect_measurements(self):
+        tag = self.tags[0]
+        trace_id = "3" * 32
+        save(self.base / f"{tag}-traces-explore.json", {"sample": {"traceId": trace_id}})
+        matches = [("traces", tag), ("metrics", tag)]
+        for framework in ("java", "spring", "node", "express", "dotnet", "flask", "django", "go"):
+            case = framework + "-grpc"
+            route = next(r for r in plan.ROUTES if case in r.cases)
+            client = {
+                "arch": "arm64",
+                "tag": tag,
+                "framework": framework,
+                "protocol": "grpc",
+                "traceId": trace_id,
+                "versions": {"value": 303} if framework == "go" else {"agent": "test"},
+            }
+            save(self.base / f"{tag}-runtime.json", client)
+            if route.source == "go":
+                metric, value = "hb_order_response_size", 303
+            elif route.source == "python":
+                metric, value = "http_server_duration_milliseconds_count", 1
+            else:
+                metric, value = "http_server_request_duration_seconds_count", 1
+
+            def verify(name, measured, case=case, route=route):
+                sample = {"metric": name, "value": measured}
+                save(self.base / f"{tag}-metrics-explore.json", {"sample": sample})
+                proof.validate_client(self.base, tag, case, "arm64", route, matches)
+
+            verify(metric, value)
+            for bad_name, bad_value in (
+                (metric.replace("server", "client") if "server" in metric else "process_cpu_time", value),
+                (metric, value + 1),
+                (metric, True),
+            ):
+                with (
+                    self.subTest(framework=framework, name=bad_name, value=bad_value),
+                    self.assertRaisesRegex(ValueError, "Wrong order metric"),
+                ):
+                    verify(bad_name, bad_value)
+
     def test_wrong_go_or_otel_pin_fails_closed(self):
         pins = dict(versions.REQUIRED)
         for key in ("go", "core", "contrib"):

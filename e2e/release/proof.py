@@ -258,8 +258,23 @@ def validate_client(proof, tag, case, arch, route, matches):
             sample = load(proof / (prefix + "-" + signal + "-explore.json"))["sample"]
             if signal in {"logs", "traces"}:
                 trace_ids.add(sample["traceId"])
-            if signal == "metrics" and "value" in client:
-                require(client["value"] == sample["value"], "Wrong sample measurement")
+            if signal == "metrics":
+                if route.source in {"java", "nodejs", "dotnet", "python", "go"}:
+                    metric, value = "http_server_request_duration_seconds_count", 1
+                    if route.source == "python":
+                        metric = "http_server_duration_milliseconds_count"
+                    if route.source == "go":
+                        metric, value = "hb_order_response_size", client["versions"].get("value")
+                    require(
+                        sample.get("metric") == metric
+                        and type(value) is int
+                        and value > 0
+                        and type(sample.get("value")) is int
+                        and sample["value"] == value,
+                        "Wrong order metric",
+                    )
+                elif "value" in client:
+                    require(client["value"] == sample["value"], "Wrong sample measurement")
         require(
             len(trace_ids) == 1
             and re.fullmatch(r"[0-9a-f]{32}", next(iter(trace_ids)))
