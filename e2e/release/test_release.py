@@ -48,6 +48,35 @@ class SelectionTest(unittest.TestCase):
             self.assertNotIn("go_ebpf_preview", cases)
             self.assertEqual("vector" in cases, arch == "arm64")
 
+    def test_python_compatibility_never_upgrades_the_logging_preview(self):
+        for route in (r for r in plan.ROUTES if r.source == "python"):
+            recipe = {
+                "id": route.recipe,
+                "platforms": ["linux_amd64", "linux_arm64"],
+                "environments": ["vm", "docker", "kubernetes"],
+                "signals": {"metrics": "supported", "logs": "preview", "traces": "supported"},
+            }
+            data = {"recipes": [recipe], "sources": []}
+            self.assertNotIn(route.recipe + " signals", plan.catalog_gaps(data))
+            recipe["signals"]["logs"] = "supported"
+            self.assertIn(route.recipe + " signals", plan.catalog_gaps(data))
+            for arch in plan.RUNNERS:
+                for env in ("vm", "docker", "kubernetes"):
+                    self.assertEqual("preview", route.statuses(arch, env)["logs"])
+            rows = [
+                r
+                for r in plan.coverage({("arm64", c): "passed" for c in route.cases})
+                if r["recipe"] == route.recipe and r["deployment"] == "vm" and r["arch"] == "arm64"
+            ]
+            self.assertEqual(3, len(rows))
+            self.assertEqual({"preview-only"}, {row["state"] for row in rows})
+
+    def test_go_logs_are_scoped_to_the_only_proven_host_variant(self):
+        go = next(r for r in plan.ROUTES if r.recipe == "go_go_generic_sdk")
+        self.assertEqual("supported", go.statuses("arm64", "vm")["logs"])
+        self.assertEqual("preview", go.statuses("arm64", "docker")["logs"])
+        self.assertEqual("preview", go.statuses("amd64", "vm")["logs"])
+
     def test_manual_groups_cover_every_browser_operation_on_both_architectures(self):
         cases = {case for group in plan.UI_SCENARIOS.values() for case in group}
         self.assertEqual(cases, set(operations.SCREENS))
@@ -405,6 +434,22 @@ class EvidenceTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             run(rows + rows)
 
+    def test_an_old_explore_replace_must_not_undo_the_return_to_services(self):
+        record = {
+            "observed": "/observability/services?start=1000&end=2000&environment=prod",
+            "landed": "/observability/services?environment=prod&end=2000&start=1000",
+            "transitions": ["/explore", "/observability/services"],
+        }
+        operations.service_return(record)
+        for failure in [
+            {"landed": record["observed"].replace("prod", "test")},
+            {"landed": record["observed"].replace("/observability/services", "/explore")},
+            {"transitions": record["transitions"] + ["/explore"]},
+            {"transitions": []},
+        ]:
+            with self.assertRaisesRegex(ValueError, "Lost service scope"):
+                operations.service_return({**record, **failure})
+
     def test_missing_signals_and_distinct_commits_cannot_satisfy_the_gate(self):
         tag = self.tags[0]
         save(
@@ -419,7 +464,12 @@ class EvidenceTest(unittest.TestCase):
         )
         (self.base / "screens").mkdir()
         (self.base / f"screens/{tag}-guide.png").write_bytes(b"png")
-        with self.assertRaisesRegex(ValueError, "signal"):
+        with self.assertRaisesRegex(ValueError, "signal levels"):
+            proof.validate_round(self.base, "contrib-http", tag, "arm64", {})
+        path = self.base / f"facts/{tag}-guide.json"
+        original = proof.load(path)
+        save(path, {**original, "signals": dict.fromkeys(proof.ALL_SIGNALS, "supported")})
+        with self.assertRaisesRegex(ValueError, "Missing promised signal"):
             proof.validate_round(self.base, "contrib-http", tag, "arm64", {})
         for cpu in plan.RUNNERS:
             folder = self.base / f"telemetry-{cpu}-critical"

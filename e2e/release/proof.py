@@ -577,6 +577,7 @@ def validate_round(root, case, tag, arch, build):
                 validate_readback(root, proof / f"{tag}-{phase}-{signal}-explore.json", guide)
         return
     require(route.recipe == guide["recipe"] and route.offered(arch), "Wrong guide")
+    require(guide.get("signals") == route.statuses(arch, "vm"), "Unexpected guide signal levels")
     matches = {validate_readback(root, f, guide) for f in proof.glob(tag + "-*-explore.json")}
     expected = {SIGNALS[k] for k in route.rendered(arch, "vm").upper()}
     require(expected == {signal for signal, _ in matches}, "Missing promised signal")

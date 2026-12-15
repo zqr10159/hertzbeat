@@ -41,9 +41,16 @@ class Route:
 
     def rendered(self, arch, deployment):
         # Only the Linux ARM64 VM recipes currently offer logs for these integrations.
-        if self.source in ("dotnet", "python", "go") and (arch != "arm64" or deployment != "vm"):
+        if self.source in ("dotnet", "go") and (arch != "arm64" or deployment != "vm"):
             return self.signals.replace("L", "l")
         return self.signals
+
+    def statuses(self, arch, deployment):
+        offered = self.rendered(arch, deployment)
+        return {
+            name: "supported" if k in offered else "preview" if k.lower() in offered else "unsupported"
+            for k, name in SIGNALS.items()
+        }
 
 
 def both(name):
@@ -82,7 +89,7 @@ ROUTES = (
     ),
     # No promotion from protocol-only evidence or pre-release SDKs.
     *(
-        Route("python_" + i + "_zero_code", "python", DIRECT, "mlt", "python", both(i))
+        Route("python_" + i + "_zero_code", "python", DIRECT, "MlT", "python", both(i))
         for i in ("django", "flask")
     ),
     Route("go_ebpf_preview", "go", "Kernel", "t", "", ()),
@@ -157,10 +164,8 @@ def catalog_gaps(catalog):
         deployments = ["vm"] if r.arm_only or r.source == "quick_start" else ["docker", "kubernetes", "vm"]
         if sorted(template["platforms"]) != platforms or sorted(template["environments"]) != deployments:
             gaps.append(key + " deployment")
-        available = {s for s, status in template["signals"].items() if status in {"supported", "preview"}}
-        if available != {SIGNALS[t] for t in r.signals.upper()} or set(template["signals"]) != set(
-            SIGNALS.values()
-        ):
+        # The directory shows the most capable variant. Also check the actual platform in each guide.
+        if template["signals"] != r.statuses("arm64", "vm"):
             gaps.append(key + " signals")
     return sorted(gaps)
 
@@ -199,7 +204,7 @@ def coverage(results):
                     else:
                         codes = [results.get((arch, case), "not-run") for case in expected]
                         state = next((item for item in codes if item != "passed"), "passed")
-                        if state == "passed" and key.lower() in claim:
+                        if state == "passed" and (key.lower() in claim or route.source == "python"):
                             state = "preview-only"
                     yield {
                         "recipe": route.recipe,

@@ -174,7 +174,11 @@ test(
       const conflict = await exchange(stale, 'POST', path, () => button(previous, 'Save').click());
       expect(conflict.status()).toBe(409);
       expect(await conflict.json()).toMatchObject({ msg: 'SHARED_VARIABLE_CONFLICT' });
-      await expect(button(previous, 'Save')).toBeDisabled();
+      await expect(button(previous, 'Load latest revision')).toBeEnabled();
+      const blockedSave = button(previous, 'Save');
+      await expect(blockedSave).toBeDisabled();
+      await expect(blockedSave).not.toHaveAttribute('aria-busy', 'true');
+      await expect(blockedSave.locator('[aria-label="loading"]')).toHaveCount(0);
       await expect(input).toHaveValue(tag + '-stale');
       await capture(stale, tag + '-conflict');
       await button(previous, 'Load latest revision').click();

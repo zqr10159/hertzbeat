@@ -110,7 +110,8 @@ for (const [framework, id, choice, recipe] of apps) {
   for (const wire of ['http', 'grpc']) {
     test(choice + ' • real application via ' + wire, { tag: `@${framework}-${wire}` }, async ({ page, tag }) => {
       const grpcOnly = wire === 'grpc';
-      const preview: Signal[] = platformName() === 'amd64' && ['go', 'python', 'dotnet'].includes(id) ? ['logs'] : [];
+      const preview: Signal[] =
+        id === 'python' || (platformName() === 'amd64' && ['go', 'dotnet'].includes(id)) ? ['logs'] : [];
       const selection: Selection = {
         id,
         choice,

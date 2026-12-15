@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import type { Page } from '@playwright/test';
+import type { Frame, Page } from '@playwright/test';
 import { api, button, capture, evidence, exchange, expect, responseData, test } from './browser';
 import { purchase, range, scope, type Purchase } from './pr-orders';
 
@@ -147,6 +147,14 @@ test(
       await expect(open).toHaveCount(0);
     });
     await test.step('Open the logs for the selected service and keep its absolute time and deployment on return', async () => {
+      const transitions: string[] = [];
+      const track = (frame: Frame) => {
+        if (frame !== page.mainFrame()) return;
+        const { pathname } = new URL(frame.url());
+        if (transitions.at(-1) !== pathname && (transitions.length || pathname === '/explore'))
+          transitions.push(pathname);
+      };
+      page.on('framenavigated', track);
       await button(dialog, 'Open service logs').click();
       const rows = page.locator('[data-log-index]');
       await expect(rows).toHaveCount(5);
@@ -161,9 +169,11 @@ test(
         await expect(dialog).toBeVisible();
       } finally {
         const current = new URL(page.url());
-        evidence(tag + '-logs-return', { observed, landed: current.pathname + current.search });
+        page.off('framenavigated', track);
+        evidence(tag + '-logs-return', { observed, landed: current.pathname + current.search, transitions });
         await capture(page, tag + '-logs-return');
       }
+      expect(transitions).toEqual(['/explore', '/observability/services']);
       location(page, '/observability/services', scope(batch));
     });
     await test.step('Verify graph direction, workload IDs, failed edge and return link in the affected environment', () =>

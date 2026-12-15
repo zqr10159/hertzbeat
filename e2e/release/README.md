@@ -50,6 +50,12 @@ fresh browser contexts, tokens and service identities. The runs use the
 wizard's Linux host (`vm`) guides. The UI may offer additional deployments.
 Docker and Kubernetes require separate tests before any support decision.
 
+The directory and each copied guide must agree with the signal levels for
+the selected platform. Django and Flask still advertise metrics and traces
+with preview logs. Their auto-instrumentation requires prerelease Python
+packages, so even a successful run records all three as compatibility
+evidence only. A log promotion or a missing preview signal fails the check.
+
 | Group | Path and exercised operations | Signals | Native Linux runners |
 | --- | --- | --- | --- |
 | critical | Java starts the packaged Go child. Send HTTP, recover the child, send gRPC, then restart the package | M L T | amd64 and arm64 |

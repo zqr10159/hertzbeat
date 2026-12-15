@@ -33,6 +33,7 @@ on:
       - 'web-app/src/features/explore/**'
       - 'web-app/src/features/settings/system-config/**'
       - 'web-app/src/shared/query-context/**'
+      - 'web-app/src/layout/shell/**'
       - 'web-app/src/assets/i18n/**'
       - 'web-app/src/features/settings/collector/**'
       - 'web-app/src/features/monitor/**'

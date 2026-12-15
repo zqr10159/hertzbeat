@@ -385,6 +385,17 @@ def alert(batch, primary, read):
             require(set(actual) == ids, "Unrelated investigation link")
 
 
+def service_return(links):
+    target, result = (urlparse(links[k]) for k in ("observed", "landed"))
+    require(
+        links.get("transitions") == ["/explore", "/observability/services"]
+        and target.path == result.path == "/observability/services"
+        and bool(target.query)
+        and parse_qs(target.query, keep_blank_values=True) == parse_qs(result.query, keep_blank_values=True),
+        "Lost service scope on return",
+    )
+
+
 def scope(case, batch, primary, read, screen):
     if case == "signal-route":
         error = primary[1]
@@ -410,11 +421,7 @@ def scope(case, batch, primary, read, screen):
             serviceName=[batch["checkout"]],
         )
     elif case == "service-map":
-        links = read("logs-return")
-        require(
-            parse_qs(urlparse(links["observed"]).query) == parse_qs(urlparse(links["landed"]).query),
-            "Lost service scope on return",
-        )
+        service_return(read("logs-return"))
         for env, errors, count in ((batch["primary"], 1, 5), (batch["secondary"], 0, 2)):
             name = "graph-" + env
             screen(name)
