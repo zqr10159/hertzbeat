@@ -6644,6 +6644,7 @@
       "environment": "Environment"
     },
     "kinds": {
+      "HertzBeatEndpointChart": "Endpoint chart",
       "TimeSeriesChart": "Metric time series",
       "StatChart": "Metric stat",
       "GaugeChart": "Metric gauge",
