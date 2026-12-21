@@ -85,3 +85,49 @@ test('paginates locally and keeps samples attached to columns after keyboard edi
   }
   expect([...missing]).toEqual([]);
 });
+
+test('keeps the chart summary separate from data rows and preserves keyboard changes without requerying', async ({
+  page
+}) => {
+  const missing = await prepareVisualPage(page, 'explore-metrics', 'en-US');
+  const { start, end, metric } = await routeMetricFrames(page, false, 'm', undefined, 'harbor');
+  await routeMetricLabels(page);
+  let queries = 0;
+  page.on('request', req => {
+    if (new URL(req.url()).pathname.endsWith('/metrics/console')) queries++;
+  });
+  const params = new URLSearchParams({
+    signal: 'metrics',
+    query: metric,
+    groupBy: 'station',
+    start: String(start),
+    end: String(end)
+  });
+  await page.goto('/explore?' + params.toString());
+  const toggle = page.getByRole('button', { name: /Sample summary/u });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  const requested = queries;
+  expect(requested).toBeGreaterThan(0);
+  await toggle.press('Space');
+  const summary = page.getByRole('table', { name: 'Sample summary' });
+  const first = summary.locator('tbody tr').first();
+  await expect(first.locator('td')).toHaveText(['2.5', '3.5', '3.5', '3', '2']);
+  await summary.locator('[data-column-id="mean"] [data-column-drag]').press('ArrowLeft');
+  await expect(summary.locator('thead th').nth(3)).toHaveAttribute('data-column-id', 'mean');
+  await expect(first.locator('td').nth(2)).toHaveText('3');
+  await page.getByRole('tab', { name: 'Data', exact: true }).click();
+  await expect(toggle).toHaveCount(0);
+  await expect(page.getByRole('table', { name: 'Samples' }).locator('tbody tr')).toHaveCount(2);
+  await page.getByRole('tab', { name: 'Chart', exact: true }).click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(summary.locator('thead th').nth(3)).toHaveAttribute('data-column-id', 'mean');
+  await page.setViewportSize({ width: 390, height: 901 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth))
+    .toBeLessThanOrEqual(1);
+  await toggle.press('Enter');
+  await expect(toggle).toBeFocused();
+  await expect(summary).toHaveCount(0);
+  expect(queries).toBe(requested);
+  expect([...missing]).toEqual([]);
+});

@@ -27,6 +27,10 @@ vi.mock('../components/metric-result', () => ({
     </button>
   )
 }));
+vi.mock('react-i18next', async original => ({
+  ...(await original<typeof import('react-i18next')>()),
+  useTranslation: () => ({ t: (key: string) => key })
+}));
 afterEach(cleanup);
 
 describe('Metric evidence continuation', () => {

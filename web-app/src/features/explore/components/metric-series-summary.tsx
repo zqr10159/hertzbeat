@@ -16,7 +16,9 @@
  */
 
 import { Button, Tooltip } from 'antd';
-import { useId, useMemo } from 'react';
+import { useId, useMemo, useState } from 'react';
+import { RightOutlined } from '@ant-design/icons';
+import { DisclosureContent } from '@/shared/disclosure/disclosure-content';
 import type { TFunction } from 'i18next';
 import { SignalResultTable, reduceMetricNumber } from '@/platform/perses';
 import type { MetricSeries } from '../model/explore-signal-model';
@@ -27,44 +29,64 @@ import styles from './metric-series-summary.module.css';
 export function MetricSeriesSummary({
   series,
   t,
-  onOpenLogs
+  onOpenLogs,
+  collapsible = false
 }: {
   series: MetricSeries[];
   t: TFunction;
+  collapsible?: boolean;
   onOpenLogs?: (() => void) | undefined;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const tableId = useId();
   const groups = useMemo(() => groupMetricSeriesSummary(series), [series]);
   const title = t('exploreMetric.summary.title');
   if (!groups.length) return null;
   return (
     <section className={styles.summary} aria-label={title}>
       <div className={styles.heading}>
-        <span>{title}</span>
+        {collapsible ? (
+          <Button
+            type="text"
+            size="small"
+            aria-expanded={expanded}
+            aria-controls={tableId}
+            icon={<RightOutlined data-hb-disclosure-chevron aria-hidden="true" />}
+            onClick={() => setExpanded(value => !value)}
+          >
+            {title} {series.length.toLocaleString()}
+          </Button>
+        ) : (
+          <span>{title}</span>
+        )}
         {onOpenLogs && (
           <Button type="link" onClick={onOpenLogs}>
             {t('exploreInvestigation.actions.openLogs')}
           </Button>
         )}
       </div>
-      <div className={styles.viewport} tabIndex={0}>
-        <SignalResultTable tableView={{ id: 'metrics.summary', label: title }} columns={summaryColumns(t)}>
-          {groups.map(({ identity, rows, common }) => {
-            const first = rows[0]!.item;
-            const groupLabel = [first.alias, first.name, first.unit, formatMetricSeriesLabels(common)]
-              .filter(Boolean)
-              .join(' · ');
-            return (
-              <tbody key={identity} aria-label={groupLabel}>
-                {rows.map(({ item, number }, i) => (
-                  <SummaryRow key={item.key} series={item} number={number} common={common} first={i === 0} t={t} />
-                ))}
-              </tbody>
-            );
-          })}
-        </SignalResultTable>
-      </div>
+      <DisclosureContent id={tableId} open={!collapsible || expanded}>
+        <div className={styles.viewport} tabIndex={0}>
+          <SignalResultTable tableView={{ id: 'metrics.summary', label: title }} columns={summaryColumns(t)}>
+            {groups.map(({ identity, rows, common }) => {
+              const groupLabel = summaryLabel(rows[0]!.item, common);
+              return (
+                <tbody key={identity} aria-label={groupLabel}>
+                  {rows.map(({ item, number }, i) => (
+                    <SummaryRow key={item.key} series={item} number={number} common={common} first={i === 0} t={t} />
+                  ))}
+                </tbody>
+              );
+            })}
+          </SignalResultTable>
+        </div>
+      </DisclosureContent>
     </section>
   );
+}
+
+function summaryLabel(first: MetricSeries, common: Record<string, string>) {
+  return [first.alias, first.name, first.unit, formatMetricSeriesLabels(common)].filter(Boolean).join(' · ');
 }
 
 function summaryColumns(t: TFunction) {

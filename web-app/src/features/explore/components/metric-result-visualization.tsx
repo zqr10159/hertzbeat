@@ -90,13 +90,19 @@ export function MetricResultVisualization({
               mode={view.distribution}
               onChange={onViewChange && (distribution => onViewChange({ ...view, distribution }))}
             >
-              <MetricChart {...{ result, series, t, view, onTimeWindowChange, onOpenLogs }} />
+              <MetricChart {...{ result, series, t, view, onTimeWindowChange }} />
             </NativeHistogramChart>
           )
         ) : (
           <MetricSampleTable timeZone={query.timeZone} series={series} context="explore" t={t} />
         ))
       )}
+      <MetricSeriesSummary
+        series={display === 'chart' ? series : []}
+        t={t}
+        collapsible={Boolean(onViewChange)}
+        onOpenLogs={onOpenLogs}
+      />
     </>
   );
 }
@@ -106,41 +112,34 @@ function MetricChart({
   series,
   t,
   onTimeWindowChange,
-  onOpenLogs,
   view
 }: {
   view: MetricView;
   result: ReturnType<typeof createExploreMetricPersesResult>;
   series: MetricSeries[];
-  onOpenLogs: Props['onOpenLogs'];
   t: TFunction;
   onTimeWindowChange: Props['onTimeWindowChange'];
 }) {
-  return (
-    <>
-      {metricAxisScaleValid(
-        view.chart ?? {},
-        metricAxisDataExtent(series.flatMap(item => metricPoints(item).map(point => point.value))),
-        view.chart?.display === 'bar'
-      ) ? (
-        <HertzBeatMetricTimeSeriesResult
-          className={styles.chart}
-          variant="fill"
-          title={t('explore.signals.metrics')}
-          ariaLabel={t('exploreMetric.trend')}
-          query={result.query}
-          outcome={result.outcome}
-          runtimeIdentity={result.runtimeIdentity}
-          timeSeriesDisplay={view.chart?.display}
-          timeSeriesLegend={view.chart?.legend}
-          timeSeriesYDomain={view.chart && { min: view.chart.min, max: view.chart.max }}
-          messages={explorePersesMessages(t)}
-          onTimeWindowChange={onTimeWindowChange}
-        />
-      ) : (
-        <p role="alert">{t('explore.metricChart.unsafeRange')}</p>
-      )}
-      <MetricSeriesSummary series={series} t={t} onOpenLogs={onOpenLogs} />
-    </>
+  return metricAxisScaleValid(
+    view.chart ?? {},
+    metricAxisDataExtent(series.flatMap(item => metricPoints(item).map(point => point.value))),
+    view.chart?.display === 'bar'
+  ) ? (
+    <HertzBeatMetricTimeSeriesResult
+      className={styles.chart}
+      variant="fill"
+      title={t('explore.signals.metrics')}
+      ariaLabel={t('exploreMetric.trend')}
+      query={result.query}
+      outcome={result.outcome}
+      runtimeIdentity={result.runtimeIdentity}
+      timeSeriesDisplay={view.chart?.display}
+      timeSeriesLegend={view.chart?.legend}
+      timeSeriesYDomain={view.chart && { min: view.chart.min, max: view.chart.max }}
+      messages={explorePersesMessages(t)}
+      onTimeWindowChange={onTimeWindowChange}
+    />
+  ) : (
+    <p role="alert">{t('explore.metricChart.unsafeRange')}</p>
   );
 }
