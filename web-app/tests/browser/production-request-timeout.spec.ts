@@ -53,3 +53,14 @@ test('a stalled span refresh releases the query after 30 seconds and keyboard re
   await expect(summary).toBeVisible();
   await expect(retry).toBeHidden();
 });
+
+test('a browser without AbortSignal.any still loads and refreshes a finite request', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(AbortSignal, 'any', { configurable: true, value: undefined }));
+  await openVisualPage(page, 'explore-spans', 'en-US');
+  const summary = page.locator('[data-signal-result-summary]');
+  await expect(summary).toBeVisible();
+  const reply = page.waitForResponse('**/api/traces/spans**');
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  expect((await reply).ok()).toBe(true);
+  await expect(summary).toBeVisible();
+});

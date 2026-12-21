@@ -18,6 +18,7 @@
 import { z } from 'zod';
 
 import { apiFetch } from './http-client';
+import { bodyCancellation } from './request-cancellation';
 
 export type PageResult<T> = {
   content: T[];
@@ -149,8 +150,11 @@ async function parseApiEnvelope(response: Response, readSource = false) {
     const source = readSource ? await response.text() : undefined;
     const result = apiEnvelopeSchema.safeParse(source === undefined ? await response.json() : JSON.parse(source));
     if (result.success) return { message: result.data, source };
-  } catch {
-    // Invalid JSON and invalid envelopes share one redacted public failure.
+  } catch (error) {
+    throw new ApiMessageError('Invalid API response', {
+      status: response.status,
+      cause: bodyCancellation(response, error)
+    });
   }
   throw new ApiMessageError('Invalid API response', { status: response.status });
 }
