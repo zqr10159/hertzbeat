@@ -40,8 +40,9 @@
 }
 
 .drawer :global([data-trace-inspector-focus] > header) {
-  scroll-margin-top: calc(var(--trace-context-height, 112px) + 8px);
-  scroll-margin-bottom: 8px;
+  /* The header sits below the inspector padding. Clear both the ring and the sticky context. */
+  scroll-margin-top: calc(var(--trace-context-height, 112px) + var(--hb-space-3) + var(--hb-space-2));
+  scroll-margin-bottom: var(--hb-space-2);
 }
 
 .drawer :global([data-trace-inspector-focus] > header strong) {

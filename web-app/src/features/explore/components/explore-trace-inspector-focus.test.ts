@@ -35,6 +35,7 @@ function fixture(targetTop: number) {
   vi.spyOn(body, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 50, 900, 650));
   vi.spyOn(context, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 50, 900, 100));
   vi.spyOn(header, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, targetTop, 360, 40));
+  vi.spyOn(inspector, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, targetTop - 13, 360, 800));
   const scroll = vi.fn();
   header.scrollIntoView = scroll;
   const focus = vi.spyOn(inspector, 'focus');
@@ -54,6 +55,14 @@ describe('Trace drawer inspector focus', () => {
     const { inspector, scroll } = fixture(top);
     focusTraceInspector(inspector);
     expect(inspector).toHaveFocus();
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+  });
+
+  it('does not leave the focus outline under the sticky context when only the title clears it', () => {
+    const { inspector, scroll } = fixture(165);
+    inspector.style.outlineWidth = '2px';
+    inspector.style.outlineOffset = '2px';
+    focusTraceInspector(inspector);
     expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
   });
 

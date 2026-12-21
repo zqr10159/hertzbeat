@@ -96,6 +96,30 @@ for (const locale of ['en-US', 'zh-CN']) {
         return body.scrollWidth - body.clientWidth;
       });
       expect(overflow).toBeLessThanOrEqual(1);
+      const clearance = await inspector.evaluate(el => {
+        const style = getComputedStyle(el);
+        if (style.outlineStyle === 'none') return 0;
+        const box = el.getBoundingClientRect();
+        const content = el.querySelector('header')!.getBoundingClientRect();
+        const offset = parseFloat(style.outlineOffset);
+        const outer = offset + parseFloat(style.outlineWidth);
+        for (let parent = el.parentElement; parent; parent = parent.parentElement) {
+          if (getComputedStyle(parent).overflowX === 'visible') continue;
+          const left = parent.getBoundingClientRect().left + parent.clientLeft;
+          if (box.left - outer < left - 1 || box.right + outer > left + parent.clientWidth + 1) return 0;
+        }
+        return Math.min(content.left - box.left, box.right - content.right) + offset;
+      });
+      expect(clearance, 'keyboard ring must clear the span text').toBeGreaterThanOrEqual(2);
+      const context = page.locator('[data-trace-detail-context]');
+      const edge = await inspector.evaluate(el => {
+        const css = getComputedStyle(el);
+        return el.getBoundingClientRect().top - parseFloat(css.outlineOffset) - parseFloat(css.outlineWidth);
+      });
+      expect(
+        edge - (await context.evaluate(el => el.getBoundingClientRect().bottom)),
+        'ring above inspector'
+      ).toBeGreaterThanOrEqual(1);
       await expect(inspector.locator('[data-span-error-evidence]')).toContainText('Controlled payment timeout');
       await expect(inspector.locator('header')).toContainText('checkout/payment rejection');
       await expect(page).toHaveURL(/[?&]spanId=1000000000000008(?:&|$)/);

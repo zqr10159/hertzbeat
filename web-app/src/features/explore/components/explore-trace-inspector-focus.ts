@@ -33,8 +33,11 @@ export function focusTraceInspector(inspector: HTMLElement) {
     const target = header.getBoundingClientRect();
     const viewport = body.getBoundingClientRect();
     const top = Math.max(viewport.top, context.getBoundingClientRect().bottom);
+    const style = getComputedStyle(inspector);
+    const ring = (parseFloat(style.outlineOffset) || 0) + (parseFloat(style.outlineWidth) || 0);
+    const start = inspector.getBoundingClientRect().top - ring;
     const bottom = detail?.getBoundingClientRect().bottom ?? target.bottom;
-    if (target.top < top || bottom > viewport.bottom) {
+    if (start < top || bottom > viewport.bottom) {
       header.scrollIntoView({ block: detail ? 'start' : 'nearest' });
     }
   };
