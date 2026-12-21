@@ -30,15 +30,18 @@ const splitLabels = z
   .min(1)
   .refine(labels => new Set(labels).size === labels.length);
 const metricSplitBySchema = z.union([z.string().max(128), splitLabels]);
+export const metricLineWidths = [1, 2, 3] as const;
+export const metricLineStyles = ['solid', 'dashed', 'dotted'] as const;
+export const metricPalettes = ['classic', 'consistent'] as const;
 export const metricViewSchema = z
   .object({
     chart: z
       .object({
         display: z.enum(['line', 'bar']).optional(),
         legend: z.boolean().optional(),
-        palette: z.enum(['classic', 'consistent']).optional(),
-        lineStyle: z.enum(['solid', 'dashed', 'dotted']).optional(),
-        lineWidth: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+        palette: z.enum(metricPalettes).optional(),
+        lineStyle: z.enum(metricLineStyles).optional(),
+        lineWidth: z.literal(metricLineWidths).optional(),
         displayUnit: z.enum(metricDisplayUnits).optional(),
         min: z.number().finite().optional(),
         max: z.number().finite().optional()

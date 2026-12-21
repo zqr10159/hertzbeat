@@ -18,7 +18,7 @@
 import { MetricSplitLabelField, useMetricViewChange } from '@/platform/perses';
 import { Checkbox, InputNumber, Select } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { metricOutputLabels, MetricNumberSettings, type MetricPlan } from '@/platform/perses';
+import { metricOutputLabels, MetricGraphOptions, MetricNumberSettings, type MetricPlan } from '@/platform/perses';
 import type { MetricView } from '@/platform/perses';
 import styles from './signal-dashboard.module.css';
 export function DashboardMetricViewEditor({
@@ -51,6 +51,7 @@ export function DashboardMetricViewEditor({
           onChange={mode => onChange({ ...view, mode })}
         />
       </label>
+      <MetricGraphOptions view={view} onChange={onChange} disabled={disabled} />
       <MetricNumberSettings view={view} onChange={onChange} disabled={disabled} />
       {[...outputs].map(([ref, label]) => (
         <Checkbox

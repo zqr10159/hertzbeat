@@ -1927,6 +1927,19 @@
       "lastLog": "最後のログ"
     },
     "metricChart": {
+      "dashed": "破線",
+      "dotted": "点線",
+      "solid": "実線",
+      "pattern": "線種",
+      "stroke": "線幅",
+      "stroke3": "太い",
+      "stroke2": "標準",
+      "stroke1": "細い",
+      "palettes": {
+        "classic": "クラシック",
+        "consistent": "タグごとに固定"
+      },
+      "palette": "配色",
       "noSplit": "なし",
       "settings": "表示設定",
       "style": "グラフ形式",

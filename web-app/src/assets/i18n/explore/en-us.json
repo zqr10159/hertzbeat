@@ -1927,6 +1927,19 @@
       "lastLog": "Last log"
     },
     "metricChart": {
+      "dashed": "Dashed",
+      "dotted": "Dotted",
+      "solid": "Solid",
+      "pattern": "Line style",
+      "stroke": "Stroke",
+      "stroke3": "Thick",
+      "stroke2": "Normal",
+      "stroke1": "Thin",
+      "palettes": {
+        "classic": "Classic",
+        "consistent": "Consistent by tag"
+      },
+      "palette": "Color palette",
       "noSplit": "None",
       "settings": "Display settings",
       "style": "Chart style",

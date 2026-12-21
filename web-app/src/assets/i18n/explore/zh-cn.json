@@ -1927,6 +1927,19 @@
       "lastLog": "最晚日志"
     },
     "metricChart": {
+      "dashed": "虚线",
+      "dotted": "点线",
+      "solid": "实线",
+      "pattern": "线型",
+      "stroke": "线宽",
+      "stroke3": "粗",
+      "stroke2": "标准",
+      "stroke1": "细",
+      "palettes": {
+        "classic": "经典",
+        "consistent": "按标签固定"
+      },
+      "palette": "配色",
       "noSplit": "不拆分",
       "settings": "显示设置",
       "style": "图表样式",

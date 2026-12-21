@@ -125,3 +125,34 @@ it('rejects over-budget view edits without changing the last saved split, then a
   expect(change).toHaveBeenCalledWith({ ...view, splitBy: view.splitBy.slice(0, -1) });
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
+
+it('shares the chart appearance inputs, hiding line-only fields on bars and locking the saved panel', () => {
+  const onChange = vi.fn();
+  const plan = { version: 1 as const, queries: [{ refId: 'a', metric: 'cpu' }], formulas: [] };
+  const view = { mode: 'chart' as const, hidden: [], chart: { lineWidth: 3 as const, lineStyle: 'dotted' as const } };
+  const editor = (display: 'line' | 'bar', disabled = false) => (
+    <I18nextProvider i18n={i18n}>
+      <DashboardMetricViewEditor
+        plan={plan}
+        view={{ ...view, chart: { ...view.chart, display } }}
+        onChange={onChange}
+        disabled={disabled}
+      />
+    </I18nextProvider>
+  );
+  const { rerender } = render(editor('line'));
+  const combo = (name: string) => screen.getByRole('combobox', { name });
+  fireEvent.mouseDown(combo('Color palette'));
+  fireEvent.click(screen.getByRole('option', { name: 'Consistent by tag' }));
+  expect(onChange).toHaveBeenLastCalledWith({
+    ...view,
+    chart: { ...view.chart, display: 'line', palette: 'consistent' }
+  });
+  rerender(editor('bar', true));
+  expect(screen.queryByRole('combobox', { name: 'Line style' })).toBeNull();
+  expect(combo('Color palette')).toBeDisabled();
+  expect(screen.getByRole('checkbox', { name: 'Show legend' })).toBeDisabled();
+  rerender(editor('line', true));
+  expect(combo('Line style')).toBeDisabled();
+  expect(combo('Stroke')).toBeDisabled();
+});

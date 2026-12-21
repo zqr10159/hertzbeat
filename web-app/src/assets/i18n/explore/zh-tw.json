@@ -1927,6 +1927,19 @@
       "lastLog": "最晚日誌"
     },
     "metricChart": {
+      "dashed": "虛線",
+      "dotted": "點線",
+      "solid": "實線",
+      "pattern": "線型",
+      "stroke": "線寬",
+      "stroke3": "粗",
+      "stroke2": "標準",
+      "stroke1": "細",
+      "palettes": {
+        "classic": "經典",
+        "consistent": "依標籤固定"
+      },
+      "palette": "配色",
       "noSplit": "不拆分",
       "settings": "顯示設定",
       "style": "圖表樣式",
