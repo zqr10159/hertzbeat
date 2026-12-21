@@ -23,11 +23,12 @@ test(
   { tag: '@route-ownership' },
   async ({ signedIn: page, tag }) => {
     const visits: Visit[] = [];
-    async function open(url: string, title: string) {
+    async function open(url: string, title: string, defaults?: string) {
       const target = new URL(url, page.url());
       const response = await page.goto(url);
       expect(response?.status()).toBe(200);
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
+      if (defaults) await expect(page).toHaveURL(new URL(url + defaults, target).href);
       const actual = new URL(page.url());
       expect(actual.origin).toBe(target.origin);
       expect(actual.pathname).toBe(target.pathname);
@@ -39,7 +40,8 @@ test(
       for (const tab of ['receivers', 'templates', 'rules']) {
         await open(
           '/settings/notifications/' + tab,
-          tab === 'rules' ? 'Notification delivery rules' : 'Notification ' + tab
+          tab === 'rules' ? 'Notification delivery rules' : 'Notification ' + tab,
+          tab === 'templates' ? '?preset=true&pageIndex=0&pageSize=8' : '?pageIndex=0&pageSize=8'
         );
       }
       await capture(page, tag + '-current');

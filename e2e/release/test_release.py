@@ -1926,8 +1926,14 @@ class EvidenceTest(unittest.TestCase):
         current += ["/settings/notifications/" + tab for tab in ("receivers", "templates", "rules")]
         current += [f"/explore?signal={signal}&serviceName={tag}" for signal in ("metrics", "logs", "traces")]
         visits = [dict(url=url, status=200, destination=url) for url in current]
+        visits[1]["destination"] += "?pageIndex=0&pageSize=8"
+        visits[2]["destination"] += "?preset=true&pageIndex=0&pageSize=8"
+        visits[3]["destination"] += "?pageIndex=0&pageSize=8"
         operations.navigation(tag, lambda _: visits)
         for bad in [
+            [visits[0], dict(visits[1], destination=current[1]), *visits[2:]],
+            [*visits[:2], dict(visits[2], destination=current[2] + "?preset=false&pageIndex=0&pageSize=8"), *visits[3:]],
+            [*visits[:3], dict(visits[3], destination=visits[3]["destination"] + "&pageIndex=2"), *visits[4:]],
             visits[:-1], visits + [visits[0]], visits[:1] + visits[2:],
             [*visits[:-1], dict(visits[-1], status=401)],
             [*visits[:-1], dict(visits[-1], destination=current[-2])],
