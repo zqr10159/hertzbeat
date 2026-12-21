@@ -3988,6 +3988,9 @@
     "secret": {
       "configured": "已設定儲存的憑證。",
       "clearSaved": "清除已儲存憑證",
+      "destinationChanged": "接收目標或驗證方式已變更，請重新輸入憑證。",
+      "confirmDisable": "已停用驗證。請勾選清除已儲存的憑證，再儲存。",
+      "disableFirst": "請先停用驗證、清除憑證並儲存，再更換網址。",
       "retainHint": "留空以保留已儲存憑證",
       "enterHint": "輸入憑證",
       "clearPending": "儲存後將清除憑證"

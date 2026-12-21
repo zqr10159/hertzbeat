@@ -3988,6 +3988,9 @@
     "secret": {
       "configured": "已配置保存的凭证。",
       "clearSaved": "清除已保存凭证",
+      "destinationChanged": "接收目标或认证方式已变更，请重新填写凭证。",
+      "confirmDisable": "已停用认证。请勾选清除已保存凭证，再保存。",
+      "disableFirst": "请先保存停用认证并清除凭证，再更换地址。",
       "retainHint": "留空以保留已保存凭证",
       "enterHint": "输入凭证",
       "clearPending": "保存后将清除凭证"
