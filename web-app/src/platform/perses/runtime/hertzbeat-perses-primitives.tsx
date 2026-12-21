@@ -63,6 +63,7 @@ export function HertzBeatMetricTimeSeriesResult(
     stackBars: props.stackBars,
     legend: props.timeSeriesLegend,
     compact: props.timeSeriesCompact,
+    logVolume: props.logVolume,
     countAxisMax: props.timeSeriesCountAxisMax,
     renderTimestamp: props.timeSeriesTimestamp,
     yDomain: props.timeSeriesYDomain,

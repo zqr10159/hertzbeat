@@ -18,6 +18,7 @@
 import { metricAxisBoundsValid, metricAxisDataExtent } from '../metrics/metric-axis-domain';
 import { metricAxisScaleValid } from '../metrics/metric-axis-scale';
 import { PersesSignalDataError } from './perses-signal-data';
+import { LogVolumePlot, type LogVolumeOptions } from './log-volume-plot';
 import { resolveLogRowHeight } from '../logs/log-view';
 import type { HertzBeatTraceDisplay } from './perses-trace-display';
 /*
@@ -58,6 +59,7 @@ export type PersesSignalRuntimeProps =
       display?: 'line' | 'bar' | undefined;
       stackBars?: boolean | undefined;
       compact?: boolean | undefined;
+      logVolume?: LogVolumeOptions | undefined;
       countAxisMax?: number | undefined;
       renderTimestamp?: ((timestamp: number) => ReactNode) | undefined;
       yDomain?: { min?: number | undefined; max?: number | undefined } | undefined;
@@ -122,6 +124,7 @@ export function PersesSignalRuntime(props: PersesSignalRuntimeProps) {
 function RuntimeContents(props: PersesSignalRuntimeProps) {
   if (props.kind === 'trace-table') return <HertzBeatTraceTableAdapter {...props} />;
   if (props.kind === 'tracing-gantt-chart') return <HertzBeatTracingGanttAdapter {...props} />;
+  if (props.kind === 'metric-time-series' && props.logVolume) return <LogVolumePlot {...props} {...props.logVolume} />;
   return <SnapshotPanel {...props} />;
 }
 
