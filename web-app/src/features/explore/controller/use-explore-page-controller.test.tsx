@@ -213,6 +213,56 @@ describe('Explore page controller', () => {
     }
   );
 
+  it('submits a Trace ID as a list filter while preserving the exact service scope', async () => {
+    const traceId = '0123456789abcdef0123456789abcdef';
+    const routed = renderController([
+      '/explore?signal=traces&serviceName=checkout&serviceNamespace=shop&environment=production' +
+        '&start=1000&end=2000&timeZone=UTC&spanScope=root'
+    ]);
+    await waitFor(() => expect(routed.current().result.kind).toBe('empty'));
+    act(() => routed.current().submission.updateField({ field: 'traceId', value: traceId }));
+    act(() => routed.current().submission.submit());
+    expect(routed.current().investigationRoute).toEqual({ kind: 'inactive' });
+    await waitFor(() => expect(api.loadTraceSignal).toHaveBeenCalledTimes(2));
+    expect(api.loadTraceSignal.mock.lastCall?.[0]).toMatchObject({
+      traceSearchId: traceId,
+      traceId: undefined,
+      serviceName: 'checkout',
+      serviceNamespace: 'shop',
+      environment: 'production',
+      start: 1_000,
+      end: 2_000,
+      timeZone: 'UTC',
+      spanScope: 'root'
+    });
+    const params = new URLSearchParams(routed.router.state.location.search);
+    expect(params.get('traceSearchId')).toBe(traceId);
+    expect(params.has('traceId')).toBe(false);
+    expect(buildSignalApiPath(routed.current().query)).toContain(`traceId=${traceId}`);
+  });
+
+  it('keeps a typed trace ID in the list without a time zone and clears only that filter', async () => {
+    const routed = renderController(['/explore?signal=traces&start=1000&end=2000&serviceName=checkout']);
+    await waitFor(() => expect(routed.current().result.kind).toBe('empty'));
+    const id = '0123456789abcdef0123456789abcdef';
+    act(() => routed.current().submission.updateField({ field: 'traceId', value: id }));
+    act(() => routed.current().submission.submit());
+    await waitFor(() => expect(routed.current().query).toMatchObject({ traceSearchId: id }));
+    expect(routed.current().investigationRoute).toEqual({ kind: 'inactive' });
+    await waitFor(() => expect(api.loadTraceSignal).toHaveBeenCalledTimes(2));
+    act(() => {
+      routed.current().submission.removeFilter('traceSearchId');
+    });
+    await waitFor(() => expect(api.loadTraceSignal).toHaveBeenCalledTimes(3));
+    expect(routed.current().query).toMatchObject({
+      signal: 'traces',
+      serviceName: 'checkout',
+      traceSearchId: undefined
+    });
+    expect(routed.current().submission.draft).toMatchObject({ traceId: '' });
+    expect(routed.router.state.location.search).not.toContain(id);
+  });
+
   it('retains the result query while changing and closing a focused trace', async () => {
     const source = '/explore?signal=traces&serviceName=checkout&errorOnly=true&start=1000&end=2000&sort=duration_desc';
     const routed = renderController([source]);

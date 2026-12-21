@@ -23,6 +23,7 @@ import en from '@/assets/i18n/en-us.json';
 import exploreEn from '@/assets/i18n/explore/en-us.json';
 import { QUERY_CONTEXT_FIELDS } from '@/shared/query-context';
 
+import { encodeTraceOperation } from '../model/explore-trace-operation';
 import { ExploreActiveFilters } from './explore-active-filters';
 import type { ExploreQuery } from '../model/explore-model';
 
@@ -33,6 +34,33 @@ describe('Explore active filters', () => {
   });
 
   afterEach(cleanup);
+
+  it('keeps a visible, removable operation predicate, clearing it without losing raw attributes', () => {
+    const typed = {
+      signal: 'traces' as const,
+      timeRange: 'last-30m' as const,
+      attributeFilter: 'span.name=B',
+      traceOperation: encodeTraceOperation({
+        contract: 'trace-operation-set/v1',
+        operationSet: { match: 'exclude', values: ['checkout', 'cart'] }
+      })
+    };
+    const remove = vi.fn(() => true);
+    const clear = vi.fn();
+    render(
+      <ExploreActiveFilters
+        query={typed}
+        t={i18n.t}
+        removeFilters={clear}
+        removeFilter={remove}
+        updateQuery={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /checkout/u }));
+    expect(remove).toHaveBeenCalledWith('traceOperation');
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('explore.clearFilters') }));
+    expect(clear).toHaveBeenCalledWith(expect.arrayContaining(['traceOperation', 'attributeFilter']));
+  });
 
   it('lets an operator clear a standalone Span ID filter', () => {
     const spanId = '0123456789abcdef';

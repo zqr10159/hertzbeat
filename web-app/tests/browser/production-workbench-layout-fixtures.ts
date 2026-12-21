@@ -206,6 +206,10 @@ function traceInvestigation(
   };
 }
 
+export function traceListRows() {
+  return tracePage(traceId, traceDetail(false)).content;
+}
+
 function tracePage(selectedTraceId: string, detail: ReturnType<typeof traceDetail>) {
   return {
     content: [

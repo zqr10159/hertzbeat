@@ -1,0 +1,173 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { expect, test, type Page } from '@playwright/test';
+import { prepareVisualPage } from './visual-page';
+import { traceListRows } from './production-workbench-layout-fixtures';
+
+const traceId = '0123456789abcdef0123456789abcdef';
+const operation = 'checkout/ingress';
+type RequestBody = {
+  contract: string;
+  requestId: string;
+  shape: string;
+  window: { start: number; end: number; endExclusive: boolean };
+  population: string;
+  scope: { traceId?: string; operationName?: string };
+  operationSet?: { match: string; values: string[] };
+  options: { field?: string; pageIndex?: number; pageSize?: number; sort?: string };
+};
+
+function responseFor({ contract, requestId, shape, window, population, scope, operationSet, options }: RequestBody) {
+  const receipt = { contract, requestId, shape };
+  if (shape !== 'list' && shape !== 'facets') {
+    return {
+      ...receipt,
+      applied: null,
+      evidence: { state: 'unavailable', window, population, coverage: null, data: null }
+    };
+  }
+  const effectiveScope = {
+    workspaceId: 'default',
+    entityId: null,
+    entityType: null,
+    instance: null,
+    collectorId: null,
+    endpoint: null,
+    entityResolved: false,
+    identityValues: {},
+    serviceName: null,
+    serviceNamespace: null,
+    environment: null,
+    traceId: scope.traceId ?? null,
+    errorOnly: false,
+    resourceIncludes: {},
+    resourceExcludes: {},
+    attributeIncludes: {},
+    attributeExcludes: {},
+    operationName: scope.operationName ?? null,
+    minDurationNanos: null,
+    maxDurationNanos: null,
+    spanScope: null,
+    hideInternal: false
+  };
+  const coverage = { mode: 'bounded', rowLimit: scope.traceId ? 5000 : 1500, scannedRows: 20, truncated: false };
+  const operationIdentity = {
+    field: 'span.operationName',
+    source: 'physical.span_name',
+    normalization: 'identity',
+    caseSensitive: true
+  };
+  const applied = {
+    operationIdentity,
+    operationSet: operationSet
+      ? { ...operationIdentity, ...operationSet, missingMatches: operationSet.match === 'exclude' }
+      : null,
+    stage: 'same-span-before-population',
+    options,
+    effectiveScope,
+    window,
+    population,
+    coverage
+  };
+  const value = options.field === 'operationName' ? operation : 'checkout';
+  const data =
+    shape === 'list'
+      ? {
+          content: traceListRows(),
+          totalElements: 1,
+          pageIndex: options.pageIndex,
+          pageSize: options.pageSize,
+          sort: options.sort
+        }
+      : {
+          field: options.field,
+          totalCount: 1,
+          missingCount: 0,
+          membership: 'multiple',
+          truncated: false,
+          values: [{ value, count: 1, errorCount: 1 }]
+        };
+  return { ...receipt, applied, evidence: { state: 'ready', window, population, coverage, data } };
+}
+
+async function open(page: Page, time: string) {
+  const missing = await prepareVisualPage(page, 'explore-traces', 'zh-CN');
+  const lists: RequestBody[] = [];
+  await page.route('**/api/traces/query-v2*', async route => {
+    const request = route.request().postDataJSON() as RequestBody;
+    if (request.shape === 'list') lists.push(request);
+    await route.fulfill({ json: responseFor(request) });
+  });
+  await page.goto('/explore?signal=traces&timeRange=last-30m' + time);
+  const row = page.locator('[data-trace-results]').getByText(operation, { exact: true }).first();
+  await expect(row).toBeVisible();
+  return { missing, lists, row };
+}
+
+test.use({ locale: 'zh-CN', viewport: { width: 1331, height: 901 } });
+for (const time of [
+  '',
+  '&start=1796637600000&end=1796639400000',
+  '&start=1796637600000&end=1796639400000&timeZone=UTC'
+]) {
+  test('a manually entered trace ID remains a removable list filter ' + (time || 'relative'), async ({ page }) => {
+    const { missing, lists, row } = await open(page, time);
+    await page.getByText('更多筛选', { exact: true }).first().click();
+    const input = page.getByRole('textbox', { name: 'Trace ID', exact: true }).first();
+    await input.fill(traceId);
+    expect(lists).toHaveLength(0);
+    await page.getByRole('button', { name: '查询', exact: true }).first().click();
+    await page.waitForURL(url => url.searchParams.get('traceSearchId') === traceId && !url.searchParams.has('traceId'));
+    await expect.poll(() => lists.at(-1)?.scope.traceId).toBe(traceId);
+    const remove = page.getByRole('button', { name: /Trace ID.*012345/u }).first();
+    await expect(remove).toBeVisible();
+    await expect(row).toBeVisible();
+    await expect(page.locator('[data-hertzbeat-gantt]')).toHaveCount(0);
+    await row.click();
+    const gantt = page.locator('[data-hertzbeat-gantt]');
+    await expect(gantt).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(gantt).toHaveCount(0);
+    await expect(remove).toBeVisible();
+    await remove.press('Enter');
+    await page.waitForURL(url => !url.searchParams.has('traceSearchId') && !url.searchParams.has('traceId'));
+    await expect.poll(() => lists.at(-1)?.scope.traceId).toBeUndefined();
+    await expect(row).toBeVisible();
+    expect([...missing]).toEqual([]);
+  });
+}
+test('operation predicate is submitted independently of raw text and can be cleared', async ({ page }) => {
+  const { missing, lists, row } = await open(page, '&query=checkout');
+  const submit = page.getByRole('button', { name: '查询', exact: true }).first();
+  await submit.click();
+  await expect.poll(() => lists.at(-1)?.scope.operationName).toBe('checkout');
+  const rail = page.locator('[data-trace-filter-rail]');
+  await rail.getByRole('button', { name: '操作', exact: true }).click();
+  await rail.getByRole('button', { name: /切换值.*checkout\/ingress/u }).click();
+  expect(lists.at(-1)?.operationSet).toBeUndefined();
+  await submit.click();
+  await expect.poll(() => lists.at(-1)?.operationSet).toEqual({ match: 'include', values: [operation] });
+  await expect(row).toBeVisible();
+  const remove = page.getByRole('button', { name: /操作.*包含.*checkout\/ingress/u }).first();
+  await remove.press('Enter');
+  await expect.poll(() => lists.at(-1)?.operationSet).toBeUndefined();
+  expect(lists.at(-1)?.scope.operationName).toBe('checkout');
+  await expect(remove).toHaveCount(0);
+  await expect(row).toBeVisible();
+  expect([...missing]).toEqual([]);
+});

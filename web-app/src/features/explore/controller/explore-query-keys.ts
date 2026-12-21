@@ -184,6 +184,8 @@ function historyRequestIdentity(query: ExploreQuery) {
       relativeTimeRange,
       query: query.query,
       traceId: query.traceId,
+      traceSearchId: query.traceSearchId,
+      traceOperation: query.traceOperation,
       spanId: query.spanId,
       traceStructure: query.traceStructure,
       resourceFilter: query.resourceFilter,
