@@ -30,9 +30,7 @@ const records = Array.from({ length: 9 }, (_, i) => ({
   dashboardKey: `dashboard-${i}`,
   title: `Audit-${i}`,
   updateTime: '2026-10-03T09:22:10.123456',
-  layout: '[]',
-  widgets: '[]',
-  version: 'v1'
+  version: 'hertzbeat-perses-v1'
 }));
 function setup() {
   const open = vi.fn();

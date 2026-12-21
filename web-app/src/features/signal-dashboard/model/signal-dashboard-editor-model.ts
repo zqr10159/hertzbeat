@@ -19,7 +19,7 @@ import type { HertzBeatDashboardDocument } from '@/platform/perses';
 import type { SignalDashboardRecord } from './signal-dashboard-record';
 
 export type DashboardEditor = {
-  mode: 'new' | 'edit' | 'copy' | 'import' | 'upgrade' | 'append';
+  mode: 'new' | 'edit' | 'copy' | 'import' | 'append';
   document: HertzBeatDashboardDocument;
   original?: SignalDashboardRecord | undefined;
 };

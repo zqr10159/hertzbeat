@@ -108,7 +108,7 @@ export function useSignalDashboardActions(options: Options): DashboardViewAction
   };
 }
 
-function beginEditor({ editor, read, t, localError, preview }: Options, mode: 'new' | 'edit' | 'copy' | 'upgrade') {
+function beginEditor({ editor, read, t, localError, preview }: Options, mode: 'new' | 'edit' | 'copy') {
   if (!editor.canWrite || editor.busy) return;
   localError.setValue(undefined);
   preview.setValue(undefined);

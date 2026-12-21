@@ -90,7 +90,7 @@ function PanelTools({
   const { t } = useTranslation();
   const doc = state.document!;
   const { panelId, tabs } = tools;
-  const disabled = state.busy || state.editor?.mode === 'upgrade';
+  const disabled = state.busy;
   const full = Object.keys(doc.spec.panels).length >= 24;
   const add = (source?: string) => {
     const id = crypto.randomUUID();

@@ -49,11 +49,7 @@ export function SignalDashboardView({ state, actions }: DashboardViewProps) {
           <Button>{t('signalDashboard.reload')}</Button>
         </Popconfirm>
       )}
-      {state.editor && (
-        <Typography.Paragraph type="secondary">
-          {t(state.editor.mode === 'upgrade' ? 'signalDashboard.upgradeExact' : 'signalDashboard.unsaved')}
-        </Typography.Paragraph>
-      )}
+      {state.editor && <Typography.Paragraph type="secondary">{t('signalDashboard.unsaved')}</Typography.Paragraph>}
       {state.document ? (
         <>
           <SignalDashboardQueryControls state={state} actions={actions} />
@@ -138,9 +134,6 @@ function DashboardReadState({ state, actions }: DashboardViewProps) {
         </Typography.Paragraph>
         {state.active && (
           <Button onClick={() => exportDashboardRecord(state.active!)}>{t('signalDashboard.exportOriginal')}</Button>
-        )}
-        {read?.kind === 'legacy' && read.document && state.canWrite && (
-          <Button onClick={() => actions.begin('upgrade')}>{t('signalDashboard.upgrade')}</Button>
         )}
       </section>
     );

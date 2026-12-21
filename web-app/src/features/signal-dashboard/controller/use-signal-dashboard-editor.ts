@@ -63,8 +63,7 @@ export function useSignalDashboardEditor(options: Options) {
       if (!state.busy) setState({ draft: undefined, busy: false, error: undefined });
     },
     update: (document: HertzBeatDashboardDocument) => {
-      if (state.draft && !state.busy && state.draft.mode !== 'upgrade')
-        setState({ ...state, draft: { ...state.draft, document }, error: undefined });
+      if (state.draft && !state.busy) setState({ ...state, draft: { ...state.draft, document }, error: undefined });
     },
     remove: (record: SignalDashboardRecord) =>
       run(

@@ -48,7 +48,7 @@ type DashboardViewState = {
 };
 export type DashboardViewActions = {
   open: (key?: string) => void;
-  begin: (mode: 'new' | 'edit' | 'copy' | 'upgrade') => void;
+  begin: (mode: 'new' | 'edit' | 'copy') => void;
   update: (document: HertzBeatDashboardDocument) => void;
   cancel: () => void;
   save: () => Promise<void>;

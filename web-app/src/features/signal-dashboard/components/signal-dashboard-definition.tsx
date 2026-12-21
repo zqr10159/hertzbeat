@@ -46,7 +46,7 @@ export function SignalDashboardDefinition({
     change(next);
     actions.update(next);
   };
-  const disabled = state.busy || state.editor?.mode === 'upgrade';
+  const disabled = state.busy;
   const editor = { remove, document, disabled, update: actions.update, scope: state.runtimeIdentity };
   return (
     <fieldset className={styles.fields} disabled={disabled}>
