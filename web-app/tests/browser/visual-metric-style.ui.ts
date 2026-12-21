@@ -16,22 +16,14 @@
  */
 
 import { expect, test } from '@playwright/test';
-import { openMetric } from './production-metric-chart-fixture';
+import { observeMetricStrokes, openMetric } from './production-metric-chart-fixture';
 import { expectReachable, resize } from './visual-interactions';
 import { settleVisualPage } from './visual-page';
 
 test('saves metric appearance and draws the selected strokes after reload without converting source samples', async ({
   page
 }) => {
-  await page.addInitScript(() => {
-    const native = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'stroke')!
-      .value as CanvasRenderingContext2D['stroke'];
-    CanvasRenderingContext2D.prototype.stroke = function (this: CanvasRenderingContext2D, ...args: [] | [Path2D]) {
-      if (this.lineWidth === 3 && this.getLineDash().length > 0 && typeof this.strokeStyle === 'string')
-        this.canvas.dataset.dashedStroke = this.strokeStyle;
-      Reflect.apply(native, this, args);
-    };
-  });
+  await observeMetricStrokes(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1331, height: 901 });
   await openMetric(page, false, 'ms');

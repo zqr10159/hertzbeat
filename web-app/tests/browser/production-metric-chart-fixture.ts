@@ -154,3 +154,15 @@ export async function openMetric(page: Page, paged = false, unit = 'm', samples?
   await expect(exploreChart).toBeVisible({ timeout: 45000 });
   return exploreChart;
 }
+
+export async function observeMetricStrokes(page: Page) {
+  await page.addInitScript(() => {
+    const native = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, 'stroke')!
+      .value as CanvasRenderingContext2D['stroke'];
+    CanvasRenderingContext2D.prototype.stroke = function (this: CanvasRenderingContext2D, ...args: [] | [Path2D]) {
+      if (this.lineWidth === 3 && this.getLineDash().length > 0 && typeof this.strokeStyle === 'string')
+        this.canvas.dataset.dashedStroke = this.strokeStyle;
+      Reflect.apply(native, this, args);
+    };
+  });
+}
