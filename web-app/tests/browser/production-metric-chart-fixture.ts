@@ -24,6 +24,46 @@ export async function installMetricConsole(page: Page, paged = false, unit = 'm'
   return routeMetricFrames(page, paged, unit, samples);
 }
 
+export function metricFixtureContext(
+  params: URLSearchParams,
+  start = Number(params.get('start')),
+  end = Number(params.get('end'))
+) {
+  return {
+    start,
+    end,
+    entityId: null,
+    entityType: null,
+    entityName: null,
+    collectorId: null,
+    instance: null,
+    endpoint: null,
+    operationName: null,
+    serviceName: params.get('serviceName'),
+    serviceNamespace: params.get('serviceNamespace'),
+    environment: params.get('environment')
+  };
+}
+
+export function routeMetricLabels(page: Page) {
+  return page.route('**/api/ingestion/otlp/metrics/labels?*', route => {
+    const params = new URL(route.request().url()).searchParams;
+    return route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          context: metricFixtureContext(params),
+          source: 'greptime-labels',
+          state: 'ready',
+          limit: 100,
+          truncated: false,
+          items: ['station']
+        }
+      }
+    });
+  });
+}
+
 export async function routeMetricFrames(
   page: Page,
   paged: boolean,
@@ -35,26 +75,17 @@ export async function routeMetricFrames(
   const end = start + 60_000;
   const metric = 'test_water_level';
   await page.route('**/api/ingestion/otlp/metrics/console?*', route => {
-    const seriesName = station ? (new URL(route.request().url()).searchParams.get('query') ?? metric) : metric;
-    const combined = new URL(route.request().url()).searchParams.get('semantic_mode') === 'combined';
+    const params = new URL(route.request().url()).searchParams;
+    const seriesName = station ? (params.get('query') ?? metric) : metric;
+    const combined = params.get('semantic_mode') === 'combined';
+    const observations = params.get('temporalAggregation') === 'rollup_samples:raw';
     return route.fulfill({
       json: {
         code: 0,
         msg: null,
         data: {
           context: {
-            start,
-            end,
-            entityId: null,
-            entityType: null,
-            entityName: null,
-            serviceName: null,
-            serviceNamespace: null,
-            environment: null,
-            collectorId: null,
-            instance: null,
-            endpoint: null,
-            operationName: null,
+            ...metricFixtureContext(params, start, end),
             ...(combined && {
               semanticMode: 'combined',
               semanticMetric: metric,
@@ -62,8 +93,8 @@ export async function routeMetricFrames(
             })
           },
           query: seriesName,
-          datasource: 'Greptime-promql',
-          queryMode: combined ? 'semantic' : 'promql',
+          datasource: observations ? 'greptime-sql' : 'Greptime-promql',
+          queryMode: observations ? 'observations' : combined ? 'semantic' : 'promql',
           results: {
             refId: 'otlp-metrics-console',
             status: 200,
