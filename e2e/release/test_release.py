@@ -1800,7 +1800,7 @@ class EvidenceTest(unittest.TestCase):
             "status": 200,
             "sha256": "1" * 64,
             "href": "/explore?signal=metrics&intakeProfileId=server-direct&" + scope,
-            "query": "/api/ingestion/otlp/metrics/console?query=requests&" + scope,
+            "query": "/api/ingestion/otlp/metrics/console?query=requests&temporalAggregation=rollup_samples:raw&" + scope,
         }
         row = {
             "service_name": "checkout",
@@ -1835,6 +1835,9 @@ class EvidenceTest(unittest.TestCase):
         )
         (self.base / "screens/one-metrics-catalog.png").write_bytes(b"png")
         self.assertEqual(("metrics", "one"), check())
+        for control in ("", "rollup_auto_weighted_v1:raw", "rollup_samples:raw&temporalAggregation=raw"):
+            with self.subTest(control=control), self.assertRaises(ValueError):
+                check(browser={**explore, "query": explore["query"].replace("rollup_samples:raw", control)})
         for query in ("other", "requests&query=another", ""):
             with self.subTest(handoff=query), self.assertRaises(ValueError):
                 check(browser={**explore, "href": explore["href"] + "&query=" + query})

@@ -174,8 +174,10 @@ def validate_readback(root, file, guide, *, expected_environment="vm"):
                     require(selected == [sample["metric"]], "Handoff opened a different metric")
         elif signal == "metrics":
             require(
-                url.path == "/api/ingestion/otlp/metrics/console" and args.get("query") == [sample["metric"]],
-                "Wrong Explore metric",
+                url.path == "/api/ingestion/otlp/metrics/console"
+                and args.get("query") == [sample["metric"]]
+                and parse_qs(url.query, keep_blank_values=True).get("temporalAggregation") == ["rollup_samples:raw"],
+                "Missing measured Explore samples in the receipt window",
             )
         else:
             require(url.path == "/api/" + signal + "/list", "Wrong Explore endpoint")
