@@ -29,7 +29,8 @@ for (const width of [1331, 900, 390]) {
     await expect(actions.first()).toBeVisible();
     const initial = await navigation.boundingBox();
     expect(initial?.height).toBeGreaterThan(0);
-    await page.evaluate(() => window.scrollBy(0, 420));
+    // Translated header actions wrap on narrow screens. Scroll past the actual sticky threshold.
+    await page.evaluate(y => window.scrollTo(0, y), initial!.y + initial!.height);
     await settleVisualPage(page);
     const headerGap = () =>
       navigation.evaluate(
