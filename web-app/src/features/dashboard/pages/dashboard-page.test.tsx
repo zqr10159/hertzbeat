@@ -47,6 +47,7 @@ function controller(canCreateMonitor = true) {
     overview: {
       distribution: { total: 10, counts: [1, 5, 2] },
       monitorState: 'ready',
+      recentMonitors: [],
       downMonitors: [],
       downState: 'ready',
       alerts: [],
@@ -103,6 +104,32 @@ describe('V2 start page', () => {
     cleanup();
     vi.clearAllMocks();
   });
+  it('opens a real recently updated monitor and switches to the full recent query history', () => {
+    const start = controller();
+    hooks.useDashboardStartController.mockReturnValue({
+      ...start,
+      overview: {
+        ...start.overview,
+        recentMonitors: [{ id: 72, name: 'checkout-api', app: 'http', status: 1, gmtUpdate: 1750000000000 }],
+        continueItems: [1, 2, 3, 4].map(id => ({
+          record: { label: 'recent-' + id, viewKey: String(id), signal: 'metrics' },
+          target: '/explore?signal=metrics&savedView=' + id,
+          favorite: false
+        }))
+      }
+    });
+    renderPage();
+    expect(screen.getByRole('link', { name: 'checkout-api' })).toHaveAttribute('href', '/monitors/72');
+    expect(screen.queryByRole('link', { name: /recent-4/ })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: i18n.t('dashboard.v4.recent') }));
+    expect(screen.getByRole('link', { name: /recent-4/ })).toHaveAttribute(
+      'href',
+      '/explore?signal=metrics&savedView=4'
+    );
+    fireEvent.click(screen.getByRole('tab', { name: i18n.t('dashboard.workspace.overview') }));
+    expect(screen.getByRole('link', { name: 'checkout-api' })).toBeVisible();
+  });
+
   it('shows problems directly and light history without numeric headings or table headers', () => {
     const start = controller();
     hooks.useDashboardStartController.mockReturnValue({

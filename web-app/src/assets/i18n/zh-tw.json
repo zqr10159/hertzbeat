@@ -2311,6 +2311,11 @@
     "defaultPassword": "目前帳號仍使用預設密碼。登入後請立即修改；再次提交可繼續。"
   },
   "dashboard": {
+    "v4": {
+      "recent": "最近造訪",
+      "operations": "維運總覽",
+      "recentMonitors": "最近更新的監控"
+    },
     "title": "儀表板",
     "description": "查看監控可用性與目前告警狀態。",
     "start": {

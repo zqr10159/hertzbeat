@@ -2311,6 +2311,11 @@
     "defaultPassword": "This account is using the default password. Change it after signing in. Submit again to continue."
   },
   "dashboard": {
+    "v4": {
+      "recent": "Recent",
+      "operations": "Operations overview",
+      "recentMonitors": "Recently updated monitors"
+    },
     "title": "Dashboard",
     "description": "Monitor availability and current alert posture.",
     "start": {

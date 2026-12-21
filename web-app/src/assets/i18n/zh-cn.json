@@ -2311,6 +2311,11 @@
     "defaultPassword": "当前账号仍在使用默认密码。登录后请立即修改；再次提交可继续。"
   },
   "dashboard": {
+    "v4": {
+      "recent": "最近访问",
+      "operations": "运维总览",
+      "recentMonitors": "最近更新的监控"
+    },
     "title": "仪表盘",
     "description": "查看监控可用性与当前告警态势。",
     "start": {

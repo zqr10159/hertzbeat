@@ -74,6 +74,7 @@ export function useDashboardOverview(): DashboardOverview {
   return {
     distribution,
     monitorState,
+    recentMonitors: visiblePage(monitors[0]!)?.content.slice(0, 5) ?? (monitors[0]!.isError ? 'error' : 'loading'),
     downMonitors: visibleDown?.content.slice(0, 2) ?? [],
     downState: dashboardReadState(monitors[3]!),
     alerts: visibleAlerts?.content.slice(0, 4) ?? [],

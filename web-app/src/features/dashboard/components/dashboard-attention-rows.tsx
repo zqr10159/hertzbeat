@@ -113,7 +113,7 @@ function EventRow({ target, name, summary, meta, severity, updated, icon }: RowP
   );
 }
 
-function EventTime({ value }: { value: RowProps['updated'] }) {
+export function EventTime({ value }: { value: RowProps['updated'] }) {
   const { t } = useTranslation();
   const serverTime = dashboardServerTime(value);
   if (!serverTime) return <RelativeEventTime value={value} />;

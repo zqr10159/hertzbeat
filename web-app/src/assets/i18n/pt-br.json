@@ -2311,6 +2311,11 @@
     "defaultPassword": "Esta conta usa a senha padrão. Altere-a após entrar; envie novamente para continuar."
   },
   "dashboard": {
+    "v4": {
+      "recent": "Recentes",
+      "operations": "Visão geral de operações",
+      "recentMonitors": "Monitores atualizados recentemente"
+    },
     "title": "Painel",
     "description": "Veja a disponibilidade dos monitores e os alertas atuais.",
     "start": {
