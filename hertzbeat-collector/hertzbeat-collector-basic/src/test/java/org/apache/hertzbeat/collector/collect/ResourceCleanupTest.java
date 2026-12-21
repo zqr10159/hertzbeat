@@ -18,6 +18,7 @@
 package org.apache.hertzbeat.collector.collect;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -46,6 +47,7 @@ import org.apache.hertzbeat.common.entity.job.protocol.WebsocketProtocol;
 import org.apache.hertzbeat.common.entity.message.CollectRep;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class ResourceCleanupTest {
@@ -183,6 +185,44 @@ class ResourceCleanupTest {
             assertEquals("101", result.getValues(0).getColumns(0));
             assertEquals("Switching Protocols", result.getValues(0).getColumns(1));
             verify(sockets.constructed().get(0)).close();
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "localhost, 80, localhost",
+        "127.0.0.1, 18569, 127.0.0.1:18569",
+        "::1, 80, [::1]",
+        "::1, 18569, [::1]:18569",
+        "[::1], 18569, [::1]:18569"
+    })
+    void websocketAddressesTheMonitoredAuthority(String host, String port, String authority) throws Exception {
+        ByteArrayOutputStream wire = new ByteArrayOutputStream();
+        try (var sockets = mockConstruction(Socket.class, (socket, context) -> {
+            when(socket.isConnected()).thenReturn(true);
+            when(socket.getInputStream()).thenReturn(response());
+            when(socket.getOutputStream()).thenReturn(wire);
+        })) {
+            Metrics metrics = websocketMetrics();
+            metrics.getWebsocket().setHost(host);
+            metrics.getWebsocket().setPort(port);
+            var result = CollectRep.MetricsData.newBuilder();
+            new WebsocketCollectImpl().collect(result, metrics);
+            assertEquals(CollectRep.Code.SUCCESS, result.getCode());
+            assertEquals(List.of("Host: " + authority), wire.toString(StandardCharsets.UTF_8).lines()
+                    .filter(header -> header.startsWith("Host:")).toList());
+            verify(sockets.constructed().get(0)).close();
+        }
+    }
+
+    @Test
+    void websocketRejectsWhitespaceBeforeSocketCreation() {
+        Metrics metrics = websocketMetrics();
+        metrics.getWebsocket().setHost("localhost\r\n");
+        try (var sockets = mockConstruction(Socket.class)) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new WebsocketCollectImpl().collect(CollectRep.MetricsData.newBuilder(), metrics));
+            assertTrue(sockets.constructed().isEmpty());
         }
     }
 
