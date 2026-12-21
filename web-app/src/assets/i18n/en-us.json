@@ -1,5 +1,8 @@
 {
   "common": {
+    "next": "Next",
+    "reset": "Reset",
+    "add": "Add",
     "columns": {
       "moveLeft": "Move {{field}} left",
       "moveRight": "Move {{field}} right",
@@ -354,6 +357,7 @@
     }
   },
   "entityRegistration": {
+    "status": "Registration status",
     "action": "Register observed services",
     "confirm": "Register selection ({{count}})",
     "retry": "Retry {{count}}",
@@ -3413,6 +3417,7 @@
     }
   },
   "systemConfig": {
+    "description": "Manage public access, language and time zone settings.",
     "title": "System settings",
     "loading": "Loading system settings…",
     "readOnly": "Only administrators can change system settings.",

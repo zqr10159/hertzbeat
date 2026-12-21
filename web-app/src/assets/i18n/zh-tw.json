@@ -1,5 +1,8 @@
 {
   "common": {
+    "next": "下一步",
+    "reset": "重設",
+    "add": "新增",
     "columns": {
       "moveLeft": "將 {{field}} 左移",
       "moveRight": "將 {{field}} 右移",
@@ -354,6 +357,7 @@
     }
   },
   "entityRegistration": {
+    "status": "登記狀態",
     "action": "登記觀測到的服務",
     "confirm": "登記選取項目（{{count}}）",
     "retry": "重試 {{count}} 項",
@@ -3413,6 +3417,7 @@
     }
   },
   "systemConfig": {
+    "description": "管理公開存取、語言和時區設定。",
     "title": "系統設定",
     "loading": "正在載入系統設定…",
     "readOnly": "只有管理員可以修改系統設定。",

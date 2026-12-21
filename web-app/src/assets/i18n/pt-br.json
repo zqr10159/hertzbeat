@@ -1,5 +1,8 @@
 {
   "common": {
+    "next": "Avançar",
+    "reset": "Redefinir",
+    "add": "Adicionar",
     "columns": {
       "moveLeft": "Mover {{field}} para a esquerda",
       "moveRight": "Mover {{field}} para a direita",
@@ -354,6 +357,7 @@
     }
   },
   "entityRegistration": {
+    "status": "Status do registro",
     "action": "Registrar serviços observados",
     "confirm": "Registrar seleção ({{count}})",
     "retry": "Tentar novamente {{count}}",
@@ -3413,6 +3417,7 @@
     }
   },
   "systemConfig": {
+    "description": "Gerencie o acesso público, o idioma e o fuso horário.",
     "title": "Configurações do sistema",
     "loading": "Carregando configurações do sistema…",
     "readOnly": "Somente administradores podem alterar as configurações do sistema.",
