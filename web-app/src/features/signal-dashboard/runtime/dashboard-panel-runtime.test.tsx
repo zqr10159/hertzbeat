@@ -355,3 +355,39 @@ it('renders analytical group evidence through the real Dashboard runtime instead
   expect(screen.getByText('7')).toBeVisible();
   expect(request).toHaveBeenCalledOnce();
 });
+
+it('resolves every panel query and does not hide a permission failure behind the first response', async () => {
+  const panel = structuredClone(props.panel);
+  const other = structuredClone(panel.spec.queries[0]!);
+  Object.assign(other.spec.plugin.spec.query, { limit: 27 });
+  panel.spec.queries.push(other);
+  request.mockResolvedValueOnce({ state: 'empty', truncated: false }).mockResolvedValueOnce({
+    state: 'error',
+    error: { kind: 'permission', messageKey: 'perses.query.permission', retryable: false }
+  });
+  render(host(<DashboardPanelRuntime {...props} panel={panel} />));
+  expect(await screen.findByText('Forbidden')).toBeInTheDocument();
+  expect(request).toHaveBeenCalledTimes(2);
+  expect(request.mock.calls[1]?.[0]).toMatchObject({ limit: 27 });
+  expect(screen.queryByText('No data')).not.toBeInTheDocument();
+});
+
+it('does not send a partial request set if a later query cannot resolve its variables', () => {
+  const panel = structuredClone(props.panel);
+  const other = structuredClone(panel.spec.queries[0]!);
+  other.spec.plugin.spec.query.context = { serviceName: '${missing}' };
+  panel.spec.queries.push(other);
+  render(host(<DashboardPanelRuntime {...props} panel={panel} />));
+  expect(screen.getByText('Invalid')).toBeInTheDocument();
+  expect(request).not.toHaveBeenCalled();
+});
+
+it('aborts every request in a multi-query panel when it is hidden', async () => {
+  const panel = structuredClone(props.panel);
+  panel.spec.queries.push(structuredClone(panel.spec.queries[0]!));
+  request.mockImplementation(() => new Promise(() => undefined));
+  const view = render(host(<DashboardPanelRuntime {...props} panel={panel} />));
+  await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
+  view.unmount();
+  for (const call of request.mock.calls) expect(call[1]?.signal?.aborted).toBe(true);
+});

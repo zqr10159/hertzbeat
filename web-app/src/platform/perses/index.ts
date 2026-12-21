@@ -16,7 +16,12 @@
  */
 
 export { queryHertzBeatData, HERTZBEAT_QUERY_LIMITS } from './datasource/hertzbeat-query-client';
-export { orderHertzBeatLogRowsForPerses, toPersesLogData, toPersesTraceSearchData } from './runtime/perses-signal-data';
+export {
+  orderHertzBeatLogRowsForPerses,
+  toPersesLogData,
+  toPersesTraceSearchData,
+  toPersesTraceDetailData
+} from './runtime/perses-signal-data';
 export {
   dashboardGrids,
   dashboardLayoutSchema,
@@ -51,6 +56,12 @@ export {
 } from './runtime/hertzbeat-perses-primitives';
 
 export { toPersesTimeSeriesData } from './runtime/perses-time-series-model';
+export {
+  supportsAdditionalPanelQuery,
+  dashboardPanelQueryPairs,
+  dashboardPanelSchema
+} from './model/hertzbeat-dashboard-panel';
+export type { ThresholdOptions } from '@perses-dev/components';
 export const loadDashboardSnapshot = () => import('./runtime/perses-dashboard-snapshot');
 export {
   hertzBeatDashboardProblem,
@@ -250,4 +261,12 @@ export { metricAxisScaleValid } from './metrics/metric-axis-scale';
 export { metricLegendGroup, metricLegendNames } from './metrics/metric-display-data';
 export { observationControl } from './metrics/metric-rate-control';
 export { NativeHistogramChart } from './runtime/native-histogram-chart';
-export { histogramSamples, nativeHistogramJson, shiftHistogramSamples } from './metrics/native-histogram';
+export { dashboardMetricPresentation } from './runtime/dashboard-metric-presentation';
+export { presentDashboardQueryChart, type DashboardChartQuery } from './runtime/dashboard-query-chart';
+export { sourceFormat } from './metrics/metric-display-unit';
+export {
+  hasHistogramSeries,
+  histogramSamples,
+  nativeHistogramJson,
+  shiftHistogramSamples
+} from './metrics/native-histogram';

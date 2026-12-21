@@ -16,8 +16,9 @@
  */
 
 import { useState } from 'react';
+import { DownOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
-import { Space, Typography } from 'antd';
+import { Button, Dropdown, Space, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useSourceScopedValue } from '@/shared/query-context';
 import type { DashboardViewProps } from '../model/signal-dashboard-view-model';
@@ -71,11 +72,7 @@ function PanelInstance(props: Props & { variableLabel: string }) {
   const source = JSON.stringify([input, state.timeWindow, state.variables, state.refreshRevision]);
   const { value: cancelled, setValue: setCancelled } = useSourceScopedValue(source, false);
   const [revision, setRevision] = useState(0);
-  const query = input ? resolveDashboardPanelQuery(input) : undefined;
-  const link =
-    query?.state === 'ready'
-      ? buildDashboardPanelExploreLink(query.query, state.timeZone, state.returnPath, input?.panel.spec.plugin)
-      : undefined;
+  const links = panelExplorePaths(state, input);
   const messages = panelMessages(t, cancelled, isNativeMonitorPanel(panel));
   const retry = () => {
     setCancelled(false);
@@ -92,7 +89,7 @@ function PanelInstance(props: Props & { variableLabel: string }) {
         editing={!!state.editor}
         selected={selected}
         select={select}
-        link={link}
+        links={links}
       />
       {input ? (
         <DashboardAnnotationsContext.Provider
@@ -129,7 +126,7 @@ function DashboardPanelHeader({
   editing,
   selected,
   select,
-  link
+  links
 }: {
   restoreFocus: Props['restoreFocus'];
   variableLabel: string;
@@ -139,7 +136,7 @@ function DashboardPanelHeader({
   editing: boolean;
   selected: string | undefined;
   select: (id: string) => void;
-  link: ReturnType<typeof buildDashboardPanelExploreLink> | undefined;
+  links: (string | undefined)[];
 }) {
   const { t } = useTranslation();
   return (
@@ -161,12 +158,52 @@ function DashboardPanelHeader({
       {variableLabel && <span>{variableLabel}</span>}
       <Space size="small" wrap>
         <DashboardLinks links={panel.spec.links} variables={variables} />
-        {link?.state === 'ready' && <Link to={link.path}>{t('signalDashboard.openExplore')}</Link>}
+        <PanelExploreLinks paths={links} />
       </Space>
       {panel.spec.plugin.kind === 'TracingGanttChart' && (
         <Typography.Text type="secondary">{t('signalDashboard.addFixedTrace')}</Typography.Text>
       )}
     </header>
+  );
+}
+
+function panelExplorePaths(state: Props['state'], input: ReturnType<typeof appliedPanelInput>) {
+  return input
+    ? input.panel.spec.queries.map((_, queryIndex) => {
+        const resolution = resolveDashboardPanelQuery({ ...input, queryIndex });
+        if (resolution.state !== 'ready') return undefined;
+        const link = buildDashboardPanelExploreLink(
+          resolution.query,
+          state.timeZone,
+          state.returnPath,
+          input.panel.spec.plugin
+        );
+        return link.state === 'ready' ? link.path : undefined;
+      })
+    : [];
+}
+
+function PanelExploreLinks({ paths }: { paths: (string | undefined)[] }) {
+  const { t } = useTranslation();
+  if (paths.length === 1 && paths[0]) return <Link to={paths[0]}>{t('signalDashboard.openExplore')}</Link>;
+  const items = paths.flatMap((path, index) =>
+    path
+      ? [
+          {
+            key: String(index),
+            label: <Link to={path}>{t('signalDashboard.dataQuery') + ' ' + String.fromCharCode(65 + index)}</Link>
+          }
+        ]
+      : []
+  );
+  if (!items.length) return null;
+  return (
+    <Dropdown menu={{ items }} trigger={['click']}>
+      <Button type="link" size="small" aria-haspopup="menu">
+        {t('signalDashboard.openExplore')}
+        <DownOutlined aria-hidden />
+      </Button>
+    </Dropdown>
   );
 }
 

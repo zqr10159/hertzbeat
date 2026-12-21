@@ -41,6 +41,12 @@ const EmbeddedEndpointChart = lazy(async () => ({
 
 export function DashboardPanelRuntime(props: DashboardPanelRuntimeProps) {
   const plugin = props.panel.spec.plugin;
+  if (plugin.kind === 'Markdown')
+    return props.enabled ? (
+      <DashboardConfiguredResults props={props} results={[]} />
+    ) : (
+      <div className={props.className}>{props.messages.inactive}</div>
+    );
   if (plugin.kind !== 'HertzBeatEndpointChart' && plugin.kind !== 'HertzBeatServiceMap')
     return <QueryPanelRuntime {...props} />;
   return (
@@ -81,7 +87,7 @@ function QueryPanelRuntime(props: DashboardPanelRuntimeProps) {
     </div>
   );
   const loading = props.enabled && resolution.state === 'ready' && result.isFetching;
-  const failed = result.isError || result.data?.outcome.state === 'error';
+  const failed = result.isError || hasFailedQuery(result.data);
   let content: ReactNode;
   if (!props.enabled) content = state(props.messages.inactive);
   else if (resolution.state === 'invalid') content = state(props.messages.failures['perses.query.invalid'], true);
@@ -96,6 +102,11 @@ function QueryPanelRuntime(props: DashboardPanelRuntimeProps) {
       {content}
     </>
   );
+}
+
+type PanelResult = NonNullable<ReturnType<typeof useDashboardPanelQuery>['result']['data']>;
+function hasFailedQuery(result: PanelResult | undefined) {
+  return result?.outcome.state === 'error' || !!result?.additional.some(row => row.outcome.state === 'error');
 }
 
 function panelFailureKey(
@@ -138,7 +149,8 @@ function ResolvedDashboardPanel({
   };
   const data = result;
   const plugin = props.panel.spec.plugin;
-  if (usesRowTools(props, data)) return <DashboardConfiguredResults props={props} row={data} />;
+  if (usesPluginSnapshot(plugin, data))
+    return <DashboardConfiguredResults props={props} results={[data, ...data.additional]} />;
   if (data.kind === 'metrics' || data.kind === 'metric-composition')
     return <DashboardMetricPanel data={data} plugin={plugin} common={common} timeZone={props.timeZone} />;
   if (data.kind === 'log-analysis')
@@ -175,13 +187,23 @@ function ResolvedDashboardPanel({
   return <HertzBeatTracingGanttChartResult {...common} query={data.query} outcome={data.outcome} />;
 }
 
-function usesRowTools(
-  props: DashboardPanelRuntimeProps,
-  row: NonNullable<ReturnType<typeof useDashboardPanelQuery>['result']['data']>
-) {
+type PanelPlugin = DashboardPanelRuntimeProps['panel']['spec']['plugin'];
+function usesPluginSnapshot(plugin: PanelPlugin, data: PanelResult) {
+  if (data.additional.length) return true;
+  if (['trace-groups', 'trace-spans', 'log-analysis'].includes(data.kind)) return false;
+  if (selectableDashboardTable(plugin)) return true;
+  if (plugin.kind === 'TracingGanttChart') return Object.keys(plugin.spec).length > 0;
+  if (plugin.kind === 'TraceTable') return !!(plugin.spec.visual || plugin.spec.links);
+  if (plugin.kind === 'LogsTable')
+    return Object.keys(plugin.spec).some(key => !['columns', 'density', 'allowWrap', 'showTime'].includes(key));
+  return plugin.kind !== 'TimeSeriesChart' || usesTimeSeriesOptions(plugin.spec);
+}
+
+function usesTimeSeriesOptions(options: Extract<PanelPlugin, { kind: 'TimeSeriesChart' }>['spec']) {
+  const view = options.metricView;
+  if (view && (view.mode !== 'chart' || view.distribution || view.hidden.length)) return false;
   return (
-    selectableDashboardTable(props.panel.spec.plugin) &&
-    row.outcome.state === 'ready' &&
-    ['metrics', 'metric-composition', 'logs', 'calculated-logs', 'trace-table'].includes(row.kind)
+    Object.keys(options).some(key => key !== 'metricView' && key !== 'visual') ||
+    Object.keys(options.visual ?? {}).some(key => key !== 'display')
   );
 }

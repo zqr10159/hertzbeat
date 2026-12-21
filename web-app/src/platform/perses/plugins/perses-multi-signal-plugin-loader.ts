@@ -48,6 +48,14 @@ import {
   type TimeSeriesChartProps
 } from '@perses-dev/timeseries-chart-plugin/lib/index.js';
 
+import { getPluginModule as getBarChartModule } from '@perses-dev/bar-chart-plugin/lib/getPluginModule.js';
+import { getPluginModule as getPieChartModule } from '@perses-dev/pie-chart-plugin/lib/getPluginModule.js';
+import { getPluginModule as getHistogramChartModule } from '@perses-dev/histogram-chart-plugin/lib/getPluginModule.js';
+import { getPluginModule as getHeatMapChartModule } from '@perses-dev/heatmap-chart-plugin/lib/getPluginModule.js';
+import { getPluginModule as getScatterChartModule } from '@perses-dev/scatter-chart-plugin/lib/getPluginModule.js';
+import { getPluginModule as getTimeSeriesTableModule } from '@perses-dev/timeseries-table-plugin/lib/getPluginModule.js';
+import { getPluginModule as getMarkdownModule } from '@perses-dev/markdown-plugin/lib/getPluginModule.js';
+import { getPluginModule as getTracingGanttChartModule } from '@perses-dev/tracing-gantt-chart-plugin/lib/getPluginModule.js';
 import { hertzBeatSnapshotPluginModule } from './hertzbeat-snapshot-query';
 import { hertzBeatSnapshotPlugin, withCompoundPluginKeys } from './perses-plugin-loader';
 
@@ -107,6 +115,38 @@ export const hertzBeatPersesMultiSignalPluginLoader = withCompoundPluginKeys(
     },
     { resource: statResource, importPlugin: () => Promise.resolve({ StatChart }) },
     { resource: gaugeResource, importPlugin: () => Promise.resolve({ GaugeChart }) },
-    { resource: tableResource, importPlugin: () => Promise.resolve({ Table }) }
+    { resource: tableResource, importPlugin: () => Promise.resolve({ Table }) },
+    {
+      resource: getBarChartModule(),
+      importPlugin: () => import('@perses-dev/bar-chart-plugin/lib/index.js')
+    },
+    {
+      resource: getPieChartModule(),
+      importPlugin: () => import('@perses-dev/pie-chart-plugin/lib/index.js')
+    },
+    {
+      resource: getHistogramChartModule(),
+      importPlugin: () => import('@perses-dev/histogram-chart-plugin/lib/index.js')
+    },
+    {
+      resource: getHeatMapChartModule(),
+      importPlugin: () => import('@perses-dev/heatmap-chart-plugin/lib/index.js')
+    },
+    {
+      resource: getScatterChartModule(),
+      importPlugin: () => import('@perses-dev/scatter-chart-plugin/lib/index.js')
+    },
+    {
+      resource: getTimeSeriesTableModule(),
+      importPlugin: () => import('@perses-dev/timeseries-table-plugin/lib/index.js')
+    },
+    {
+      resource: getMarkdownModule(),
+      importPlugin: () => import('@perses-dev/markdown-plugin/lib/index.js')
+    },
+    {
+      resource: getTracingGanttChartModule(),
+      importPlugin: () => import('@perses-dev/tracing-gantt-chart-plugin/lib/index.js')
+    }
   ])
 );

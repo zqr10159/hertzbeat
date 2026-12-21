@@ -35,6 +35,7 @@ export type DashboardPanelQueryInput = {
   variables: HertzBeatDashboardDocument['spec']['variables'];
   variableValues: DashboardVariableValues;
   monitorId?: number | undefined;
+  queryIndex?: number;
   timeWindow: ExactTimeWindow;
 };
 export type DashboardPanelQueryResolution = { state: 'ready'; query: HertzBeatQuery } | { state: 'invalid' };
@@ -44,7 +45,7 @@ export function resolveDashboardPanelQuery(input: DashboardPanelQueryInput): Das
   const { panel, variables, variableValues, timeWindow } = input;
   const values = resolveVariableValues(variables, variableValues);
   if (!values) return { state: 'invalid' };
-  const template = panel.spec.queries[0]?.spec.plugin.spec.query;
+  const template = panel.spec.queries[input.queryIndex ?? 0]?.spec.plugin.spec.query;
   if (!template) return { state: 'invalid' };
   if (template.queryKind === 'gantt' && template.context !== undefined) return { state: 'invalid' };
   const context = resolvePanelContext(template.context, values);

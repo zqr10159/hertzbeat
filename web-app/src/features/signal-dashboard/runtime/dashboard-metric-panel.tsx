@@ -92,7 +92,8 @@ export function DashboardMetricPanel({ data, plugin, common, timeZone }: Props) 
 }
 
 function metricPanelFromPlugin(plugin: Props['plugin']) {
-  if (plugin.kind === 'GaugeChart') return { kind: plugin.kind, max: plugin.spec.max };
+  if (plugin.kind === 'GaugeChart')
+    return { kind: plugin.kind, ...(plugin.spec.max !== undefined && { max: plugin.spec.max }) };
   if (plugin.kind === 'StatChart' || plugin.kind === 'Table') return { kind: plugin.kind };
   return undefined;
 }

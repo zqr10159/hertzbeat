@@ -106,7 +106,7 @@ function dashboardViewState(
     busy: context.editor.busy,
     canWrite: view.canWrite,
     error: context.editor.error ?? context.localError.value ?? context.handoff.error,
-    validationError: !view.valid,
+    validationError: !view.valid || !!context.editor.draft?.invalidPanelJson,
     ...dashboardTimeView(context.time)
   };
 }

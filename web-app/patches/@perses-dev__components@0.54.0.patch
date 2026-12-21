@@ -615,3 +615,73 @@ index 436ae3096ad6f5e8289c9fa6150a7182949330d8..a5980378d158ff27563a7bfd1643a345
          stepMs = calculatedStepMs < MIN_STEP_INTERVAL_MS ? MIN_STEP_INTERVAL_MS : calculatedStepMs;
      }
      const startMs = timeRange.start.valueOf();
+diff --git a/dist/model/time.js b/dist/model/time.js
+--- a/dist/model/time.js
++++ b/dist/model/time.js
+@@ -115,5 +115,5 @@
+     for (timeUnit of LARGEST_TO_SMALLEST_TIME_UNITS){
+         valueInTimeUnit = valueInSeconds / TIME_UNITS_IN_SECONDS[timeUnit];
+-        if (valueInTimeUnit >= 1) {
++        if (Math.abs(valueInTimeUnit) >= 1) {
+             return {
+                 value: valueInTimeUnit,
+@@ -132,6 +132,6 @@
+ }
+ export function formatTime(value, { unit, decimalPlaces }) {
+-    if (value === 0) return '0s';
+-    const results = getValueAndKindForNaturalNumbers(value, unit ?? 'seconds');
++    if (value === 0 && typeof decimalPlaces !== 'number') return '0s';
++    const results = value === 0 ? { value, unit: unit ?? 'seconds' } : getValueAndKindForNaturalNumbers(value, unit ?? 'seconds');
+     const formatterOptions = {
+         style: 'unit',
+diff --git a/dist/model/formatterCache.js b/dist/model/formatterCache.js
+--- a/dist/model/formatterCache.js
++++ b/dist/model/formatterCache.js
+@@ -68,10 +68,6 @@
+ ]);
+ export function getFormatterFromCache(key, inputType, formatterOptions, locals = 'en-US') {
+-    const compoundKey = `${key.filter((k)=>![
+-            undefined,
+-            null,
+-            '',
+-            NaN
+-        ].includes(k)).join('|')}|${locals}`;
++    // Preserve the positions of omitted options, such as significant digits versus decimal places.
++    const compoundKey = JSON.stringify([key, locals]);
+     const inputTypeFormatters = ALL_FORMATTERS.get(inputType);
+     if (!inputTypeFormatters) throw new Error('No formatter found for the input type');
+diff --git a/dist/cjs/model/time.js b/dist/cjs/model/time.js
+--- a/dist/cjs/model/time.js
++++ b/dist/cjs/model/time.js
+@@ -137,5 +137,5 @@
+     for (timeUnit of LARGEST_TO_SMALLEST_TIME_UNITS){
+         valueInTimeUnit = valueInSeconds / TIME_UNITS_IN_SECONDS[timeUnit];
+-        if (valueInTimeUnit >= 1) {
++        if (Math.abs(valueInTimeUnit) >= 1) {
+             return {
+                 value: valueInTimeUnit,
+@@ -154,6 +154,6 @@
+ }
+ function formatTime(value, { unit, decimalPlaces }) {
+-    if (value === 0) return '0s';
+-    const results = getValueAndKindForNaturalNumbers(value, unit ?? 'seconds');
++    if (value === 0 && typeof decimalPlaces !== 'number') return '0s';
++    const results = value === 0 ? { value, unit: unit ?? 'seconds' } : getValueAndKindForNaturalNumbers(value, unit ?? 'seconds');
+     const formatterOptions = {
+         style: 'unit',
+diff --git a/dist/cjs/model/formatterCache.js b/dist/cjs/model/formatterCache.js
+--- a/dist/cjs/model/formatterCache.js
++++ b/dist/cjs/model/formatterCache.js
+@@ -86,10 +86,6 @@
+ ]);
+ function getFormatterFromCache(key, inputType, formatterOptions, locals = 'en-US') {
+-    const compoundKey = `${key.filter((k)=>![
+-            undefined,
+-            null,
+-            '',
+-            NaN
+-        ].includes(k)).join('|')}|${locals}`;
++    // Preserve the positions of omitted options, such as significant digits versus decimal places.
++    const compoundKey = JSON.stringify([key, locals]);
+     const inputTypeFormatters = ALL_FORMATTERS.get(inputType);
+     if (!inputTypeFormatters) throw new Error('No formatter found for the input type');

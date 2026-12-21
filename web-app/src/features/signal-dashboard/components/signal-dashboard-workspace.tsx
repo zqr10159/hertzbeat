@@ -57,6 +57,11 @@ export function SignalDashboardWorkspace({ state, actions: source }: DashboardVi
           {state.validationError && (
             <Typography.Paragraph role="alert" type="danger">
               {t('signalDashboard.invalidDocument')}
+              {Object.keys(state.editor.invalidPanelJson ?? {}).map(id => (
+                <Button type="link" key={id} onClick={() => tools.select(id)}>
+                  {document.spec.panels[id]?.spec.display.name || id}
+                </Button>
+              ))}
             </Typography.Paragraph>
           )}
         </aside>

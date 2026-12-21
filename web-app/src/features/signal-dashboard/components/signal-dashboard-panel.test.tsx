@@ -232,3 +232,32 @@ it('passes each selected variable with the applied query and exact time window t
     });
   }
 });
+
+it('keeps an Explore link for each applied metric, with the original query letters and exact window', async () => {
+  const input = props();
+  const next = structuredClone(document);
+  const panel = next.spec.panels.jvm!;
+  const second = structuredClone(panel.spec.queries[0]!);
+  const query = second.spec.plugin.spec.query;
+  if (query.signal !== 'metrics' || query.queryKind !== 'time-series') throw new Error('Metric fixture');
+  query.metric.name = 'rpc_server_duration';
+  panel.spec.queries.push(second);
+  input.state.document = next;
+  input.state.preview = next;
+  render(
+    <I18nextProvider i18n={i18n}>
+      <SignalDashboardPanel {...input} panelId="jvm" select={vi.fn()} selected={undefined} />
+    </I18nextProvider>
+  );
+  fireEvent.click(screen.getByRole('button', { name: i18n.t('signalDashboard.openExplore') }));
+  for (const [letter, metric] of [
+    ['A', 'jvm_memory_used_bytes'],
+    ['B', 'rpc_server_duration']
+  ] as const) {
+    const link = await screen.findByRole('link', { name: i18n.t('signalDashboard.dataQuery') + ' ' + letter });
+    const path = new URL(link.getAttribute('href')!, 'https://hertzbeat.local');
+    expect(path.searchParams.get('query')).toBe(metric);
+    expect(path.searchParams.get('start')).toBe(String(input.state.timeWindow!.from));
+    expect(path.searchParams.get('end')).toBe(String(input.state.timeWindow!.to));
+  }
+});

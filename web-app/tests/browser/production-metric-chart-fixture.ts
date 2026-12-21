@@ -20,11 +20,22 @@ import { installBackendContract } from './production-browser-support';
 
 export type Histogram = { count: string; sum: string; buckets: [number, string, string, string][] };
 export async function installMetricConsole(page: Page, paged = false, unit = 'm', samples?: [Histogram, Histogram]) {
+  await installBackendContract(page, { setupComplete: true, authenticated: true });
+  return routeMetricFrames(page, paged, unit, samples);
+}
+
+export async function routeMetricFrames(
+  page: Page,
+  paged: boolean,
+  unit: string,
+  samples?: [Histogram, Histogram],
+  station?: string
+) {
   const start = 1_750_000_000_000;
   const end = start + 60_000;
   const metric = 'test_water_level';
-  await installBackendContract(page, { setupComplete: true, authenticated: true });
   await page.route('**/api/ingestion/otlp/metrics/console?*', route => {
+    const seriesName = station ? (new URL(route.request().url()).searchParams.get('query') ?? metric) : metric;
     const combined = new URL(route.request().url()).searchParams.get('semantic_mode') === 'combined';
     return route.fulfill({
       json: {
@@ -50,7 +61,7 @@ export async function installMetricConsole(page: Page, paged = false, unit = 'm'
               equivalentMetrics: [metric, 'test.water.level']
             })
           },
-          query: metric,
+          query: seriesName,
           datasource: 'Greptime-promql',
           queryMode: combined ? 'semantic' : 'promql',
           results: {
@@ -71,7 +82,7 @@ export async function installMetricConsole(page: Page, paged = false, unit = 'm'
                         service_namespace: 'orders',
                         deployment_environment_name: 'production'
                       }
-                    : { __name__: metric, station: 'harbor' },
+                    : { __name__: seriesName, station: station ?? 'harbor' },
                   meta: null
                 },
                 data: samples

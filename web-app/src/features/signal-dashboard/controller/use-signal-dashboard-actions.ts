@@ -95,20 +95,22 @@ export function useSignalDashboardActions(options: Options): DashboardViewAction
       cancel();
       void navigate(key ? selectDashboardViewPath(params, key) : buildSignalDashboardPath());
     },
-    query: () => {
-      if (!options.document) return;
-      try {
-        const document = parseHertzBeatDashboardDocument(options.document);
-        time.commit();
-        if (editor.draft) preview.setValue(document);
-        localError.setValue(undefined);
-      } catch {
-        localError.setValue('invalidDocument');
-      }
-    },
+    query: () => applyDashboardQuery(options),
     importDocument: (text, asCopy) => importDocument(options, text, asCopy),
     receive: key => receivePanel(options, key, navigate)
   };
+}
+
+function applyDashboardQuery({ editor, preview, time, localError, document: input }: Options) {
+  if (!input || editor.draft?.invalidPanelJson) return;
+  try {
+    const document = parseHertzBeatDashboardDocument(input);
+    time.commit();
+    if (editor.draft) preview.setValue(document);
+    localError.setValue(undefined);
+  } catch {
+    localError.setValue('invalidDocument');
+  }
 }
 
 function beginEditor({ editor, read, t, localError, preview }: Options, mode: 'new' | 'edit' | 'copy') {
