@@ -17,7 +17,7 @@
 
 import { Checkbox, Input, InputNumber, Select } from 'antd';
 import { useTranslation } from 'react-i18next';
-import type { MetricPlan } from '@/platform/perses';
+import { metricOutputLabels, MetricNumberSettings, type MetricPlan } from '@/platform/perses';
 import type { MetricView } from '@/platform/perses';
 import styles from './signal-dashboard.module.css';
 export function DashboardMetricViewEditor({
@@ -32,7 +32,7 @@ export function DashboardMetricViewEditor({
   disabled: boolean;
 }) {
   const { t } = useTranslation();
-  const refs = [...plan.queries.map(row => row.refId), ...plan.formulas.map(row => row.id)];
+  const outputs = metricOutputLabels(plan);
   return (
     <div className={styles.fields}>
       <label>
@@ -41,14 +41,15 @@ export function DashboardMetricViewEditor({
           disabled={disabled}
           aria-label={t('explore.metricComposition.display')}
           value={view.mode}
-          options={(['chart', 'table', 'split'] as const).map(value => ({
+          options={(['chart', 'table', 'split', 'number'] as const).map(value => ({
             value,
             label: t(`explore.metricComposition.views.${value}`)
           }))}
           onChange={mode => onChange({ ...view, mode })}
         />
       </label>
-      {refs.map(ref => (
+      <MetricNumberSettings view={view} onChange={onChange} disabled={disabled} />
+      {[...outputs].map(([ref, label]) => (
         <Checkbox
           key={ref}
           disabled={disabled}
@@ -60,10 +61,10 @@ export function DashboardMetricViewEditor({
             })
           }
         >
-          {ref}
+          {label}
         </Checkbox>
       ))}
-      <SplitSettings view={view} refs={refs} onChange={onChange} disabled={disabled} />
+      <SplitSettings view={view} refs={[...outputs.keys()]} onChange={onChange} disabled={disabled} />
     </div>
   );
 }

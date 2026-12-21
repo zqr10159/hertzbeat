@@ -18,54 +18,75 @@
 .numbers {
   min-width: 0;
 }
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-  gap: var(--hb-space-3);
-  padding-block: var(--hb-space-3);
-}
-.number {
-  min-width: 0;
-  min-height: 130px;
-  padding: var(--hb-space-3);
-  border: 1px solid var(--hb-border-subtle);
-  border-radius: 4px;
-}
-.number h4 {
-  margin: 0;
-  font-size: 12px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.labels {
-  margin-top: var(--hb-space-1);
-  font-size: 11px;
-  color: var(--hb-text-secondary);
-  overflow-wrap: anywhere;
-}
+.context,
 .value {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
   gap: var(--hb-space-2);
-  min-height: 44px;
-  margin-top: var(--hb-space-2);
+}
+.context {
+  padding-block: var(--hb-space-2);
+  color: var(--hb-text-secondary);
+  font-size: var(--hb-font-size-secondary);
+}
+.context strong {
+  color: var(--hb-text-primary);
+  font-weight: var(--hb-font-weight-medium);
+}
+.context span,
+.number h4,
+.labels {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.context small {
+  margin-inline-start: auto;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  column-gap: var(--hb-space-4);
+}
+.number {
+  min-width: 0;
+  padding-block: var(--hb-space-3);
+  border-block-start: 1px solid var(--hb-border-subtle);
+}
+.number h4 {
+  margin: 0;
+  font-size: var(--hb-font-size-secondary);
+  font-weight: var(--hb-font-weight-medium);
+}
+.labels,
+.value span,
+.numbers small {
+  color: var(--hb-text-secondary);
+  font-size: var(--hb-font-size-secondary);
+}
+.value {
+  min-height: 32px;
+  margin-top: var(--hb-space-1);
   overflow-wrap: anywhere;
+}
+.timestamp {
+  display: block;
+  font-variant-numeric: tabular-nums;
 }
 .value strong {
   font-size: 25px;
-  font-weight: 600;
+  font-weight: var(--hb-font-weight-strong);
   font-variant-numeric: tabular-nums;
 }
-.value span,
-.number small,
+
 .help {
-  font-size: 12px;
+  font-size: var(--hb-font-size-secondary);
   color: var(--hb-text-secondary);
 }
 .help summary {
   cursor: pointer;
-  min-height: 28px;
+  min-height: var(--hb-control-height);
   align-content: center;
 }
 .help summary:focus-visible {

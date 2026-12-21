@@ -23,8 +23,9 @@
 .status {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--hb-space-3);
-  font-size: 12px;
+  gap: var(--hb-space-2) var(--hb-space-3);
+  overflow-wrap: anywhere;
+  font-size: var(--hb-font-size-secondary);
   color: var(--hb-text-secondary);
 }
 .result section {

@@ -18,6 +18,7 @@
 import type { TFunction } from 'i18next';
 import {
   NativeHistogramChart,
+  MetricNumberResult,
   metricAxisScaleValid,
   metricAxisDataExtent,
   metricPoints,
@@ -30,7 +31,6 @@ import type { MetricExploreQuery } from '../model/explore-query';
 import type { MetricConsole } from '../model/explore-signal-contract';
 import { createExploreMetricPersesResult } from '../model/explore-perses-result-model';
 import { buildMetricSampleSnapshot } from '../model/metric-sample-model';
-import { MetricNumberResult } from './metric-number-result';
 import { MetricSplitResult } from './metric-split-result';
 import { MetricSeriesSummary } from './metric-series-summary';
 import { MetricSampleTable } from './metric-sample-table';
@@ -73,7 +73,12 @@ export function MetricResultVisualization({
   return (
     <>
       {display === 'number' ? (
-        <MetricNumberResult series={series} calculation={view.numberCalculation ?? 'latest'} t={t} />
+        <MetricNumberResult
+          series={series}
+          timeZone={query.timeZone}
+          calculation={view.numberCalculation ?? 'latest'}
+          t={t}
+        />
       ) : (
         series.length > 0 &&
         (display === 'split' && onViewChange ? (

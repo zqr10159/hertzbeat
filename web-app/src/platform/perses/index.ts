@@ -113,8 +113,14 @@ export {
   isMetricQueryName,
   type OptionalExploreField
 } from './metrics/metric-fields';
-export { compositionSeries, type MetricSourceResult, type MetricComposition } from './metrics/metric-composition';
+export {
+  compositionSeries,
+  metricOutputLabels,
+  type MetricSourceResult,
+  type MetricComposition
+} from './metrics/metric-composition';
 export { evaluateMetricComposition } from './metrics/metric-evaluation';
+export { MetricNumberResult, MetricNumberSettings } from './metrics/metric-number-result';
 export { MetricRollupFields } from './metrics/metric-rollup-fields';
 export { MetricAliasField, MetricAddRowButton } from './metrics/metric-plan-controls';
 export { parseMetricFormula, evaluateMetricFormula } from './metrics/metric-formula';

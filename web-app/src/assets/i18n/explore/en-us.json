@@ -1951,6 +1951,7 @@
       "noData": "No data",
       "unavailable": "Numeric result is outside the representable range",
       "sampleCount": "{{count}} valid returned points",
+      "pointsPerSeries": "{{count}} valid points per series",
       "scope": "Returned sample",
       "sampleSemantics": "Calculations use only valid finite points returned by this query, separately for each series. Latest uses the newest valid timestamp. Average is unweighted; sum adds sample values, not a time integral or counter increase. Missing points are not zero."
     },

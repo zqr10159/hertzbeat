@@ -16,9 +16,9 @@
  */
 
 import { useTranslation } from 'react-i18next';
-import { HertzBeatMetricTimeSeriesResult, NativeHistogramChart } from '@/platform/perses';
+import { HertzBeatMetricTimeSeriesResult, MetricNumberResult, NativeHistogramChart } from '@/platform/perses';
 import type { HertzBeatMetricCompositionQuery, HertzBeatMetricQuery, HertzBeatQueryOutcome } from '@/platform/perses';
-import { compositionSeries, type MetricComposition } from '@/platform/perses';
+import { compositionSeries, metricOutputLabels, type MetricComposition } from '@/platform/perses';
 import { visibleMetricSeries, type MetricView } from '@/platform/perses';
 import { metricSplitDomain, splitMetricSeries } from '@/platform/perses';
 import { metricDisplayData } from '@/platform/perses';
@@ -49,21 +49,7 @@ export function DashboardMetricComposition(props: Props) {
   return (
     <div className={styles.result} data-metric-panel={props.metricPanel?.kind}>
       <CompositionUnits series={visible} />
-      <div className={styles.status}>
-        {[
-          ...outcome.data.sources.map(source => ({ id: source.refId, state: source.state, failure: source.failure })),
-          ...outcome.data.formulas
-        ].map(row => (
-          <span key={row.id}>
-            {row.id} ·{' '}
-            {'failure' in row && row.failure
-              ? props.messages.failures[row.failure.messageKey]
-              : t(`explore.metricComposition.states.${row.state}`)}
-            {'expression' in row ? ` · ${row.expression}` : ''}
-            {'reason' in row && row.reason ? ` · ${t(`explore.metricComposition.reasons.${row.reason}`)}` : ''}
-          </span>
-        ))}
-      </div>
+      <CompositionStatus data={outcome.data} messages={props.messages} />
       {!visible.length ? (
         <p role="status">
           {t(
@@ -72,6 +58,13 @@ export function DashboardMetricComposition(props: Props) {
               : 'explore.metricComposition.noOutputs'
           )}
         </p>
+      ) : view.mode === 'number' ? (
+        <MetricNumberResult
+          series={visible}
+          calculation={view.numberCalculation ?? 'latest'}
+          timeZone={props.timeZone}
+          t={t}
+        />
       ) : view.mode === 'table' ? (
         <CompositionSamples series={visible} timeZone={props.timeZone} />
       ) : view.mode === 'split' ? (
@@ -91,6 +84,27 @@ export function DashboardMetricComposition(props: Props) {
       ) : (
         <CompositionChart {...props} series={visible} />
       )}
+    </div>
+  );
+}
+function CompositionStatus({ data, messages }: { data: MetricComposition; messages: Props['messages'] }) {
+  const { t } = useTranslation();
+  const labels = metricOutputLabels(data.plan);
+  return (
+    <div className={styles.status}>
+      {[
+        ...data.sources.map(source => ({ id: source.refId, state: source.state, failure: source.failure })),
+        ...data.formulas
+      ].map(row => (
+        <span key={row.id}>
+          {labels.get(row.id) ?? row.id} ·{' '}
+          {'failure' in row && row.failure
+            ? messages.failures[row.failure.messageKey]
+            : t(`explore.metricComposition.states.${row.state}`)}
+          {'expression' in row ? ` · ${row.expression}` : ''}
+          {'reason' in row && row.reason ? ` · ${t(`explore.metricComposition.reasons.${row.reason}`)}` : ''}
+        </span>
+      ))}
     </div>
   );
 }

@@ -52,3 +52,47 @@ it('updates only display draft and retains hidden rank output for split ranking'
   expect(change).toHaveBeenLastCalledWith({ ...view, splitBy: 'zone' });
   expect(view.splitBy).toBe('host');
 });
+
+it('changes a number calculation without revealing hidden series or altering a locked panel', async () => {
+  const plan = {
+    version: 1 as const,
+    queries: [{ refId: 'a', metric: 'level', alias: 'Sensor' }],
+    formulas: [{ id: 'f1', expression: 'abs(a)', alias: 'Level' }]
+  };
+  const view = { mode: 'number' as const, hidden: ['a'], numberCalculation: 'latest' as const };
+  const change = vi.fn();
+  const editor = (disabled: boolean) => (
+    <I18nextProvider i18n={i18n}>
+      <DashboardMetricViewEditor plan={plan} view={view} onChange={change} disabled={disabled} />
+    </I18nextProvider>
+  );
+  render(
+    <I18nextProvider i18n={i18n}>
+      <DashboardMetricViewEditor
+        plan={plan}
+        view={{ mode: 'chart', hidden: ['a'] }}
+        disabled={false}
+        onChange={change}
+      />
+    </I18nextProvider>
+  );
+  fireEvent.mouseDown(screen.getByRole('combobox', { name: i18n.t('explore.metricComposition.display') }));
+  fireEvent.click(
+    await screen.findByText(i18n.t('explore.metricComposition.views.number'), {
+      selector: '.ant-select-item-option-content'
+    })
+  );
+  expect(change).toHaveBeenCalledWith({ mode: 'number', hidden: ['a'] });
+  cleanup();
+  const { rerender } = render(editor(false));
+  const picker = () => screen.getByRole('combobox', { name: i18n.t('explore.metricNumber.calculation') });
+  fireEvent.mouseDown(picker());
+  fireEvent.click(
+    await screen.findByText(i18n.t('explore.metricNumber.avg'), { selector: '.ant-select-item-option-content' })
+  );
+  expect(change).toHaveBeenCalledWith({ ...view, numberCalculation: 'avg' });
+  expect(screen.getByRole('checkbox', { name: 'a · Sensor' })).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: 'f1 · Level' })).toBeChecked();
+  rerender(editor(true));
+  expect(picker()).toBeDisabled();
+});

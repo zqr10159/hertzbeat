@@ -20,6 +20,7 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { initializeI18n, loadLocale, i18n } from '@/core/i18n/i18n';
 import type { MetricComposition } from '@/platform/perses/metrics/metric-composition';
+import { formatShortLocalTime } from '@/shared/time';
 import { DashboardMetricComposition } from './dashboard-metric-composition';
 vi.mock('@/platform/perses', async original => ({
   ...(await original<typeof import('@/platform/perses')>()),
@@ -80,7 +81,9 @@ it('uses the saved distribution only in histogram chart panels', () => {
     runtimeIdentity: 'test'
   };
   const view = { mode: 'chart' as const, hidden: [], distribution: 'heatmap' as const };
-  const el = render(<DashboardMetricComposition {...props} view={view} />);
+  const el = render(<DashboardMetricComposition {...props} view={view} />, {
+    wrapper: ({ children }) => <I18nextProvider i18n={i18n}>{children}</I18nextProvider>
+  });
   expect(el.container.querySelector('[data-distribution="heatmap"]')).toBeVisible();
   expect(screen.queryByTestId('chart')).toBeNull();
   el.rerender(<DashboardMetricComposition {...props} view={{ ...view, mode: 'table' }} />);
@@ -155,4 +158,44 @@ it('retains source and formula failure reasons and never charts all-null samples
   expect(screen.getByText(new RegExp(i18n.t('explore.metricComposition.reasons.samples')))).toBeInTheDocument();
   expect(screen.getByRole('status')).toHaveTextContent(i18n.t('explore.metricComposition.noOutputs'));
   expect(screen.queryByTestId('chart')).toBeNull();
+});
+
+it('renders the requested per-series number reduction after a handoff', () => {
+  render(
+    <I18nextProvider i18n={i18n}>
+      <DashboardMetricComposition
+        query={query}
+        outcome={{ state: 'ready', data, truncated: false }}
+        view={{ mode: 'number', hidden: [], numberCalculation: 'count' }}
+        title="Samples"
+        messages={messages}
+        runtimeIdentity="ready"
+      />
+    </I18nextProvider>
+  );
+  expect(screen.getByRole('article')).toHaveTextContent('1');
+  expect(screen.queryByTestId('chart')).not.toBeInTheDocument();
+});
+
+it('displays the authored output alias and renders the last finite sample in the selected zone', () => {
+  const sample = { ...data, plan: { ...data.plan, queries: [{ ...data.plan.queries[0]!, alias: 'Processor time' }] } };
+  render(
+    <I18nextProvider i18n={i18n}>
+      <DashboardMetricComposition
+        query={query}
+        outcome={{ state: 'ready', data: sample, truncated: false }}
+        view={{ mode: 'number', hidden: [] }}
+        title="CPU"
+        timeZone="Asia/Seoul"
+        messages={messages}
+        runtimeIdentity="ready"
+      />
+    </I18nextProvider>
+  );
+  const card = screen.getByRole('article', { name: /Processor time/ });
+  expect(card).toHaveTextContent('host=one');
+  expect(card.querySelector('time')).toHaveAttribute('dateTime', new Date(series.points[0]![0]!).toISOString());
+  expect(card.querySelector('time')).toHaveTextContent(
+    formatShortLocalTime(series.points[0]![0]!, { date: true, year: true, timeZone: 'Asia/Seoul' })
+  );
 });

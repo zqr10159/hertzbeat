@@ -1951,6 +1951,7 @@
       "noData": "Sem dados",
       "unavailable": "O resultado numérico está fora do intervalo representável",
       "sampleCount": "{{count}} pontos válidos retornados",
+      "pointsPerSeries": "{{count}} pontos válidos por série",
       "scope": "Amostra retornada",
       "sampleSemantics": "Cada série usa apenas os pontos finitos válidos retornados nesta consulta. O valor mais recente usa o maior timestamp válido. A média não é ponderada pelo tempo; a soma adiciona valores amostrados, não é integral temporal nem aumento de contador. Pontos ausentes não são zero."
     },

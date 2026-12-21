@@ -130,16 +130,18 @@ describe('Explore Dashboard handoff', () => {
       ).state
     ).toBe('unsupported');
   });
-  it('persists all metric sources, formulas and visibility in the native document', () => {
+  it.each([
+    { mode: 'chart', hidden: ['a', 'b'] },
+    { mode: 'number', hidden: ['a', 'b'], numberCalculation: 'sum' }
+  ])('persists metric sources, formulas and visibility for the $mode document', view => {
     const plan = {
       version: 1,
       queries: [
         { refId: 'a', metric: 'requests_total' },
         { refId: 'b', metric: 'errors_total' }
       ],
-      formulas: [{ id: 'f1', expression: 'b / a' }]
+      formulas: [{ id: 'f1', expression: 'b / a', alias: 'Error ratio' }]
     };
-    const view = { mode: 'chart', hidden: ['a', 'b'] };
     const result = ready({
       signal: 'metrics',
       timeRange: 'last-30m',
