@@ -23,7 +23,7 @@ import { useTranslation } from 'react-i18next';
 import type { MonitorHistoryChart } from '../model/monitor-detail-model';
 import { monitorHistoryLegends } from '../model/monitor-history-legend';
 import { HistoryChartEvidence } from './monitor-history-chart';
-import styles from './monitor-history-results.module.css';
+import styles from './monitor-history-legend-button.module.css';
 
 type Props = { chart: MonitorHistoryChart; title: string };
 
