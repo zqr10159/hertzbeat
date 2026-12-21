@@ -272,13 +272,21 @@ test('Moving and undoing a copied panel reveals its tab, keeps selection and pre
   await main.getByRole('button', { name: 'Remove panel', exact: true }).press('Enter');
   await expect(copy).toHaveCount(0);
   await tab('Nodes').press('Enter');
+  await expect(tab('Nodes')).toHaveAttribute('aria-selected', 'true');
+  await expect(title).toHaveValue('JVM memory');
   await title.fill('Changed while removed');
+  await expect(title).toHaveValue('Changed while removed');
+  await expect(table.getByRole('button', { name: 'Changed while removed', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
   await main.getByRole('button', { name: 'Undo panel removal' }).press('Enter');
   await expect(tab('Storage')).toHaveAttribute('aria-selected', 'true');
   await expect(copy).toBeFocused();
   await expect(copy).toHaveAttribute('aria-pressed', 'true');
   await expect(title).toHaveValue('JVM memory copy');
   await tab('Nodes').press('Enter');
+  await expect(tab('Nodes')).toHaveAttribute('aria-selected', 'true');
   await expect(title).toHaveValue('Changed while removed');
   await main.getByRole('button', { name: 'Duplicate panel' }).press('Enter');
   const secondCopy = table.getByRole('button', { name: 'Changed while removed copy' });
