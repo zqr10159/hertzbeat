@@ -183,7 +183,7 @@ function requireValidNoticeReceiverDraft(draft: NoticeReceiverDraft) {
   if (invalid.length > 0) throw new NoticeReceiverInputError(invalid);
 }
 
-export class NoticeReceiverInputError extends Error {
+class NoticeReceiverInputError extends Error {
   readonly code = 'NOTICE_RECEIVER_INPUT_INVALID';
   readonly fields: readonly string[];
 
