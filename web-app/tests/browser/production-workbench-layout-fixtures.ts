@@ -157,11 +157,27 @@ function traceSpan(index: number, short: boolean) {
     startTimeUnixNano: String(BigInt(spanStart) * 1_000_000n),
     highlighted: index === 0,
     resourceAttributes: { 'service.name': serviceName },
-    spanAttributes: failed ? { 'exception.message': anomaly } : { 'http.route': '/checkout' },
+    spanAttributes: traceAttributes(index, failed),
     events: [],
     links: [],
     codeNavigationHint: null
   };
+}
+
+function traceAttributes(index: number, failed: boolean): Record<string, string> {
+  if (failed) return { 'exception.message': anomaly };
+  switch (index) {
+    case 0:
+      return { 'http.route': '/checkout', 'http.response.status_code': '207' };
+    case 1:
+      return { 'db.system.name': 'postgresql' };
+    case 2:
+      return { 'http.status_code': '404' };
+    case 3:
+      return { 'db.system': 'redis' };
+    default:
+      return { 'http.route': '/checkout' };
+  }
 }
 
 function traceInvestigation(
