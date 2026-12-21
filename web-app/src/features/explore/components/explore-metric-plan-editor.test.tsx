@@ -21,6 +21,7 @@ import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { I18nextProvider } from 'react-i18next';
 import { i18n, initializeI18n, loadLocale } from '@/core/i18n/i18n';
 import type { MetricPlan } from '@/platform/perses';
+import zh from '@/assets/i18n/explore/zh-cn.json';
 import { ExploreMetricPlanEditor } from './explore-metric-plan-editor';
 beforeAll(async () => {
   await initializeI18n();
@@ -284,7 +285,8 @@ it('edits an alias and telemetry mode for just the selected query and retains it
   fireEvent.click(a.getByRole('button', { name: 'Query a options' }));
   const alias = a.getByRole('textbox', { name: 'Legend alias for a' });
   expect(alias).toHaveAttribute('maxlength', '64');
-  fireEvent.change(alias, { target: { value: '平均负载 (CPU)' } });
+  const label = zh.explore.metricNumber.avg + ' (CPU)';
+  fireEvent.change(alias, { target: { value: label } });
   const mode = a.getByRole('combobox', { name: 'a Telemetry source' });
   const weighting = a.getByRole('checkbox', { name: /Automatically weight/ });
   expect(weighting).toBeChecked();
@@ -293,7 +295,7 @@ it('edits an alias and telemetry mode for just the selected query and retains it
   expect(weighting).toBeDisabled();
   expect(weighting).not.toBeChecked();
   fireEvent.click(a.getByRole('button', { name: 'Query a options' }));
-  expect(a.getByText(/平均负载.*Combined telemetry/)).toBeVisible();
+  expect(a.getByText(text => text.includes(label) && text.includes('Combined telemetry'))).toBeVisible();
   fireEvent.click(b.getByRole('button', { name: 'Query b options' }));
   expect(b.getByRole('textbox', { name: 'Legend alias for b' })).toHaveValue('Memory');
   expect(b.getByText('Native telemetry')).toBeVisible();
