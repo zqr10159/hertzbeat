@@ -26,6 +26,7 @@ import {
   OperationalStatePanel
 } from '@/shared/operational-page';
 
+import { buildCatalogIntakePath } from '@/shared/navigation/catalog-intake';
 import { entityPageSizes, type EntitySummary } from '../model/entity-contract';
 import { localizeEntityCode } from '../model/entity-display';
 import type { EntityListViewActions, EntityListViewState } from '../model/entity-view-model';
@@ -46,6 +47,7 @@ export function EntityListView({ state, actions }: EntityListViewProps) {
             <Button type="primary" onClick={actions.discover}>
               {t('entity.discovery.action')}
             </Button>
+            <Button href={buildCatalogIntakePath()}>{t('catalogIntake.connect')}</Button>
             {state.canWrite ? (
               <>
                 <Button onClick={actions.importDefinitions}>{t('entity.import.action')}</Button>
