@@ -57,7 +57,10 @@ public class TraceCallTopologyQueryService {
 
     private static final ObjectMapper JSON_MAPPER = JsonMapper.builder().build();
     private static final int TRACE_ROW_LIMIT = 1500;
-    private static final Duration SERVICE_GRAPH_QUERY_TIMEOUT = Duration.ofSeconds(3);
+    // Aggregation discovers cross-window parents, reads calls and peers, then rechecks
+    // the discovered scope. The single raw-span fallback cannot see those parents.
+    private static final Duration SERVICE_GRAPH_QUERY_TIMEOUT = Duration.ofSeconds(10);
+    private static final Duration RECENT_TRACE_QUERY_TIMEOUT = Duration.ofSeconds(3);
     private static final String SERVICE_NAME_KEY = "service.name";
     private static final String TRACE_TOPOLOGY_UNAVAILABLE = "trace_topology_unavailable";
     private static final Set<String> SERVICE_IDENTITY_KEYS = Set.of(SERVICE_NAME_KEY);
@@ -214,7 +217,8 @@ public class TraceCallTopologyQueryService {
         Set<String> seedServiceNames = scopeToSeedEntities
                 ? seedServiceNames(workspaceId, seedEntities) : Collections.emptySet();
         var query = queryWithTimeout(() -> safeList(traceQueryRepository.queryTraceServiceGraphRows(
-                TRACE_ROW_LIMIT + 1, start, end, environment, workspaceId, seedServiceNames, hideInternal)));
+                TRACE_ROW_LIMIT + 1, start, end, environment, workspaceId, seedServiceNames, hideInternal)),
+                serviceGraphQueryTimeout);
         var model = mapServiceGraph(workspaceId, start, end, seedEntities, scopeToSeedEntities, query.value(),
                 services -> resolveEntityByService(workspaceId, seedEntities, services, null));
         return new QueryResult<>(model, query.succeeded());
@@ -359,17 +363,19 @@ public class TraceCallTopologyQueryService {
                                                                         Long end,
                                                                         String environment,
                                                                         Boolean hideInternal) {
+        Duration timeout = serviceGraphQueryTimeout.compareTo(RECENT_TRACE_QUERY_TIMEOUT) < 0
+                ? serviceGraphQueryTimeout : RECENT_TRACE_QUERY_TIMEOUT;
         return queryWithTimeout(() -> safeList(traceQueryRepository.queryRecentTraceRows(
                 TRACE_ROW_LIMIT + 1, start, end, null, null, environment,
-                workspaceId, Map.of(), hideInternal)));
+                workspaceId, Map.of(), hideInternal)), timeout);
     }
 
-    private <T> QueryResult<List<T>> queryWithTimeout(Callable<List<T>> query) {
+    private <T> QueryResult<List<T>> queryWithTimeout(Callable<List<T>> query, Duration timeout) {
         FutureTask<List<T>> future = new FutureTask<>(query);
         try {
             Thread.ofVirtual().name("trace-topology-query").start(future);
             return new QueryResult<>(
-                    future.get(serviceGraphQueryTimeout.toNanos(), TimeUnit.NANOSECONDS), true);
+                    future.get(timeout.toNanos(), TimeUnit.NANOSECONDS), true);
         } catch (InterruptedException ex) {
             future.cancel(true);
             Thread.currentThread().interrupt();
