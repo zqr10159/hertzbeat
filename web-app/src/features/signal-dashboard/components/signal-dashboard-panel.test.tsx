@@ -67,6 +67,7 @@ function props(): DashboardViewProps {
       timeZone: 'UTC',
       fixedTime: true,
       validView: true,
+      syncingTime: false,
       refreshRevision: 0,
       returnPath: undefined
     },

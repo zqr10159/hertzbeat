@@ -43,6 +43,7 @@ type DashboardViewState = {
   timeZone: string;
   fixedTime: boolean;
   validView: boolean;
+  syncingTime: boolean;
   refreshRevision: number;
   returnPath: string | undefined;
 };

@@ -73,6 +73,9 @@ async function openTable(page: Page, withTabs = false) {
     route.fulfill({ json: { code: 0, data: [{ url, methods: ['POST'], headers: [], credentialRefs: [] }] } })
   );
   await page.route('**/api/ingestion/otlp/metrics/console?*', route => {
+    const request = new URL(route.request().url()).searchParams;
+    const start = Number(request.get('start'));
+    const end = Number(request.get('end'));
     const fields = [
       { name: '__ts__', type: 'time', unit: null },
       { name: '__value__', type: 'number', unit: null }
@@ -285,4 +288,80 @@ test('Moving and undoing a copied panel reveals its tab, keeps selection and pre
   await main.getByRole('button', { name: 'Undo panel removal' }).press('Enter');
   await expect(secondCopy).toBeFocused();
   await expect(secondCopy).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a time preset sends one query, Back restores the fixed range and All dashboards stays open', async ({ page }) => {
+  const requests: URLSearchParams[] = [];
+  page.on('request', r => {
+    const url = new URL(r.url());
+    if (url.pathname === '/api/ingestion/otlp/metrics/console') requests.push(url.searchParams);
+  });
+  const { main, table, dashboardKey } = await openTable(page);
+  expect(requests).toHaveLength(1);
+  await main.getByRole('combobox', { name: 'Time range', exact: true }).press('Enter');
+  await page.getByText('Last 15m', { exact: true }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(url => url.searchParams.get('duration') === '15m');
+  await expect(table.getByText('west', { exact: true })).toBeVisible();
+  await settleVisualPage(page);
+  expect(requests).toHaveLength(2);
+  expect(Number(requests[1].get('end')) - Number(requests[1].get('start'))).toBe(900000);
+  await page.goBack();
+  await expect(page).toHaveURL(url => url.searchParams.get('start') === String(start));
+  await expect(table.getByText('west', { exact: true })).toBeVisible();
+  await settleVisualPage(page);
+  expect(requests).toHaveLength(3);
+  expect(requests[2].get('end')).toEqual(String(end));
+  await main.getByRole('button', { name: 'All dashboards' }).press('Enter');
+  await expect(main.getByRole('textbox', { name: 'Search dashboards by name' })).toBeVisible();
+  await expect(page).toHaveURL(url => !url.searchParams.has('dashboard'));
+  await page.goBack();
+  await expect(page).toHaveURL(url => url.searchParams.get('dashboard') === dashboardKey);
+  await expect(table.getByText('west', { exact: true })).toBeVisible();
+});
+
+test('saving a new dashboard never exposes the previous board for the next Edit', async ({ page }) => {
+  const { main, dashboardKey } = await openTable(page);
+  const previous = tableDashboard();
+  const rows = [
+    { version: 'hertzbeat-perses-v1', dashboardKey, title: previous.spec.display.name, document: previous, revision: 0 }
+  ];
+  const writes: string[] = [];
+  await page.route('**/api/signal/dashboard', route => {
+    const request = route.request();
+    if (request.method() !== 'PUT') return route.fulfill({ json: { code: 0, data: rows } });
+    const body = request.postDataJSON() as { dashboardKey: string; document: typeof previous; version: string };
+    writes.push(body.dashboardKey);
+    const record = { ...body, title: body.document.spec.display.name, revision: writes.length - 1 };
+    const index = rows.findIndex(row => row.dashboardKey === record.dashboardKey);
+    if (index === -1) rows.push(record);
+    else rows[index] = record;
+    return route.fulfill({ json: { code: 0, data: record } });
+  });
+  const button = (name: string) => main.getByRole('button', { name, exact: true });
+  const title = main.getByRole('textbox', { name: 'Dashboard name', exact: true });
+  await button('New dashboard').press('Enter');
+  await title.fill('Checkout response');
+  await main.evaluate(root => {
+    const observer = new MutationObserver(() => {
+      const edit = Array.from(root.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Edit dashboard');
+      if (!edit) return;
+      observer.disconnect();
+      root.setAttribute('data-first-edit-key', new URL(location.href).searchParams.get('dashboard') ?? '');
+      root.setAttribute('data-first-edit-title', String(root.textContent?.includes('Checkout response')));
+    });
+    observer.observe(root, { subtree: true, childList: true, characterData: true });
+  });
+  await button('Save').press('Enter');
+  await expect(button('Edit dashboard')).toBeVisible();
+  expect(writes).toHaveLength(1);
+  expect(writes[0]).not.toBe(dashboardKey);
+  await expect(main).toHaveAttribute('data-first-edit-key', writes[0]);
+  await expect(main).toHaveAttribute('data-first-edit-title', 'true', { timeout: 1500 });
+  await button('Edit dashboard').press('Enter');
+  await expect(title).toHaveValue('Checkout response');
+  await title.fill('Checkout response updated');
+  await button('Save').press('Enter');
+  await expect(button('Edit dashboard')).toBeVisible();
+  expect(writes).toEqual([writes[0], writes[0]]);
+  expect(rows[0].title).toEqual(previous.spec.display.name);
 });

@@ -65,7 +65,7 @@ export function SignalDashboardQueryControls({ state, actions }: DashboardViewPr
       <Typography.Text type="secondary">
         {state.timeWindow
           ? formatZonedTimeRange(state.timeWindow.from, state.timeWindow.to, { timeZone: state.timeZone })
-          : t('signalDashboard.invalidTime')}
+          : t(state.syncingTime ? 'signalDashboard.loading' : 'signalDashboard.invalidTime')}
       </Typography.Text>
     </section>
   );
