@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import type { LogVolumeOptions } from './log-volume-plot';
 import type { HertzBeatTraceDisplay } from './perses-trace-display';
 /* Licensed to the Apache Software Foundation (ASF) under the Apache License, Version 2.0. */
 
@@ -54,6 +55,7 @@ export type SharedPrimitiveProps = {
   timeSeriesDisplay?: 'line' | 'bar' | undefined;
   stackBars?: boolean | undefined;
   timeSeriesCompact?: boolean | undefined;
+  logVolume?: LogVolumeOptions | undefined;
   timeSeriesCountAxisMax?: number | undefined;
   timeSeriesTimestamp?: ((timestamp: number) => ReactNode) | undefined;
   timeSeriesYDomain?: { min?: number | undefined; max?: number | undefined } | undefined;

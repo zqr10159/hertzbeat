@@ -17,15 +17,14 @@
 
 import { Select } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { METRIC_ROLLUP_INTERVALS, type MetricQueryRow } from '@/platform/perses';
+import { METRIC_ROLLUP_INTERVALS, type MetricQueryRow } from './metric-plan';
 
-export function MetricRollupFields({
-  row,
-  update
-}: {
+type RollupProps = {
   row: MetricQueryRow;
+  disabled?: boolean;
   update: (patch: Partial<MetricQueryRow>) => void;
-}) {
+};
+export function MetricRollupFields({ row, disabled = false, update }: RollupProps) {
   const { t } = useTranslation();
   const outerIntervals = METRIC_ROLLUP_INTERVALS.filter(value => value > (row.rollup?.intervalSeconds ?? 0));
   return (
@@ -33,6 +32,7 @@ export function MetricRollupFields({
       <label>
         <span>{t('exploreMetric.rollup')}</span>
         <Select<NonNullable<MetricQueryRow['rollup']>['aggregation'] | 'none'>
+          disabled={disabled}
           aria-label={`${row.refId} ${t('exploreMetric.rollup')}`}
           value={row.rollup?.aggregation ?? 'none'}
           options={[
@@ -56,6 +56,7 @@ export function MetricRollupFields({
         <label>
           <span>{t('exploreMetric.rollupWindow')}</span>
           <Select
+            disabled={disabled}
             aria-label={`${row.refId} ${t('exploreMetric.rollupWindow')}`}
             value={row.rollup.intervalSeconds}
             options={METRIC_ROLLUP_INTERVALS.map(value => ({ value, label: `${value} s` }))}
@@ -71,20 +72,19 @@ export function MetricRollupFields({
           />
         </label>
       )}
-      {row.rollup && <MetricNestedRollupFields row={row} update={update} outerIntervals={outerIntervals} />}
+      {row.rollup && (
+        <MetricNestedRollupFields row={row} disabled={disabled} update={update} outerIntervals={outerIntervals} />
+      )}
     </>
   );
 }
 
 function MetricNestedRollupFields({
   row,
+  disabled = false,
   update,
   outerIntervals
-}: {
-  row: MetricQueryRow;
-  update: (patch: Partial<MetricQueryRow>) => void;
-  outerIntervals: number[];
-}) {
+}: RollupProps & { outerIntervals: number[] }) {
   const { t } = useTranslation();
   return (
     <>
@@ -92,7 +92,7 @@ function MetricNestedRollupFields({
         <span>{t('exploreMetric.nestedRollup')}</span>
         <Select<NonNullable<MetricQueryRow['nestedRollup']>['aggregation'] | 'none'>
           aria-label={`${row.refId} ${t('exploreMetric.nestedRollup')}`}
-          disabled={!outerIntervals.length}
+          disabled={disabled || !outerIntervals.length}
           value={row.nestedRollup?.aggregation ?? 'none'}
           options={[
             { value: 'none', label: t('exploreMetric.rollupOff') },
@@ -111,6 +111,7 @@ function MetricNestedRollupFields({
         <label>
           <span>{t('exploreMetric.nestedRollupWindow')}</span>
           <Select
+            disabled={disabled}
             aria-label={`${row.refId} ${t('exploreMetric.nestedRollupWindow')}`}
             value={row.nestedRollup.intervalSeconds}
             options={outerIntervals.map(value => ({ value, label: `${value} s` }))}

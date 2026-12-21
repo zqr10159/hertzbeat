@@ -222,18 +222,6 @@
       "path": "features/explore/components/explore-trace-structure-editor.tsx",
       "identity": "function:ExploreTraceStructureEditor",
       "allowedMax": 86
-    },
-    {
-      "rule": "function-size",
-      "path": "features/signal-dashboard/components/signal-dashboard-composition-editor.tsx",
-      "identity": "function:Source",
-      "allowedMax": 74
-    },
-    {
-      "rule": "function-size",
-      "path": "features/signal-dashboard/components/signal-dashboard-composition-editor.tsx",
-      "identity": "function:DashboardRollupFields",
-      "allowedMax": 91
     }
   ]
 }

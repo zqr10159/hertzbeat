@@ -36,6 +36,7 @@ export function MetricCompositionControls({
 }) {
   const { t } = useTranslation();
   const failures = explorePersesMessages(t).failures;
+  const alias = (id: string, value?: string) => [id, value?.trim()].filter(Boolean).join(' · ');
   return (
     <div className={styles.actions}>
       {composition.sources.map(source => (
@@ -44,7 +45,7 @@ export function MetricCompositionControls({
           checked={!view.hidden.includes(source.refId)}
           onChange={() => onChange(toggleOutput(view, source.refId))}
         >
-          {source.refId} ·{' '}
+          {alias(source.refId, composition.plan.queries.find(row => row.refId === source.refId)?.alias)} ·{' '}
           {source.failure ? failures[source.failure.messageKey] : t(`explore.metricComposition.states.${source.state}`)}
         </Checkbox>
       ))}
@@ -54,7 +55,8 @@ export function MetricCompositionControls({
           checked={!view.hidden.includes(formula.id)}
           onChange={() => onChange(toggleOutput(view, formula.id))}
         >
-          {formula.id} · {formula.expression} · {t(`explore.metricComposition.states.${formula.state}`)}
+          {alias(formula.id, composition.plan.formulas.find(row => row.id === formula.id)?.alias)} ·{' '}
+          {formula.expression} · {t(`explore.metricComposition.states.${formula.state}`)}
           {formula.reason && ` (${t(`explore.metricComposition.reasons.${formula.reason}`)})`}
         </Checkbox>
       ))}

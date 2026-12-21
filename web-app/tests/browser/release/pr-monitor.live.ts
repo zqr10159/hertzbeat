@@ -127,14 +127,23 @@ async function favorite(page: Page, id: number, tag: string, newName: string) {
     // The action name changes with the saved state on this command button.
     await expect(button(summary, 'Remove favorite')).toBeEnabled();
     await expect(button(summary, 'Favorite')).toHaveCount(0);
-    await expect(page.getByRole('radio', { name: /Favorites 1/ })).toBeVisible();
+    // Ant Segmented exposes a radio for assistive technology and paints its enclosing label.
+    const saved = page.getByRole('radio', { name: 'Favorites 1', exact: true });
+    const all = page.getByRole('radio', { name: /^All [1-9]\d*$/ });
+    await page.locator('label').filter({ has: saved }).click();
+    await expect(saved).toBeChecked();
+    await expect(button(summary, 'Remove favorite')).toBeEnabled();
+    await page.locator('label').filter({ has: all }).click();
+    await expect(all).toBeChecked();
     await responseData(
       await exchange(page, 'DELETE', favorite + '/summary', () => button(summary, 'Remove favorite').click())
     );
     expect(await api<string[]>(page, favorite)).not.toContain('summary');
     await expect(button(summary, 'Favorite')).toBeEnabled();
     await expect(button(summary, 'Remove favorite')).toHaveCount(0);
-    await expect(page.getByRole('radio', { name: /Favorites 0/ })).toBeVisible();
+    const empty = page.getByRole('radio', { name: 'Favorites 0', exact: true });
+    await expect(page.locator('label').filter({ has: empty })).toBeVisible();
+    await expect(saved).toHaveCount(0);
     await capture(page, tag + '-history');
   });
 }

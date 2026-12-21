@@ -18,6 +18,7 @@
 import { useEffect, useMemo } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
+import { useOwnsLocation } from '@/shared/navigation/active-location-key';
 import { buildExplorePath, parseExploreQuery } from '../model/explore-model';
 
 export function useExploreLocationQuery() {
@@ -32,12 +33,13 @@ export function useExploreLocationQuery() {
 function useCanonicalExploreLocation(currentSearch: string, canonicalSearch: string) {
   const location = useLocation();
   const navigate = useNavigate();
+  const ownsLocation = useOwnsLocation();
   const historyState: unknown = location.state;
   useEffect(() => {
-    if (currentSearch === canonicalSearch) return;
+    if (currentSearch === canonicalSearch || !ownsLocation()) return;
     void navigate(
       { pathname: location.pathname, search: canonicalSearch ? `?${canonicalSearch}` : '', hash: location.hash },
       { replace: true, state: historyState }
     );
-  }, [canonicalSearch, currentSearch, historyState, location.pathname, location.hash, navigate]);
+  }, [ownsLocation, canonicalSearch, currentSearch, historyState, location.pathname, location.hash, navigate]);
 }

@@ -365,6 +365,7 @@ describe('Log evidence components', () => {
           }}
           timeWindow={{ from: 1_754_467_200_000, to: 1_754_470_800_000 }}
           runtimeIdentity="logs-trend:revision-single"
+          timeZone="Asia/Shanghai"
           t={i18n.t}
         />
       </I18nextProvider>
@@ -375,6 +376,9 @@ describe('Log evidence components', () => {
       'data-explore-evidence-summary'
     );
     expect(trend).toHaveAttribute('data-trend-density', 'visualization');
+    const time = trend.querySelector('time');
+    expect(time).toHaveAttribute('dateTime', new Date(1_754_467_200_000).toISOString());
+    expect(time).toHaveTextContent(/16:00:00/);
     expect(within(trend).getByText(i18n.t('exploreLog.trendInsufficient', { count: 6 }))).toBeInTheDocument();
     expect(trend.querySelector('[data-visualization-runtime="perses"]')).toBeInTheDocument();
     expect(within(trend).getByRole('button', { name: i18n.t('explore.perses.collapseTrend') })).toBeInTheDocument();

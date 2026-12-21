@@ -27,6 +27,7 @@ import { OperationalPage } from '@/shared/operational-page';
 
 import { useExplorePageController } from '../controller/use-explore-page-controller';
 import { useTraceAnalytics } from '../controller/use-trace-analytics';
+import { useLogPreferenceScope } from '../controller/use-log-preference-scope';
 import { useLogScopeSuggestions } from '../controller/use-log-scope-suggestions';
 import { useLogQueryBuilder } from '../controller/use-log-query-builder';
 import { useLogInspectorAnalysis } from '../controller/use-log-inspector-analysis';
@@ -45,7 +46,7 @@ const ExploreFocusedLogPage = lazy(async () => ({
 export function ExplorePage() {
   const { t } = useTranslation();
   const controller = useExplorePageController();
-  const restoreLog = useLogReturnFocus(controller.focusedQuery);
+  const restoreLog = useLogReturnFocus(controller.focusedQuery, useLogPreferenceScope());
   const savedQueries = useExploreSavedQueries(
     controller.query,
     controller.submission.draft,

@@ -98,8 +98,15 @@ def navigation(tag, read):
         dest = urlparse(visit["destination"])
         require(not dest.scheme and not dest.netloc and not dest.fragment, "External destination")
         if links[url]:
-            require(dest.path == "/explore", "Unexpected signal page")
+            require(dest.path == "/explore" and not dest.params, "Unexpected signal page")
             same(parse_qs(dest.query, keep_blank_values=True), signal=[links[url]], serviceName=[tag])
+        elif url.startswith("/settings/notifications/"):
+            paging = {"pageIndex": ["0"], "pageSize": ["8"]}
+            if url.endswith("/templates"):
+                paging["preset"] = ["true"]
+            require(dest.path == url and not dest.params, "Unexpected notification tab")
+            require(parse_qs(dest.query, keep_blank_values=True, strict_parsing=True) == paging,
+                    "Unexpected notification filters")
         else:
             same(visit, destination=url)
 

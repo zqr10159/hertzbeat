@@ -46,3 +46,26 @@ it.each([
   );
   expect(screen.getByRole('checkbox')).toHaveAccessibleName(`a · ${i18n.t(`explore.perses.${kind}`)}`);
 });
+
+it('keeps output aliases next to their original reference and formula', () => {
+  const formula = { id: 'f1', expression: 'abs(a)' };
+  render(
+    <I18nextProvider i18n={i18n}>
+      <MetricCompositionControls
+        view={{ mode: 'chart', hidden: ['a'] }}
+        onChange={vi.fn()}
+        composition={{
+          plan: {
+            version: 1,
+            queries: [{ refId: 'a', metric: 'depth', alias: ' Sensor ' }],
+            formulas: [{ ...formula, alias: ' Level ' }]
+          },
+          sources: [{ refId: 'a', state: 'ready', series: [] }],
+          formulas: [{ ...formula, state: 'ready', series: [] }]
+        }}
+      />
+    </I18nextProvider>
+  );
+  expect(screen.getByRole('checkbox', { name: /^a · Sensor · / })).not.toBeChecked();
+  expect(screen.getByRole('checkbox', { name: /^f1 · Level · abs\(a\) · / })).toBeChecked();
+});

@@ -63,6 +63,7 @@ function workbenchFixture(url: URL) {
       url.searchParams.get('spanId') ?? undefined
     );
   }
+  if (path === '/api/logs/context') return logInvestigation(url);
   if (path === '/api/logs/list') return logPage(Number(url.searchParams.get('pageSize') ?? 20));
   if (path === '/api/traces/stats/groups') {
     const window = windowFromUrl(url);
@@ -248,6 +249,55 @@ function logRow() {
     resource: { 'service.name': 'checkout' },
     traceId,
     spanId: logSpanId
+  };
+}
+
+function logInvestigation(url: URL) {
+  if (url.searchParams.get('logRecordUid') !== logUid) return undefined;
+  const { from, to } = windowFromUrl(url);
+  const {
+    logRecordUid,
+    timeUnixNano,
+    observedTimeUnixNano,
+    severityNumber,
+    severityText,
+    body,
+    traceId,
+    spanId,
+    resource
+  } = logRow();
+  return {
+    logRecordUid,
+    window: { start: from, end: to },
+    selectedLog: {
+      state: 'ready',
+      reason: 'observed',
+      source: 'greptime_logs',
+      log: {
+        logRecordUid,
+        timeUnixNano,
+        observedTimeUnixNano,
+        severityNumber,
+        severityText,
+        body,
+        traceId,
+        spanId,
+        identity: null,
+        attributes: {},
+        resourceAttributes: resource
+      }
+    },
+    trace: { state: 'ready', reason: 'observed', source: 'greptime_traces', detail: traceDetail(false) },
+    metrics: metricsUnavailable,
+    nearbyLogs: {
+      state: 'empty',
+      reason: 'no_data',
+      source: 'greptime_logs',
+      hasMoreBefore: false,
+      hasMoreAfter: false,
+      before: [],
+      after: []
+    }
   };
 }
 
