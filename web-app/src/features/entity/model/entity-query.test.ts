@@ -18,7 +18,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseQueryContext, writeQueryContext } from '@/shared/query-context';
-import { readEntityQuery, writeEntityQuery, writeCatalogQuery } from './entity-query';
+import { readEntityQuery, safeEntityListPath, writeEntityQuery, writeCatalogQuery } from './entity-query';
 
 describe('entity query', () => {
   it('converges with the shell on filtered, paged catalog windows without extra history replaces', () => {
@@ -65,5 +65,12 @@ describe('entity query', () => {
       type: 'database',
       pageIndex: 0
     });
+  });
+
+  it('rejects malformed and protocol-relative return paths without throwing', () => {
+    expect(safeEntityListPath('//')).toBe('/entities');
+    expect(safeEntityListPath('//[::1')).toBe('/entities');
+    expect(safeEntityListPath('//evil.example/entities?search=prod')).toBe('/entities');
+    expect(safeEntityListPath('/\\evil.example/entities?search=prod')).toBe('/entities');
   });
 });

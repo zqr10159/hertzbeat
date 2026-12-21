@@ -17,7 +17,7 @@
 
 import { entityPageSizes, entitySortFields, entitySortOrders, type EntityQuery } from './entity-contract';
 import { normalizeInvestigationTimeZone, parseQueryContext, writeQueryContext } from '@/shared/query-context';
-import { entityRoutePaths } from '@/shared/navigation/app-paths';
+import { entityRoutePaths, parseInternalRouteUrl } from '@/shared/navigation/app-paths';
 
 const filterKeys = [
   'search',
@@ -61,9 +61,8 @@ export function writeEntityQuery(query: EntityQuery, patch: Partial<EntityQuery>
 }
 
 export function safeEntityListPath(value?: string | null) {
-  if (!value?.startsWith('/')) return entityRoutePaths.list;
-  const url = new URL(value, 'https://hertzbeat.local');
-  if (url.pathname !== entityRoutePaths.list) return entityRoutePaths.list;
+  const url = parseInternalRouteUrl(value);
+  if (!url || url.pathname !== entityRoutePaths.list) return entityRoutePaths.list;
   if (!url.search) return entityRoutePaths.list;
   const query = writeCatalogQuery(url.searchParams, readEntityQuery(url.searchParams));
   return `${entityRoutePaths.list}?${query}`;
