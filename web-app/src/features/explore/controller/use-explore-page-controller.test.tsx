@@ -792,6 +792,46 @@ describe('Explore page controller', () => {
     routed.unmount();
   });
 
+  it.each([401, 403])('discards prior samples on HTTP %s until a new authorized response arrives', async status => {
+    const retry = deferred<ReturnType<typeof logEvidence>>();
+    api.loadLogSignal
+      .mockResolvedValueOnce(logEvidence(page([logRow({ body: 'prior' })])))
+      .mockRejectedValueOnce(new ApiMessageError('storage unavailable', { status: 503 }))
+      .mockRejectedValueOnce(new ApiMessageError('access denied', { status }))
+      .mockReturnValueOnce(retry.promise);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const unrelated = exploreQueryKeys.history(canonicalQuery('signal=traces'), cachedWindow, 0);
+    const previous = exploreQueryKeys.history(canonicalQuery('signal=logs&query=earlier'), cachedWindow, 0);
+    client.setQueryData(unrelated, 'unrelated');
+    client.setQueryData(previous, 'previous window');
+    const pending = deferred<string>();
+    const olderFetch = client.prefetchQuery({ queryKey: previous, queryFn: () => pending.promise });
+    const routed = renderController(['/explore?signal=logs&start=1000&end=2000'], 0, client);
+    await waitFor(() => expect(routed.current().result.kind).toBe('ready'));
+
+    act(() => void routed.current().refresh());
+    await waitFor(() =>
+      expect(routed.current().result).toMatchObject({
+        kind: 'stale_error',
+        errorKind: 'transport_error',
+        evidence: { data: { content: [{ body: 'prior' }] } }
+      })
+    );
+    act(() => void routed.current().refresh());
+    await waitFor(() => expect(routed.current().result).toEqual({ kind: 'permission' }));
+    pending.resolve('late result');
+    await olderFetch;
+    expect(client.getQueryData(previous)).toBeUndefined();
+    expect(client.getQueryData(unrelated)).toBe('unrelated');
+    act(() => void routed.current().refresh());
+    await waitFor(() => expect(api.loadLogSignal).toHaveBeenCalledTimes(4));
+    expect(routed.current().result).toEqual({ kind: 'loading' });
+    act(() => retry.resolve(logEvidence(page([logRow({ body: 'authorized' })]))));
+    await waitFor(() =>
+      expect(routed.current().result).toMatchObject({ kind: 'ready', data: { content: [{ body: 'authorized' }] } })
+    );
+  });
+
   it('retains cached history after refresh failure only as stale error evidence', async () => {
     api.loadLogSignal.mockRejectedValue(new Error('refresh failed'));
     const query = canonicalQuery('signal=logs&timeRange=last-30m&query=cached');

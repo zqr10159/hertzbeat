@@ -128,6 +128,7 @@ function resolveResult(
   const current = evidence ? resolveDataResult(query, evidence) : undefined;
   if (error) {
     const errorKind = pageFailureKind(error);
+    if (errorKind === 'permission') return { kind: 'permission' };
     const invalidFilterReason = logFilterFailureReason(error);
     const syntaxDiagnostic =
       query.signal === 'logs' ? logSyntaxDiagnostic(error, query.query, query.searchSyntax) : undefined;

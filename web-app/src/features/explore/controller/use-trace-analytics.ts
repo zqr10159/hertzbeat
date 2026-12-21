@@ -27,6 +27,7 @@ import { exploreHandoffState, exploreUsesExactWindow, type ExploreQuery } from '
 import type { ExplorePageResultState } from '../model/explore-result-model';
 import type { TraceFacetField } from '../model/explore-trace-analytics';
 import { exploreQueryKeys } from './explore-query-keys';
+import { loadAuthorizedEvidence } from './load-authorized-evidence';
 import { draftFromQuery, type ExploreSubmissionDraft } from '../model/explore-submission-model';
 import { useTraceFacetSelection } from './use-trace-facet-selection';
 import { useTraceView } from './use-trace-view';
@@ -83,7 +84,7 @@ function useAnalyticsRequest<K extends TraceAnalyticsRequest['kind']>(
     retry: false,
     staleTime: 60_000,
     refetchOnWindowFocus: false,
-    queryFn: ({ signal }) => loadTraceAnalytics(path, request, signal)
+    queryFn: context => loadAuthorizedEvidence(context, signal => loadTraceAnalytics(path, request, signal))
   });
   const { refetch } = query;
   useEffect(() => {

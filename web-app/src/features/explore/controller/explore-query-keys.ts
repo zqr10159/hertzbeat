@@ -22,6 +22,7 @@ import { exploreQueryContext, exploreUsesExactWindow, type ExploreQuery } from '
 import type { ExploreLogPreferenceScope } from '../model/explore-log-display-preferences';
 import type { QueryActivity } from '../model/explore-metric-inventory';
 
+const traceAnalyticsRootKey = ['explore-trace-analytics'] as const;
 const historyRootKey = ['explore-history'] as const;
 const metricInventoryRootKey = ['explore-metric-inventory'] as const;
 
@@ -48,7 +49,8 @@ export const exploreQueryKeys = {
   logComparison: (request: unknown) => ['explore', 'log-comparison', request] as const,
   logQuerySet: (request: unknown) => ['explore', 'log-query-set', request] as const,
   logAnalysis: (path: string) => ['explore-log-analysis', path] as const,
-  traceAnalytics: (path: string) => ['explore-trace-analytics', path] as const,
+  traceAnalyticsRoot: traceAnalyticsRootKey,
+  traceAnalytics: (path: string) => [...traceAnalyticsRootKey, path] as const,
   logFacetCatalog: (workspace: string, username: string) => ['explore-log-facet-catalog', workspace, username] as const,
   logFacets: (path: string) => ['explore-log-facets', path] as const,
   logFacetValues: (source: 'a' | 'b', path: string) => ['explore-log-facet-values', source, path] as const,

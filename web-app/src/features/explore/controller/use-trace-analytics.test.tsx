@@ -154,9 +154,10 @@ it('re-fetches enabled statistics on refresh and exposes an explicit retry', asy
 });
 it('hides cached statistics after permission denial, including retry and parent permission state', async () => {
   let phase = 'ready';
+  const retry = deferredAnalytics<Response>();
   vi.mocked(loadTraceAnalytics).mockImplementation(() => {
     if (phase === 'denied') return Promise.reject(new ApiMessageError('denied', { status: 403 }));
-    if (phase === 'retry') return new Promise(() => {});
+    if (phase === 'retry') return retry.promise;
     return Promise.resolve(response);
   });
   const hook = renderHook(({ state }) => useTraceAnalytics(query, state, vi.fn()), {
@@ -172,6 +173,13 @@ it('hides cached statistics after permission denial, including retry and parent 
   act(() => hook.result.current.facets.retry());
   await waitFor(() => expect(loadTraceAnalytics).toHaveBeenCalledTimes(4));
   expect(hook.result.current.facets.data).toBeUndefined();
+  act(() => retry.reject(new ApiMessageError('storage unavailable', { status: 503 })));
+  await waitFor(() => expect(hook.result.current.facets.state).toBe('error'));
+  expect(hook.result.current.facets.data).toBeUndefined();
+  expect(hook.result.current.histogram.data).toEqual(response);
+  phase = 'ready';
+  act(() => hook.result.current.facets.retry());
+  await waitFor(() => expect(hook.result.current.facets.data).toEqual(response));
   hook.rerender({ state: { kind: 'permission' } });
   expect(hook.result.current.histogram.data).toBeUndefined();
   expect(hook.result.current.facets.data).toBeUndefined();
