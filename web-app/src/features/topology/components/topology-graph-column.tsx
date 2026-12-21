@@ -59,7 +59,7 @@ export function TopologyGraphColumn({
 }: Props) {
   const cursor = presentation.summary.nextCursor;
   return (
-    <main className={styles.graphColumn}>
+    <div className={styles.graphColumn}>
       <div className={styles.canvasFrame}>
         <TopologyCanvas
           ref={canvasRef as RefObject<TopologyCanvasHandle> | undefined}
@@ -100,6 +100,6 @@ export function TopologyGraphColumn({
         actions={actions}
       />
       <TopologyRelationPagination query={state.query} nextCursor={cursor} changeScope={actions.changeScope} />
-    </main>
+    </div>
   );
 }
