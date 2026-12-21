@@ -19,6 +19,7 @@ import { Button, theme } from 'antd';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import zhCatalog from '@/assets/i18n/zh-cn.json';
 import { useRuntimeTheme } from '@/core/runtime-theme-context';
 import { initializeI18n } from '@/core/i18n/i18n';
 import { PassportPageFrame } from '@/features/auth/pages/passport-page-frame';
@@ -95,6 +96,17 @@ describe('AppProviders theme contract', () => {
     await screen.findByTestId('probe');
     expect(screen.getByTestId('theme')).toHaveTextContent('default');
     expect(screen.getByTestId('background')).toHaveTextContent('#f5f6f8');
+  });
+
+  it('keeps translated button labels intact across operator pages', async () => {
+    const label = zhCatalog.common.refresh;
+    render(
+      <AppProviders>
+        <Button>{label}</Button>
+      </AppProviders>
+    );
+
+    expect(await screen.findByRole('button', { name: label })).toHaveTextContent(label);
   });
 
   it('keeps passport content light without changing the signed-in runtime preference', async () => {

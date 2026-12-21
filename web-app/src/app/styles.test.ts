@@ -52,6 +52,12 @@ describe('application interaction styles', () => {
     expect(appStyles).toMatch(/html\s*\{[^}]*scrollbar-gutter:\s*stable/s);
   });
 
+  it('wraps complete Select and AutoComplete option labels, including unbroken identifiers', () => {
+    const option = appStyles.match(/\.ant-select-item-option-content[^{]*\{([^}]*)\}/)?.[1];
+    expect(option).toMatch(/white-space:\s*normal/);
+    expect(option).toMatch(/overflow-wrap:\s*anywhere/);
+  });
+
   it('keeps every Ant table empty row text-only and low chrome', () => {
     expect(appStyles).toMatch(
       /\.ant-table-wrapper\s+\.ant-table-placeholder\s+\.ant-table-cell\s*\{[^}]*padding-block:\s*var\(--hb-space-3\)/s

@@ -46,6 +46,7 @@ function RuntimeProviders({ children }: PropsWithChildren) {
   return (
     <RuntimeThemeContext.Provider value={{ theme: runtimeTheme, setTheme: updateTheme }}>
       <ConfigProvider
+        button={{ autoInsertSpace: false }}
         locale={resolveAntLocale(runtimeI18n.resolvedLanguage)}
         theme={createHertzBeatTheme(runtimeTheme)}
       >
