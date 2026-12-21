@@ -88,7 +88,11 @@
     "backToTrace": "返回鏈路",
     "analytics": {
       "trend": "查詢趨勢",
-      "totals": "{{count}} 筆符合 · {{errors}} 筆錯誤",
+      "refreshing": "正在重新整理，暫時顯示上次結果。",
+      "stale": "重新整理失敗，顯示上次結果。",
+      "matchCount_zero": "{{count}} 筆符合",
+      "matchCount_one": "{{count}} 筆符合",
+      "matchCount_other": "{{count}} 筆符合",
       "matched_traces": "符合的鏈路",
       "matched_spans": "符合的 Span",
       "unavailable": "查詢總體統計無法使用。",

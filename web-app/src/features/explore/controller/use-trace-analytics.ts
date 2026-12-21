@@ -24,7 +24,8 @@ import {
 } from '../api/explore-trace-analytics-api';
 import { classifyExploreSignalError } from '../api/explore-signal-api-model';
 import { exploreHandoffState, exploreUsesExactWindow, type ExploreQuery } from '../model/explore-model';
-import type { ExplorePageResultState } from '../model/explore-result-model';
+import { sharedTraceCoverage } from '../model/explore-trace-coverage';
+import { visibleTraceTable, type ExplorePageResultState } from '../model/explore-result-model';
 import type { TraceFacetField } from '../model/explore-trace-analytics';
 import { exploreQueryKeys } from './explore-query-keys';
 import { loadAuthorizedEvidence } from './load-authorized-evidence';
@@ -70,7 +71,8 @@ export function useTraceAnalytics(
     enabled && mode === 'list' && population === 'matched_spans',
     refresh
   );
-  return { view, histogram, facets, groups, spans, field, onFieldChange, window, facetSelection };
+  const shared = sharedTraceCoverage(facets, histogram, visibleTraceTable(result, mode, groups, spans));
+  return { view, histogram, facets, groups, spans, field, onFieldChange, window, facetSelection, shared };
 }
 function useAnalyticsRequest<K extends TraceAnalyticsRequest['kind']>(
   path: string,

@@ -65,23 +65,7 @@ function workbenchFixture(url: URL) {
   }
   if (path === '/api/logs/context') return logInvestigation(url);
   if (path === '/api/logs/list') return logPage(Number(url.searchParams.get('pageSize') ?? 20));
-  if (path === '/api/traces/stats/groups') {
-    const window = windowFromUrl(url);
-    return {
-      state: 'ready',
-      population: 'matched_traces',
-      window: { start: window.from, end: window.to, endExclusive: url.searchParams.get('endExclusive') === 'true' },
-      coverage: { mode: 'window', rowLimit: null, scannedRows: null, truncated: false },
-      data: {
-        groupBy: 'serviceName',
-        orderBy: 'count-desc',
-        membership: 'multiple',
-        totalCount: 1,
-        groups: [{ value: 'checkout', count: 1, errorCount: 1 }],
-        truncated: false
-      }
-    };
-  }
+  if (path === '/api/traces/stats/groups') return traceGroups(url);
   if (path === '/api/logs/analysis') return logAnalysisFixture(url);
   if (path === '/api/logs/stats/overview') {
     return { totalCount: 1, traceCount: 1, debugCount: 0, infoCount: 1, warnCount: 0, errorCount: 0, fatalCount: 0 };
@@ -91,6 +75,25 @@ function workbenchFixture(url: URL) {
     return { start: window.from, end: window.to, intervalMs: 60_000, buckets: [] };
   }
   return undefined;
+}
+
+function traceGroups(url: URL) {
+  const window = windowFromUrl(url);
+  const population = url.searchParams.get('population') ?? 'matched_traces';
+  return {
+    state: 'ready',
+    population,
+    window: { start: window.from, end: window.to, endExclusive: url.searchParams.get('endExclusive') === 'true' },
+    coverage: { mode: 'window', rowLimit: null, scannedRows: null, truncated: false },
+    data: {
+      groupBy: url.searchParams.get('groupBy') ?? 'serviceName',
+      orderBy: url.searchParams.get('orderBy') ?? 'count-desc',
+      membership: population === 'matched_spans' ? 'single' : 'multiple',
+      totalCount: 1,
+      groups: [{ value: 'checkout', count: 1, errorCount: 1 }],
+      truncated: false
+    }
+  };
 }
 
 function windowFromUrl(url: URL) {

@@ -88,7 +88,11 @@
     "backToTrace": "トレースに戻る",
     "analytics": {
       "trend": "クエリの傾向",
-      "totals": "{{count}} 件一致 · {{errors}} 件エラー",
+      "refreshing": "更新中です。前回の結果を表示しています。",
+      "stale": "更新できませんでした。前回の結果を表示しています。",
+      "matchCount_zero": "{{count}} 件一致",
+      "matchCount_one": "{{count}} 件一致",
+      "matchCount_other": "{{count}} 件一致",
       "matched_traces": "一致するトレース",
       "matched_spans": "一致するスパン",
       "unavailable": "検索対象の統計は利用できません。",

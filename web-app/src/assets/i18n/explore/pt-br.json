@@ -88,7 +88,11 @@
     "backToTrace": "Voltar ao trace",
     "analytics": {
       "trend": "Tendência da consulta",
-      "totals": "{{count}} correspondências · {{errors}} erros",
+      "refreshing": "Atualizando. Exibindo o resultado anterior.",
+      "stale": "Falha ao atualizar. Exibindo o resultado anterior.",
+      "matchCount_zero": "{{count}} correspondências",
+      "matchCount_one": "{{count}} correspondência",
+      "matchCount_other": "{{count}} correspondências",
       "matched_traces": "Traces correspondentes",
       "matched_spans": "Spans correspondentes",
       "unavailable": "Estatísticas da população indisponíveis.",
