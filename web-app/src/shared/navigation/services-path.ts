@@ -116,20 +116,30 @@ function parseEndpointSelection(params: URLSearchParams): ServiceEndpointSelecti
   };
 }
 
+function serviceRouteWindow(params: URLSearchParams): Pick<ServicesQuery, 'pageIndex' | 'start' | 'end' | 'timeZone'> {
+  const result: ServicesQuery = {};
+  const page = params.get('pageIndex');
+  if (page && /^[1-9]\d*$/u.test(page) && Number(page) <= 2_147_483_647) result.pageIndex = Number(page);
+  for (const key of ['start', 'end'] as const) {
+    if (!params.has(key)) continue;
+    const [value, ...rest] = params.getAll(key);
+    result[key] =
+      value && !rest.length && /^[1-9]\d*$/u.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : NaN;
+  }
+  if (params.has('timeZone')) {
+    const [zone, ...rest] = params.getAll('timeZone');
+    result.timeZone = rest.length ? '' : (normalizeInvestigationTimeZone(zone) ?? '');
+  }
+  return result;
+}
+
 export function parseServicesQuery(params: URLSearchParams): ServicesQuery {
   const query: ServicesQuery = {
     ...parseQueryContext(params),
     ...parseObservedResources(params),
     ...Object.fromEntries(textFields.flatMap(key => (params.get(key)?.trim() ? [[key, params.get(key)!.trim()]] : []))),
     ...(params.get('errorsOnly') === 'true' ? { errorsOnly: true } : {}),
-    ...Object.fromEntries(
-      ['pageIndex', 'start', 'end'].flatMap(key => {
-        const value = params.get(key);
-        if (value == null || (key === 'pageIndex' && !/^[1-9]\d*$/u.test(value))) return [];
-        return [[key, /^[1-9]\d*$/u.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : NaN]];
-      })
-    ),
-    ...(params.has('timeZone') ? { timeZone: params.get('timeZone')! } : {})
+    ...serviceRouteWindow(params)
   };
   for (const key of ['view', 'sort', 'order'] as const) {
     const value = query[key];
@@ -150,8 +160,9 @@ export function buildServicesPath(query: ServicesQuery = {}) {
   if (query.errorsOnly) params.set('errorsOnly', 'true');
   if (query.pageIndex) params.set('pageIndex', String(query.pageIndex));
   for (const key of ['start', 'end'] as const) if (query[key] != null) params.set(key, String(query[key]));
-  if (query.timeZone) params.set('timeZone', query.timeZone);
-  return `${applicationRoutePaths.services}${params.size ? `?${params}` : ''}`;
+  if (query.timeZone != null) params.set('timeZone', query.timeZone);
+  const search = params.toString();
+  return applicationRoutePaths.services + (search ? '?' + search : '');
 }
 
 function writeObservedResources(params: URLSearchParams, query: ServicesQuery) {
@@ -183,6 +194,7 @@ export function servicesExactWindow(query: ServicesQuery) {
     Number.isSafeInteger(end) &&
     start! > 0 &&
     end! > start! &&
+    end! <= 8_640_000_000_000_000 &&
     end! - start! <= 86_400_000
     ? { from: start!, to: end! }
     : undefined;

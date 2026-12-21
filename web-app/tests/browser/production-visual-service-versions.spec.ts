@@ -107,3 +107,34 @@ test('keeps an unsaved service target when the inspector changes presentation', 
     await expect(dialog.getByRole('button', { name: 'Save' })).toBeEnabled();
   }
 });
+
+test('service calls keep their selected node and investigation window after visiting deployment evidence', async ({
+  page
+}) => {
+  await page.route('**/api/entities/services/observations/directory?*', route => {
+    const params = Object.fromEntries(new URL(route.request().url()).searchParams);
+    expect(params).toMatchObject({
+      serviceName: 'checkout',
+      serviceNamespace: 'commerce',
+      environment: 'canary',
+      start: String(start),
+      end: String(end)
+    });
+    return route.fulfill({ status: 503, json: { code: 1, data: null } });
+  });
+  const visit = page.getByRole('link', { name: 'Open service details' });
+  await expect(page.getByRole('main')).toHaveCount(1);
+  await visit.press('Enter');
+  await expect(page).toHaveURL(/observed=true/u);
+  await page.getByRole('link', { name: 'Service map' }).press('Enter');
+  await expect(visit).toBeVisible();
+  const route = new URL(page.url());
+  expect(route.pathname).toEqual('/topology');
+  expect(Object.fromEntries(route.searchParams)).toMatchObject({
+    sourceKind: 'otlp-trace-call',
+    nodeId: 'checkout',
+    start: String(start),
+    end: String(end),
+    timeZone: 'UTC'
+  });
+});

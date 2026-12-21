@@ -64,6 +64,7 @@
     "status": "狀態頁"
   },
   "serviceMap": {
+    "openDeployment": "查看服務詳情",
     "relationBatch": "此時段還有呼叫關係可載入。",
     "missingProfiles": "部分服務資料暫時無法取得，地圖顯示已查到的呼叫。",
     "collapseGroups": "收起群組",

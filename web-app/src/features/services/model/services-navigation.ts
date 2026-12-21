@@ -16,9 +16,17 @@
  */
 
 import { isLogRecordUid } from '@/shared/query-context/log-record-uid';
-import { sampleWindow } from '@/features/topology/navigation';
+import { safeEntityListPath } from '@/features/entity/navigation';
+import { applicationRoutePaths } from '@/shared/navigation/app-paths';
+import { safeTopologyContext, sampleWindow } from '@/features/topology/navigation';
 import type { ServiceResourcePage } from '@/shared/service-catalog/service-resource-api';
-import { buildServicesPath, servicesExactWindow, type ServicesQuery } from '@/shared/navigation/services-path';
+import {
+  buildServicesPath,
+  canonicalServicesReturnPath,
+  parseServicesQuery,
+  servicesExactWindow,
+  type ServicesQuery
+} from '@/shared/navigation/services-path';
 import {
   buildInvestigationSignalHandoffPath,
   parseQueryContext,
@@ -111,4 +119,31 @@ export function buildServiceLogRecordPath(source: ServicesQuery, uid: string, se
   target.searchParams.set('end', String(selected.to));
   target.searchParams.set('logRecordUid', uid);
   return target.pathname + target.search;
+}
+
+type ServiceOrigin = {
+  catalogReturn?: string | undefined;
+  serviceListSearch?: string | undefined;
+  serviceMapSearch?: string | undefined;
+};
+
+export function observedServiceOrigin(query: ServicesQuery, origin?: ServiceOrigin) {
+  if (origin?.catalogReturn) return { path: safeEntityListPath(origin.catalogReturn), label: 'catalogIntake.back' };
+  if (origin?.serviceListSearch) {
+    const path = canonicalServicesReturnPath(applicationRoutePaths.services + origin.serviceListSearch);
+    const parent = parseServicesQuery(new URLSearchParams(origin.serviceListSearch));
+    if (path && !parent.observed && sameWindow(parent, query)) return { path, label: 'common.back' };
+  }
+  if (origin?.serviceMapSearch) {
+    const path = safeTopologyContext(applicationRoutePaths.topology + origin.serviceMapSearch);
+    const params = new URLSearchParams(origin.serviceMapSearch);
+    if (path && params.get('sourceKind') === 'otlp-trace-call' && sameWindow(parseServicesQuery(params), query))
+      return { path, label: 'signalDashboard.kinds.HertzBeatServiceMap' };
+  }
+}
+
+function sameWindow(parent: ServicesQuery, query: ServicesQuery) {
+  return (
+    parent.start === query.start && parent.end === query.end && (parent.timeZone ?? 'UTC') === (query.timeZone ?? 'UTC')
+  );
 }

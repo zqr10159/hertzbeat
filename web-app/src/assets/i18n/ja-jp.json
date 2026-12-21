@@ -64,6 +64,7 @@
     "status": "ステータス"
   },
   "serviceMap": {
+    "openDeployment": "サービスの詳細を開く",
     "relationBatch": "この期間にはさらに呼び出し関係があります。",
     "missingProfiles": "一部のサービス情報を取得できません。マップには観測された呼び出しを表示しています。",
     "collapseGroups": "グループを折りたたむ",

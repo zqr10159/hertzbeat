@@ -134,7 +134,10 @@ export function safeEntityReturnTo(value: string | null) {
     const logPath = safeLogRecordReturnPath(value, url.searchParams);
     if (logPath) return logPath;
     if (url.pathname === applicationRoutePaths.topology) return safeTopologyReturnTo(value);
-    if (url.pathname === applicationRoutePaths.services && url.searchParams.get('observed') === 'true') {
+    if (
+      url.pathname === applicationRoutePaths.services &&
+      (url.searchParams.get('observed') === 'true' || url.searchParams.has('entityId'))
+    ) {
       return canonicalServicesReturnPath(value) ?? entityRoutePaths.list;
     }
   }

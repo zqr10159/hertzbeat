@@ -64,6 +64,7 @@
     "status": "Status"
   },
   "serviceMap": {
+    "openDeployment": "Abrir detalhes do serviço",
     "relationBatch": "Há mais relações de chamada neste período.",
     "missingProfiles": "Alguns detalhes dos serviços estão indisponíveis. O mapa exibe as chamadas observadas.",
     "collapseGroups": "Recolher grupos",

@@ -64,6 +64,7 @@
     "status": "状态页"
   },
   "serviceMap": {
+    "openDeployment": "查看服务详情",
     "relationBatch": "该时段还有调用关系可加载。",
     "missingProfiles": "部分服务资料暂不可用，地图展示已查到的调用。",
     "collapseGroups": "收起分组",

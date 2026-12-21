@@ -20,6 +20,7 @@ import { serviceReturnState } from '@/shared/navigation/service-return-state';
 import { appRouteCatalog } from '@/app/route-registry';
 import { buildServicesPath, parseServicesQuery, canonicalServicesReturnPath } from '@/shared/navigation/services-path';
 import {
+  observedServiceOrigin,
   buildServiceRuntimeQuery,
   buildServiceSignalPath,
   buildResourceSamplePath,
@@ -231,4 +232,24 @@ describe('services investigation navigation', () => {
   ])('rejects unsafe/noncanonical return %s', path => {
     expect(canonicalServicesReturnPath(path)).toBeUndefined();
   });
+});
+
+it('returns from observed endpoint tabs to the filtered catalog, originating ranking, or canonical map', () => {
+  const catalogReturn = '/entities?search=checkout&pageIndex=2&environment=prod&token=leak';
+  const catalog = observedServiceOrigin(source, { catalogReturn });
+  expect(catalog?.path).toContain('search=checkout');
+  expect(catalog?.path).toContain('pageIndex=2');
+  expect(catalog?.path).not.toContain('leak');
+  const selected = buildServicesPath(source);
+  const serviceListSearch = new URL(selected, 'https://example.test').search;
+  expect(observedServiceOrigin(source, { serviceListSearch })?.path).toEqual(selected);
+  expect(observedServiceOrigin({ ...source, start: source.start - 1000 }, { serviceListSearch })).toBeUndefined();
+  expect(observedServiceOrigin(source, { serviceListSearch: serviceListSearch + '&token=leak' })).toBeUndefined();
+  const serviceMapSearch =
+    '?depth=1&sourceKind=otlp-trace-call&nodeId=checkout&start=' +
+    source.start +
+    '&end=' +
+    source.end +
+    '&timeZone=UTC';
+  expect(observedServiceOrigin(source, { serviceMapSearch })?.path).toContain('sourceKind=otlp-trace-call');
 });

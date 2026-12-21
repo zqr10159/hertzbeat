@@ -18,6 +18,20 @@
 import type { ReactNode } from 'react';
 import { Link, useInRouterContext } from 'react-router-dom';
 
-export function MapNavigationLink({ to, children }: { to: string; children: ReactNode }) {
-  return useInRouterContext() ? <Link to={to}>{children}</Link> : <a href={to}>{children}</a>;
+export function MapNavigationLink({
+  to,
+  children,
+  state
+}: {
+  to: string;
+  children: ReactNode;
+  state?: { serviceMapSearch: string };
+}) {
+  return useInRouterContext() ? (
+    <Link to={to} state={state}>
+      {children}
+    </Link>
+  ) : (
+    <a href={to}>{children}</a>
+  );
 }

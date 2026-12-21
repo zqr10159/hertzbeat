@@ -18,11 +18,12 @@
 import { Alert, Button, Descriptions } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { useCatalogLocation } from '@/shared/navigation/use-catalog-location';
 import { buildServicesPath, servicesExactWindow, type ServicesQuery } from '@/shared/navigation/services-path';
 import { OperationalPage, OperationalPageHeader, OperationalStatePanel } from '@/shared/operational-page';
 import { formatShortLocalTimeRange } from '@/shared/time';
 import { ServiceRuntimeSection, type ServiceRuntimeSlot } from '../components/service-runtime-section';
-import { buildServiceRuntimeQuery } from '../model/services-navigation';
+import { buildServiceRuntimeQuery, observedServiceOrigin } from '../model/services-navigation';
 import { ServiceInsightsSection } from './service-insights-section';
 import { ServiceProfilingSection } from './service-profiling-section';
 import { ServiceFrontendActivitySection } from './service-frontend-activity';
@@ -38,6 +39,7 @@ import observed from '../components/observed-service.module.css';
 export function ObservedServicePage({ query, RuntimeMetrics }: { query: ServicesQuery } & ServiceRuntimeSlot) {
   const { t } = useTranslation();
   const { read, workspaceId, window } = useObservedService(query);
+  const origin = observedServiceOrigin(query, useCatalogLocation().state);
   const directory = buildServicesPath({
     environmentFilter: query.environment,
     ...(window ? { start: window.from, end: window.to, timeZone: query.timeZone } : {})
@@ -47,8 +49,10 @@ export function ObservedServicePage({ query, RuntimeMetrics }: { query: Services
       <OperationalPage mode="workspace" inset="compact">
         <OperationalPageHeader
           title={query.serviceName}
-          description={window && formatShortLocalTimeRange(window.from, window.to)}
-          actions={<Link to={directory}>{t('services.directory')}</Link>}
+          description={
+            window && formatShortLocalTimeRange(window.from, window.to, { timeZone: query.timeZone ?? 'UTC' })
+          }
+          actions={<Link to={origin?.path ?? directory}>{t(origin?.label ?? 'services.directory')}</Link>}
         />
         {!window ? (
           <OperationalStatePanel kind="error" title={t('services.invalidWindow')} />

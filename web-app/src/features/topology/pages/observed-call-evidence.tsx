@@ -15,6 +15,9 @@
  * limitations under the License.
  */
 
+import { useTranslation } from 'react-i18next';
+import { serviceDeploymentLink } from '../model/topology-navigation-model';
+import { MapNavigationLink } from '../components/map-navigation-link';
 import { ObservedServiceContext, type ServiceSettingsRequest } from './observed-service-context';
 import type { CallEvidence } from '../components/topology-inspector-elements';
 import { serviceCallSource } from '../model/topology-service-source';
@@ -34,6 +37,7 @@ export const callEvidenceFor =
     if (selected.node.entityType !== 'service') return null;
     return (
       <>
+        <DeploymentLink link={serviceDeploymentLink(selected.node, query)} />
         <ServiceMapTrendPanel {...scope} source={selected.node} />
         <ObservedServiceContext edit={edit} key={selected.node.id} source={selected.node} {...scope}>
           <ObservedCalls selected={selected} query={query} />
@@ -41,3 +45,12 @@ export const callEvidenceFor =
       </>
     );
   };
+
+function DeploymentLink({ link }: { link: ReturnType<typeof serviceDeploymentLink> }) {
+  const { t } = useTranslation();
+  return link ? (
+    <MapNavigationLink to={link.path} state={link.state}>
+      {t('serviceMap.openDeployment')}
+    </MapNavigationLink>
+  ) : null;
+}

@@ -17,6 +17,7 @@
 
 import { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useCatalogLocation } from '@/shared/navigation/use-catalog-location';
 import { buildEntityDetailPath } from '@/shared/navigation/app-paths';
 import {
   buildServicesPath,
@@ -36,19 +37,11 @@ import {
 import { useServiceQueries } from './use-service-queries';
 
 export function useServicesController(): { state: ServicesViewModel; actions: ServicesActions } {
-  const [params, setParams] = useSearchParams();
-  const source = parseServicesQuery(params);
-  const time = useSharedTime();
-  const navigate = useNavigate();
-  const query = withInitialWindow(source, time.window);
-  const canonical = buildServicesPath(query);
-  useEffect(() => {
-    if (!params.has('start') && !params.has('end')) setParams(canonical.split('?')[1] ?? '', { replace: true });
-  }, [canonical, params, setParams]);
+  const { params, query, time, update, open, navigate } = useDirectoryRoute();
   const window = servicesExactWindow(query);
   const draft = useQueryDraft<ServicesViewModel['draft']>(params.toString(), {
-    search: source.search ?? '',
-    environment: source.environmentFilter ?? ''
+    search: query.search ?? '',
+    environment: query.environmentFilter ?? ''
   });
   const { list, performance, detail, red, operations, freshness, enabled, validId, refresh } = useServiceQueries(
     query,
@@ -56,7 +49,6 @@ export function useServicesController(): { state: ServicesViewModel; actions: Se
   );
   const signalSource = withSignalIdentity(query, red.error ? undefined : red.data?.identity);
   const paths = servicePaths(signalSource, enabled);
-  const update = (next: ServicesQuery) => setParams(buildServicesPath(next).split('?')[1] ?? '');
   return {
     state: {
       query,
@@ -64,12 +56,12 @@ export function useServicesController(): { state: ServicesViewModel; actions: Se
       list: serviceRead(list),
       performance: serviceRead(performance),
       detail: serviceRead(detail, validId),
-      identity: enabled ? red.data?.identity : undefined,
+      identity: enabled && !red.error ? red.data?.identity : undefined,
       red: serviceRead(red, enabled),
       operations: serviceRead(operations, enabled),
       freshness: serviceRead(freshness, enabled),
       validWindow: Boolean(window),
-      timeLabel: window ? formatShortLocalTimeRange(window.from, window.to) : '',
+      timeLabel: window ? formatShortLocalTimeRange(window.from, window.to, { timeZone: query.timeZone ?? 'UTC' }) : '',
       paths
     },
     actions: {
@@ -85,15 +77,51 @@ export function useServicesController(): { state: ServicesViewModel; actions: Se
         const next = { ...signalSource, operation, errorsOnly };
         void navigate(buildServiceSignalPath(next, 'traces'));
       },
-      open: path => void navigate(path),
+      open: path => open(path, paths.endpoints),
       refresh
     }
   };
 }
 
+function useDirectoryRoute() {
+  const [params, setParams] = useSearchParams();
+  const time = useSharedTime();
+  const navigate = useNavigate();
+  const { state } = useCatalogLocation();
+  const query = withInitialWindow(parseServicesQuery(params), time.window);
+  const canonical = buildServicesPath(query);
+  useEffect(() => {
+    if (!params.has('start') && !params.has('end') && time.window) {
+      setParams(canonical.split('?')[1] ?? '', { replace: true, state });
+    }
+  }, [canonical, params, setParams, state, time.window]);
+
+  const update = (next: ServicesQuery) => {
+    const changed =
+      next.search !== query.search ||
+      next.environmentFilter !== query.environmentFilter ||
+      !Object.is(next.start, query.start) ||
+      !Object.is(next.end, query.end);
+    setParams(buildServicesPath(next).split('?')[1] ?? '', { state: changed ? undefined : state });
+  };
+  const open = (path: string, endpoints?: string) => {
+    const origin =
+      path === endpoints
+        ? { ...state, serviceListSearch: new URL(canonical, 'https://hertzbeat.local').search }
+        : undefined;
+    void navigate(path, { state: origin });
+  };
+  return { params, query, time, update, open, navigate };
+}
+
 function withInitialWindow(source: ServicesQuery, window: { from: number; to: number } | undefined): ServicesQuery {
   if (source.start != null || source.end != null || !window) return source;
-  return { ...source, start: window.from, end: window.to, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+  return {
+    ...source,
+    start: window.from,
+    end: window.to,
+    timeZone: source.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
+  };
 }
 function servicePaths(source: ServicesQuery, selected: boolean) {
   if (source.entityId && !selected) return { traces: '', logs: '', metrics: '' };
@@ -103,10 +131,15 @@ function servicePaths(source: ServicesQuery, selected: boolean) {
     traces: valid ? buildServiceSignalPath(query, 'traces') : '/explore?signal=traces',
     logs: valid ? buildServiceSignalPath(query, 'logs') : '/explore?signal=logs',
     metrics: valid ? buildServiceSignalPath(query, 'metrics') : '/explore?signal=metrics',
-    ...(selected
-      ? { entity: buildEntityDetailPath(Number(source.entityId)), endpoints: buildObservedDeploymentPath(query) }
-      : {})
+    ...(selected ? { entity: serviceRecordPath(source), endpoints: buildObservedDeploymentPath(query) } : {})
   };
+}
+
+function serviceRecordPath(query: ServicesQuery) {
+  const timeZone = query.timeZone ?? 'UTC';
+  const record = buildEntityDetailPath(Number(query.entityId), buildServicesPath({ ...query, timeZone }));
+  const scope = new URLSearchParams({ start: String(query.start), end: String(query.end), timeZone });
+  return record + '&' + scope;
 }
 
 function selectedServiceQuery(query: ServicesQuery, id?: number): ServicesQuery {

@@ -23,9 +23,12 @@ import {
   type SignalKind
 } from '@/shared/query-context';
 
+import { buildServicesPath, servicesExactWindow } from '@/shared/navigation/services-path';
 import type { TopologyNode } from './topology-contract';
 import {
   entityRelationTopologySource,
+  serviceCallSource,
+  type TopologyQuery,
   parseTopologyQuery,
   parseTopologySelection,
   writeTopologyQuery,
@@ -111,4 +114,21 @@ export function buildTopologySignalPath(
   return timeZone
     ? buildInvestigationSignalHandoffPath(signal, context, { ...window, timeZone })
     : buildSignalHandoffPath(signal, context, window);
+}
+
+export function serviceDeploymentLink(node: TopologyNode, query: TopologyQuery) {
+  if (query.sourceKind !== serviceCallSource || node.entityType !== 'service' || !query.window) return;
+  const timeZone = query.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const scope = {
+    observed: true,
+    serviceName: node.observation?.name ?? node.entityName,
+    serviceNamespace: node.observation?.namespace ?? node.namespace,
+    environment: node.observation?.environment ?? node.environment,
+    start: query.window.from,
+    end: query.window.to,
+    timeZone
+  };
+  if (!servicesExactWindow(scope)) return;
+  const params = writeTopologySelection(writeTopologyQuery({ ...query, timeZone }), { kind: 'node', nodeId: node.id });
+  return { path: buildServicesPath(scope), state: { serviceMapSearch: '?' + params } };
 }

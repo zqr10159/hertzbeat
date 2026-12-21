@@ -198,3 +198,26 @@ test('invalid windows never widen catalog reads and rejected refreshes remove re
   await expect(page.getByRole('button', { name: 'Register observed services' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Registered resources' })).toBeVisible();
 });
+
+test('directly observed service returns to the scoped catalog even when its detail read fails', async ({ page }) => {
+  await installCatalog(page);
+  await page.goto(catalogPath);
+  const link = page.getByRole('link', { name: 'checkout', exact: true });
+  await expect(link).toBeVisible();
+  await page.route('**/api/entities/services/observations/directory?*', async route => {
+    if (!new URL(route.request().url()).searchParams.has('serviceName')) return route.fallback();
+    return route.fulfill({ status: 503, json: { code: 1, data: null } });
+  });
+  await link.press('Enter');
+  await expect(page).toHaveURL(/\/observability\/services\?/u);
+  const params = new URL(page.url()).searchParams;
+  expect(Object.fromEntries(params)).toMatchObject({ ...catalogService, observed: 'true', timeZone: 'Asia/Seoul' });
+  await expect(page.getByRole('main')).toContainText('19:00:00');
+  await page.getByRole('link', { name: 'Return to catalog' }).press('Enter');
+  await expect(link).toBeVisible();
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({
+    search: 'check',
+    environment: 'prod',
+    timeZone: 'Asia/Seoul'
+  });
+});
