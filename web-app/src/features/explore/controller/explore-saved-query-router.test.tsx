@@ -341,6 +341,30 @@ it('shows selected-record loading without claiming that the record is unavailabl
   expect(within(rail).getByRole('button', { name: i18n.t('exploreSaved.saveAs') })).toBeDisabled();
 });
 
+it.each(['metrics', 'logs', 'traces'] as const)(
+  'opens the %s view list directly and keeps the selected context visible',
+  async signal => {
+    records = (['metrics', 'logs', 'traces'] as const).map(kind =>
+      buildSavedQueryPayload({ signal: kind, timeRange: 'last-1h' }, 'example-' + kind, kind + ' example', '')
+    );
+    const router = renderWorkspace('/explore?signal=' + signal + '&timeRange=last-30m');
+    expect(api.loadSavedQueries).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('exploreSaved.myView') }));
+    const rail = await screen.findByRole('complementary', { name: i18n.t('exploreSaved.views') });
+    const row = await within(rail).findByRole('button', { name: signal + ' example' });
+    expect(within(rail).queryAllByRole('button', { name: / example$/ })).toHaveLength(1);
+    fireEvent.click(row);
+    await waitFor(() => expect(router.state.location.search).toContain('savedView=example-' + signal));
+    expect(new URLSearchParams(router.state.location.search).get('timeRange')).toBe('last-1h');
+    expect(await within(rail).findByRole('button', { name: signal + ' example', current: true })).toBeVisible();
+    const trigger = screen.getByRole('button', { name: signal + ' example', expanded: true });
+    expect(trigger).toBeVisible();
+    fireEvent.keyDown(row, { key: 'Escape' });
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
+    expect(trigger).toHaveFocus();
+  }
+);
+
 it('executes a time-only log view after its ID resolves, without losing the open directory on refresh', async () => {
   records = [buildSavedQueryPayload({ signal: 'logs', timeRange: 'last-1h' }, 'range-only', 'Last hour', '')];
   const router = renderWorkspace('/explore?signal=logs&savedView=range-only#saved-queries');

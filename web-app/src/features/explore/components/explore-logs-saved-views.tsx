@@ -68,10 +68,14 @@ export function ExploreLogsViewTrigger({ model }: { model: SavedQueriesViewModel
 }
 
 export function ExploreLogsViewsRail({ model }: { model: SavedQueriesViewModel }) {
+  return <SignalViewList model={model} />;
+}
+
+export function SignalViewList({ model, quick = false }: { model: SavedQueriesViewModel; quick?: boolean }) {
   const { t } = useTranslation();
   const [search, setSearch] = useState('');
   const [inspected, setInspected] = useState<SavedQueryRecord>();
-  const group = model.groups.find(item => item.signal === 'logs');
+  const group = model.groups.find(item => item.signal === model.query.signal);
   const preferences = useMemo(
     () => model.directoryPreferences ?? defaultDirectoryPreferences,
     [model.directoryPreferences]
@@ -85,22 +89,20 @@ export function ExploreLogsViewsRail({ model }: { model: SavedQueriesViewModel }
     return filtered ? orderSavedViews(filtered, preferences) : undefined;
   }, [group?.records, model.username, preferences, search]);
   const pendingChanges = pendingSavedViewChanges(model);
-  if (!model.open) return null;
+  if (!quick && !model.open) return null;
   return (
     <>
       <aside
-        id="explore-logs-views"
-        className={styles.rail}
+        id={quick ? undefined : 'explore-logs-views'}
+        className={quick ? styles.quickRail : styles.rail}
         aria-label={t('exploreSaved.views')}
-        onKeyDown={event => dismissViews(event, model)}
+        onKeyDown={quick ? undefined : event => dismissViews(event, model)}
       >
-        <ViewsRailHeader model={model} search={search} setSearch={setSearch} preferences={preferences} />
-        {model.dirty && <p role="status">{t('exploreSaved.applyFirst')}</p>}
-        {model.error && <p role="alert">{t(`exploreSaved.${model.error}`)}</p>}
-        {model.activeUnavailable && !model.activeLoading && <p role="alert">{t('exploreSaved.activeUnavailable')}</p>}
+        <ViewsRailHeader quick={quick} model={model} search={search} setSearch={setSearch} preferences={preferences} />
+        <SavedViewFeedback quick={quick} model={model} />
         <div className={styles.list}>
-          {!search && <DefaultViewRow model={model} pendingChanges={pendingChanges} />}
-          <ViewsRailList group={group} records={records} model={model} inspect={setInspected} />
+          {!search && <DefaultViewRow showSave={!quick} model={model} pendingChanges={pendingChanges} />}
+          <ViewsRailList group={group} records={records} model={model} inspect={quick ? undefined : setInspected} />
         </div>
       </aside>
       <SavedQueryOriginal record={inspected} onClose={() => setInspected(undefined)} />
@@ -108,13 +110,28 @@ export function ExploreLogsViewsRail({ model }: { model: SavedQueriesViewModel }
   );
 }
 
+function SavedViewFeedback({ quick, model }: { quick: boolean; model: SavedQueriesViewModel }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {!quick && model.dirty && <p role="status">{t('exploreSaved.applyFirst')}</p>}
+      {model.error && <p role="alert">{t(`exploreSaved.${model.error}`)}</p>}
+      {!quick && model.activeUnavailable && !model.activeLoading && (
+        <p role="alert">{t('exploreSaved.activeUnavailable')}</p>
+      )}
+    </>
+  );
+}
+
 function ViewsRailHeader({
+  quick,
   model,
   search,
   setSearch,
   preferences
 }: {
   model: SavedQueriesViewModel;
+  quick: boolean;
   search: string;
   setSearch: (value: string) => void;
   preferences: NonNullable<SavedQueriesViewModel['directoryPreferences']>;
@@ -122,19 +139,21 @@ function ViewsRailHeader({
   const { t } = useTranslation();
   return (
     <div className={styles.railTop}>
-      {model.editor ? (
+      {!quick && model.editor ? (
         <ViewsRailEditor model={model} />
       ) : (
         <>
-          <Button
-            className={styles.saveNew ?? ''}
-            type="primary"
-            icon={<PlusOutlined aria-hidden />}
-            disabled={!model.canWrite || model.saveBlocked || model.busy}
-            onClick={() => model.begin(model.active ? 'copy' : 'create')}
-          >
-            {t('exploreSaved.saveNewView')}
-          </Button>
+          {!quick && (
+            <Button
+              className={styles.saveNew ?? ''}
+              type="primary"
+              icon={<PlusOutlined aria-hidden />}
+              disabled={!model.canWrite || model.saveBlocked || model.busy}
+              onClick={() => model.begin(model.active ? 'copy' : 'create')}
+            >
+              {t('exploreSaved.saveNewView')}
+            </Button>
+          )}
           <Input
             allowClear
             prefix={<SearchOutlined aria-hidden />}
@@ -171,7 +190,7 @@ function ViewsRailList({
   group: SavedQueryGroup | undefined;
   records: SavedQueryRecord[] | undefined;
   model: SavedQueriesViewModel;
-  inspect: (record: SavedQueryRecord) => void;
+  inspect: ((record: SavedQueryRecord) => void) | undefined;
 }) {
   const { t } = useTranslation();
   if (group?.state !== 'ready') return <p role="status">{t(`exploreSaved.states.${group?.state ?? 'loading'}`)}</p>;

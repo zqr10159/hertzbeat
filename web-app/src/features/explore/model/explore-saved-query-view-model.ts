@@ -50,6 +50,7 @@ export type SavedQueriesViewModel = {
   query: ExploreQuery;
   username?: string;
   setOpen: (open: boolean) => void;
+  setQuickOpen?: (open: boolean) => void;
   refresh: () => void;
   begin: (mode: SavedQueryEditor['mode']) => void;
   closeEditor: () => void;

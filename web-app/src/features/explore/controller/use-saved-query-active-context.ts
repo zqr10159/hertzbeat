@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useOwnsLocation } from '@/shared/navigation/active-location-key';
 import { useSession } from '@/core/auth/session-context';
@@ -29,7 +29,8 @@ export function useSavedQueryActiveContext(query: ExploreQuery) {
   const open = useLocation().hash === '#saved-queries';
   const { session } = useSession();
   const canWrite = hasSavedViewWriteRole(session?.roles);
-  const catalog = useSavedQueryCatalog(open || Boolean(query.savedView));
+  const [quickOpen, setQuickOpen] = useState(false);
+  const catalog = useSavedQueryCatalog(open || Boolean(query.savedView), quickOpen ? query.signal : undefined);
   const directoryRecords = catalog.groups.flatMap(item => item.records);
   const catalogReady = catalog.groups.every(item => item.state === 'ready');
   const group = catalog.groups.find(item => item.signal === query.signal)!;
@@ -41,7 +42,7 @@ export function useSavedQueryActiveContext(query: ExploreQuery) {
     readyRecordKey(active)
   );
   const reference = useSavedViewReference(active, group.state);
-  return { open, session, canWrite, catalog, group, active, directory, ...reference };
+  return { open, setQuickOpen, session, canWrite, catalog, group, active, directory, ...reference };
 }
 
 export function hasSavedViewWriteRole(roles: string[] | undefined) {

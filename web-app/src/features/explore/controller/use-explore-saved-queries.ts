@@ -72,6 +72,7 @@ export function useExploreSavedQueries(
     reopenSavedView(record, discard, switchContext, directory);
   const reopenDefault = (discard = false) => switchDefaultView({ ...switchContext, discard });
   return savedQueriesViewModel({
+    setQuickOpen: context.setQuickOpen,
     catalog,
     editor,
     open,
@@ -139,6 +140,7 @@ type SavedQueriesViewModelOptions = {
   catalog: ReturnType<typeof useSavedQueryCatalog>;
   editor: ReturnType<typeof useSavedQueryEditor>;
   open: boolean;
+  setQuickOpen: (open: boolean) => void;
   active: SavedQueryRecord | undefined;
   activeUnavailable: boolean;
   activeLoading: boolean;
@@ -157,6 +159,7 @@ type SavedQueriesViewModelOptions = {
 };
 
 function savedQueriesViewModel({
+  setQuickOpen,
   catalog,
   editor,
   open,
@@ -179,6 +182,7 @@ function savedQueriesViewModel({
   return {
     ...catalog,
     ...editor,
+    setQuickOpen,
     open,
     active,
     activeUnavailable,
