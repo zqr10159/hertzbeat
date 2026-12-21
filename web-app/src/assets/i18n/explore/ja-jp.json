@@ -935,7 +935,15 @@
       "stepSummary": "ステップ {{value}} s",
       "shiftSummary": "シフト {{value}} s",
       "groupPlaceholder": "ラベルキー",
-      "chartActions": "グラフ操作"
+      "chartActions": "グラフ操作",
+      "legendAlias": "凡例の別名",
+      "aliasFor": "{{ref}} の凡例の別名",
+      "telemetrySource": "テレメトリの取得元",
+      "telemetryModes": {
+        "native": "指定したメトリクスのみ",
+        "combined": "同等のメトリクスを統合"
+      },
+      "autoWeight": "確認済みの送信間隔でゲージの合計を自動的に重み付けする"
     },
     "logColumns": {
       "title": "列",

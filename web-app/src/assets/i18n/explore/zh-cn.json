@@ -935,7 +935,15 @@
       "stepSummary": "步长 {{value}} s",
       "shiftSummary": "偏移 {{value}} s",
       "groupPlaceholder": "标签键",
-      "chartActions": "图表操作"
+      "chartActions": "图表操作",
+      "legendAlias": "图例别名",
+      "aliasFor": "{{ref}} 的图例别名",
+      "telemetrySource": "遥测来源",
+      "telemetryModes": {
+        "native": "仅当前指标",
+        "combined": "合并等价指标"
+      },
+      "autoWeight": "按已验证的上报间隔自动加权 Gauge 求和"
     },
     "logColumns": {
       "title": "列",

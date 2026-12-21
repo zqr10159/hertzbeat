@@ -935,7 +935,15 @@
       "stepSummary": "step {{value}} s",
       "shiftSummary": "shift {{value}} s",
       "groupPlaceholder": "Label key",
-      "chartActions": "Chart actions"
+      "chartActions": "Chart actions",
+      "legendAlias": "Legend alias",
+      "aliasFor": "Legend alias for {{ref}}",
+      "telemetrySource": "Telemetry source",
+      "telemetryModes": {
+        "native": "Native telemetry",
+        "combined": "Combined telemetry"
+      },
+      "autoWeight": "Automatically weight gauge sums with a verified submission interval"
     },
     "logColumns": {
       "title": "Columns",

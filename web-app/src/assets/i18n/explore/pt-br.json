@@ -935,7 +935,15 @@
       "stepSummary": "passo {{value}} s",
       "shiftSummary": "deslocamento {{value}} s",
       "groupPlaceholder": "Chave do rótulo",
-      "chartActions": "Ações do gráfico"
+      "chartActions": "Ações do gráfico",
+      "legendAlias": "Nome na legenda",
+      "aliasFor": "Nome de {{ref}} na legenda",
+      "telemetrySource": "Origem da telemetria",
+      "telemetryModes": {
+        "native": "Somente a métrica consultada",
+        "combined": "Combinar métricas equivalentes"
+      },
+      "autoWeight": "Ponderar automaticamente somas de gauges com intervalo de envio verificado"
     },
     "logColumns": {
       "title": "Colunas",

@@ -24,8 +24,9 @@ export async function installMetricConsole(page: Page, paged = false, unit = 'm'
   const end = start + 60_000;
   const metric = 'test_water_level';
   await installBackendContract(page, { setupComplete: true, authenticated: true });
-  await page.route('**/api/ingestion/otlp/metrics/console?*', route =>
-    route.fulfill({
+  await page.route('**/api/ingestion/otlp/metrics/console?*', route => {
+    const combined = new URL(route.request().url()).searchParams.get('semantic_mode') === 'combined';
+    return route.fulfill({
       json: {
         code: 0,
         msg: null,
@@ -42,11 +43,16 @@ export async function installMetricConsole(page: Page, paged = false, unit = 'm'
             collectorId: null,
             instance: null,
             endpoint: null,
-            operationName: null
+            operationName: null,
+            ...(combined && {
+              semanticMode: 'combined',
+              semanticMetric: metric,
+              equivalentMetrics: [metric, 'test.water.level']
+            })
           },
           query: metric,
           datasource: 'Greptime-promql',
-          queryMode: 'promql',
+          queryMode: combined ? 'semantic' : 'promql',
           results: {
             refId: 'otlp-metrics-console',
             status: 200,
@@ -87,8 +93,8 @@ export async function installMetricConsole(page: Page, paged = false, unit = 'm'
           errorMessage: null
         }
       }
-    })
-  );
+    });
+  });
   return { start, end, metric };
 }
 

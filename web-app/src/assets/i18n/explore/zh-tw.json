@@ -935,7 +935,15 @@
       "stepSummary": "步長 {{value}} s",
       "shiftSummary": "偏移 {{value}} s",
       "groupPlaceholder": "標籤鍵",
-      "chartActions": "圖表操作"
+      "chartActions": "圖表操作",
+      "legendAlias": "圖例別名",
+      "aliasFor": "{{ref}} 的圖例別名",
+      "telemetrySource": "遙測來源",
+      "telemetryModes": {
+        "native": "僅目前指標",
+        "combined": "合併等價指標"
+      },
+      "autoWeight": "依已驗證的回報間隔自動加權 Gauge 加總"
     },
     "logColumns": {
       "title": "欄位",

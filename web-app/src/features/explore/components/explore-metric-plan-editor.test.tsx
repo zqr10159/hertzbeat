@@ -265,3 +265,41 @@ it('focuses the first label control when discovery opens', async () => {
   fireEvent.click(trigger);
   await waitFor(() => expect(screen.getByRole('combobox', { name: 'Label key' })).toHaveFocus());
 });
+
+it('edits an alias and telemetry mode for just the selected query and retains its native weighting choice', async () => {
+  render(
+    <Harness
+      initial={{
+        version: 1,
+        queries: [
+          { refId: 'a', metric: 'cpu', autoWeight: true },
+          { refId: 'b', metric: 'memory', alias: 'Memory' }
+        ],
+        formulas: []
+      }}
+    />
+  );
+  const a = within(screen.getByRole('group', { name: 'Query a' }));
+  const b = within(screen.getByRole('group', { name: 'Query b' }));
+  fireEvent.click(a.getByRole('button', { name: 'Query a options' }));
+  const alias = a.getByRole('textbox', { name: 'Legend alias for a' });
+  expect(alias).toHaveAttribute('maxlength', '64');
+  fireEvent.change(alias, { target: { value: '平均负载 (CPU)' } });
+  const mode = a.getByRole('combobox', { name: 'a Telemetry source' });
+  const weighting = a.getByRole('checkbox', { name: /Automatically weight/ });
+  expect(weighting).toBeChecked();
+  fireEvent.mouseDown(mode);
+  fireEvent.click(await screen.findByText('Combined telemetry'));
+  expect(weighting).toBeDisabled();
+  expect(weighting).not.toBeChecked();
+  fireEvent.click(a.getByRole('button', { name: 'Query a options' }));
+  expect(a.getByText(/平均负载.*Combined telemetry/)).toBeVisible();
+  fireEvent.click(b.getByRole('button', { name: 'Query b options' }));
+  expect(b.getByRole('textbox', { name: 'Legend alias for b' })).toHaveValue('Memory');
+  expect(b.getByText('Native telemetry')).toBeVisible();
+  fireEvent.click(a.getByRole('button', { name: 'Query a options' }));
+  fireEvent.mouseDown(mode);
+  fireEvent.click((await screen.findAllByText('Native telemetry')).find(node => node.closest('.ant-select-item'))!);
+  expect(weighting).toBeEnabled();
+  expect(weighting).toBeChecked();
+});

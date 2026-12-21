@@ -112,6 +112,7 @@ export {
   updateMetricQueryRow,
   nextMetricReference,
   METRIC_ROLLUP_INTERVALS,
+  METRIC_ALIAS_LIMIT,
   metricTemporalControl,
   metricOutputStep,
   validateMetricPlan,

@@ -168,3 +168,46 @@ test('a new session survives an applied query and stays local to its operator wo
   await page.reload();
   await expect(visits).toHaveCount(2);
 });
+
+test('metric row options survive submit and reload without leaking to a second row', async ({ page }) => {
+  const chart = await openMetric(page);
+  const a = page.getByRole('group', { name: 'Query a', exact: true });
+  const options = button(a, 'Query a options');
+  await options.press('Enter');
+  const alias = a.getByRole('textbox', { name: 'Legend alias for a' });
+  const label = '水位变化 · Harbor level';
+  await alias.fill(label);
+  const mode = a.getByRole('combobox', { name: 'a Telemetry source' });
+  await mode.press('ArrowDown');
+  await mode.press('ArrowDown');
+  await mode.press('Enter');
+  await expect(a.getByRole('checkbox', { name: /Automatically weight/ })).toBeDisabled();
+  await page.getByRole('button', { name: 'Add query', exact: true }).click();
+  const b = page.getByRole('group', { name: 'Query b', exact: true });
+  const metric = b.locator('input[data-metric-plan-ref]');
+  await metric.fill('test_water_level');
+  await metric.press('Escape');
+  const received = page.waitForResponse(
+    r => r.url().includes('/metrics/console?') && r.url().includes('semantic_mode=combined')
+  );
+  await page.getByRole('button', { name: 'Query', exact: true }).click();
+  expect((await received).ok()).toBeTruthy();
+  await expect(chart).toBeVisible();
+  const plan = JSON.parse(new URL(page.url()).searchParams.get('metricPlan')!);
+  expect(plan.queries[0]).toMatchObject({ alias: label, semantic_mode: 'combined' });
+  expect(plan.queries[1].alias).toBeUndefined();
+  expect(plan.queries[1].semantic_mode).toBeUndefined();
+  await page.reload();
+  await expect(chart).toBeVisible();
+  await expect(a.locator('[data-metric-advanced-summary]')).toContainText(label);
+  await options.press('Enter');
+  await expect(alias).toHaveValue(label);
+  await expect(a.getByText('Combined telemetry', { exact: true })).toBeVisible();
+  await button(b, 'Query b options').press('Enter');
+  await expect(b.getByRole('textbox', { name: 'Legend alias for b' })).toHaveValue('');
+  await expect(b.getByText('Native telemetry', { exact: true })).toBeVisible();
+  for (const width of [1331, 390]) {
+    await resize(page, width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  }
+});
