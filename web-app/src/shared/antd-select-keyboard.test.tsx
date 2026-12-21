@@ -72,3 +72,23 @@ it('still opens on the saved option without a move and restores it after Escape'
   expect(active()).toBe('combined');
   expect(change).not.toHaveBeenCalled();
 });
+
+it.each([true, false])('respects a newer focus target after choosing an option (move focus: %s)', moved => {
+  const { change } = open();
+  runDeferredSelection();
+  const field = screen.getByRole('combobox');
+  const next = document.createElement('button');
+  document.body.append(next);
+  try {
+    const choice = screen.getByText('Combined');
+    fireEvent.mouseDown(choice);
+    fireEvent.click(choice);
+    expect(change).toHaveBeenCalledWith('combined', options[2]);
+    if (moved) next.focus();
+    runDeferredSelection();
+    expect(moved ? next : field).toHaveFocus();
+    expect(field).toHaveAttribute('aria-expanded', 'false');
+  } finally {
+    next.remove();
+  }
+});

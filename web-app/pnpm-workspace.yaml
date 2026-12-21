@@ -14,7 +14,7 @@
 # limitations under the License.
 
 patchedDependencies:
-  # A late initial scroll can reset keyboard navigation before Enter.
+  # Do not let delayed selection or focus callbacks override the next user action.
   'rc-select@14.16.8': patches/rc-select@14.16.8.patch
   '@perses-dev/gauge-chart-plugin@0.13.0': patches/@perses-dev__gauge-chart-plugin@0.13.0.patch
   '@perses-dev/table-plugin@0.13.0': patches/@perses-dev__table-plugin@0.13.0.patch
