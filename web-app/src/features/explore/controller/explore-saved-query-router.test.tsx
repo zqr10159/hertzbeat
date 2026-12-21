@@ -417,6 +417,20 @@ it('blocks a legacy reference join URL without silently querying all logs', asyn
   expect(within(await viewsRail()).getByRole('button', { name: i18n.t('exploreSaved.saveAs') })).toBeDisabled();
 });
 
+it.each([
+  { route: '/explore?signal=logs&savedView=indirect', payload: null },
+  { route: '/explore?signal=logs&query=checkout', payload: '{"createdAt":1234}' },
+  { route: '/explore?signal=logs', payload: '{"version":2,"query":{"signal":"logs"}}' }
+])('never loads an unscoped list when a saved view is unavailable ($route)', async record => {
+  records = [{ ...record, signal: 'logs', viewKey: 'unavailable', label: 'Invalid conditions' }];
+  renderWorkspace('/explore?signal=logs&savedView=unavailable#saved-queries');
+  const rail = await viewsRail();
+  expect(await within(rail).findByRole('button', { name: 'Invalid conditions' })).toBeDisabled();
+  expect(await screen.findByText(i18n.t('exploreSaved.activeUnavailable'))).toBeInTheDocument();
+  expect(api.loadHistory).not.toHaveBeenCalled();
+  expect(api.saveQueryRecord).not.toHaveBeenCalled();
+});
+
 it('keeps unconvertible originals inspectable while another signal catalog fails', async () => {
   const original: SavedQueryRecord = {
     id: 4,
@@ -437,7 +451,7 @@ it('keeps unconvertible originals inspectable while another signal catalog fails
   renderWorkspace('/explore?signal=logs&savedView=legacy-unknown#saved-queries');
   const rail = await viewsRail();
   expect(await within(rail).findByRole('button', { name: 'Legacy original' })).toBeDisabled();
-  expect(within(rail).getByText(i18n.t('exploreSaved.reasons.legacyUnsupported'))).toBeVisible();
+  expect(within(rail).getByText(i18n.t('exploreSaved.reasons.invalidPayload'))).toBeVisible();
   expect(within(rail).getByRole('button', { name: i18n.t('exploreSaved.saveChanges') })).toBeDisabled();
   expect(within(rail).getByText(i18n.t('exploreSaved.activeUnavailable'))).toBeInTheDocument();
   fireEvent.click(within(rail).getByRole('button', { name: i18n.t('exploreSaved.inspect') }));

@@ -6474,7 +6474,6 @@
       "invalidPayload": "原始内容无效或格式未知。",
       "unsupportedVersion": "不支持此已保存查询版本。",
       "invalidQuery": "无法安全恢复保存的条件或时间模式。",
-      "legacyUnsupported": "部分旧条件无法在保持查询含义的情况下转换，原始记录已保留。",
       "retiredReferenceJoin": "此保存查询使用了不再支持的参考表关联，未打开或运行。"
     },
     "revisionConflict": "此查询已在其他位置修改或删除。草稿已保留，请重新加载最新版本或另存副本。"

@@ -6474,7 +6474,6 @@
       "invalidPayload": "The original payload is invalid or has an unknown format.",
       "unsupportedVersion": "This saved-query version is not supported.",
       "invalidQuery": "The saved conditions or time mode cannot be restored safely.",
-      "legacyUnsupported": "Some legacy conditions cannot be converted without changing the query. The original is retained.",
       "retiredReferenceJoin": "This saved query uses a reference table join that is no longer supported. It was not opened or run."
     },
     "revisionConflict": "This query was changed or deleted elsewhere. Your draft is kept. Reload the latest version or save a copy."

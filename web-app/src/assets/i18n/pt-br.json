@@ -6474,7 +6474,6 @@
       "invalidPayload": "O conteúdo original é inválido ou tem formato desconhecido.",
       "unsupportedVersion": "Esta versão de consulta salva não é compatível.",
       "invalidQuery": "As condições ou o modo de tempo salvos não podem ser restaurados com segurança.",
-      "legacyUnsupported": "Algumas condições antigas não podem ser convertidas sem alterar a consulta. O original foi mantido.",
       "retiredReferenceJoin": "Esta consulta salva usa uma associação com tabela de referência que não é mais compatível. Ela não foi aberta nem executada."
     },
     "revisionConflict": "Esta consulta foi alterada ou excluída em outro lugar. O rascunho foi mantido. Recarregue a versão atual ou salve uma cópia."

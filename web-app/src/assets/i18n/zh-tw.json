@@ -6474,7 +6474,6 @@
       "invalidPayload": "原始內容無效或格式未知。",
       "unsupportedVersion": "不支援此已儲存查詢版本。",
       "invalidQuery": "無法安全還原儲存的條件或時間模式。",
-      "legacyUnsupported": "部分舊條件無法在保持查詢含義的情況下轉換，原始記錄已保留。",
       "retiredReferenceJoin": "此已儲存查詢使用已不再支援的參考表關聯，未開啟或執行。"
     },
     "revisionConflict": "此查詢已在其他位置修改或刪除。草稿已保留，請重新載入最新版本或另存副本。"
