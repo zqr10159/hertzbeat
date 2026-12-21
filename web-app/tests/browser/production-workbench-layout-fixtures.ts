@@ -172,7 +172,7 @@ function traceInvestigation(
 ) {
   return {
     traceId: selectedTraceId,
-    selectedSpanId,
+    selectedSpanId: selectedSpanId ?? detail.rootSpanId,
     window: { start: window.from, end: window.to },
     gantt: { state: 'ready', reason: 'observed', source: 'greptime_traces', detail },
     sameTraceLogs: { state: 'empty', reason: 'no_data', source: 'greptime_logs', truncated: false, logs: [] },
