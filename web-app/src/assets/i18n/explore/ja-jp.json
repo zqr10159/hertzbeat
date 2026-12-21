@@ -196,10 +196,12 @@
       "focusTrace": "トレースにフォーカス",
       "openTraceById": "トレース ID で表示"
     },
+    "errorDetail": "エラー詳細",
     "logPreview": {
       "truncated": "{{count}} 件のログでは属性値を最大 4,096 文字まで表示しています。ログを開くと完全な値を確認できます：{{fields}}。"
     },
     "trace": {
+      "inspectError": "エラー詳細を表示 · {{span}}",
       "invalidTraceId": "0 以外の桁を含む 32 桁の小文字の 16 進数で Trace ID を入力してください。",
       "invalidSpanId": "0 以外の桁を含む 16 桁の小文字の 16 進数で Span ID を入力してください。",
       "missingTrace": "この時間範囲にこのトレースのスパンは見つかりませんでした。",
@@ -217,6 +219,8 @@
       "previousSpan": "前のスパン",
       "nextSpan": "次のスパン",
       "copySpan": "スパンJSONをコピー",
+      "expandInspector": "スパンの詳細を拡大",
+      "restoreWaterfall": "ウォーターフォールを表示",
       "closeInspector": "スパン詳細を閉じる",
       "updatingSelection": "選択スパンの証拠を更新中…",
       "timelineOverview": "タイムライン概要",

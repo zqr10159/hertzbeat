@@ -78,6 +78,52 @@ describe('focused Explore investigation presentation', () => {
     expect(screen.getByRole('tabpanel')).toContainElement(screen.getByTestId('perses-logs'));
   });
 
+  it('offers a direct selection for a downstream exception when its ancestor also records the failure', () => {
+    const ready = traceReady();
+    const gantt = ready.perses.gantt;
+    if (gantt?.outcome.state !== 'ready' || !gantt.outcome.data.spans) throw new Error('Expected a waterfall');
+    const root = gantt.outcome.data.spans[0]!;
+    root.statusMessage = 'Request failed';
+    root.spanAttributes = { 'exception.message': 'Downstream request failed' };
+    const spanId = 'cdef0123456789ab';
+    gantt.outcome.data.spans.push({
+      ...root,
+      spanId,
+      parentSpanId: root.spanId,
+      spanName: 'Charge',
+      serviceName: 'payment',
+      statusMessage: null,
+      spanAttributes: { 'exception.message': 'Sample card expired' }
+    });
+    const select = vi.fn();
+    renderTrace(ready, { onSelectSpan: select });
+    fireEvent.click(
+      screen.getByRole('button', { name: i18n.t('exploreInvestigation.trace.inspectError', { span: 'Charge' }) })
+    );
+    expect(select).toHaveBeenCalledExactlyOnceWith(spanId);
+  });
+
+  it('shows a reported status only for a failed span and preserves inspector selection on expand', () => {
+    const ready = traceReady();
+    const outcome = ready.perses.gantt?.outcome;
+    if (outcome?.state !== 'ready' || !outcome.data.spans) throw new Error('Expected ready fixture');
+    const span = outcome.data.spans[0]!;
+    span.statusMessage = 'Request deadline exceeded';
+    renderTrace(ready);
+    const inspector = screen.getByRole('region', { name: i18n.t('exploreInvestigation.trace.spanInspector') });
+    const message = within(inspector).getByLabelText(i18n.t('exploreInvestigation.errorDetail'));
+    expect(message).toHaveTextContent('Request deadline exceeded');
+    const action = within(inspector).getByRole('button', {
+      name: i18n.t('exploreInvestigation.trace.expandInspector')
+    });
+    fireEvent.click(action);
+    expect(action).toHaveAttribute('aria-pressed', 'true');
+    expect(action).toHaveAccessibleName(i18n.t('exploreInvestigation.trace.restoreWaterfall'));
+    fireEvent.click(action);
+    expect(action).toHaveAttribute('aria-pressed', 'false');
+    expect(message).toBeInTheDocument();
+  });
+
   it('TR02 13/14: local stats controls preserve the mounted waterfall and selected span without network work', () => {
     const ready = traceReady();
     const select = vi.fn();

@@ -196,10 +196,12 @@
       "focusTrace": "聚焦链路",
       "openTraceById": "按链路 ID 查看"
     },
+    "errorDetail": "失败详情",
     "logPreview": {
       "truncated": "以下 {{count}} 条日志的属性值最多展示前 4,096 个字符。打开日志可查看完整值：{{fields}}。"
     },
     "trace": {
+      "inspectError": "定位错误详情 · {{span}}",
       "invalidTraceId": "请输入 32 位小写十六进制的 Trace ID，且不能全为 0。",
       "invalidSpanId": "请输入 16 位小写十六进制的 Span ID，且不能全为 0。",
       "missingTrace": "在所选时间窗口内未找到该链路的跨度。",
@@ -217,6 +219,8 @@
       "previousSpan": "上一个 Span",
       "nextSpan": "下一个 Span",
       "copySpan": "复制 Span JSON",
+      "expandInspector": "展开 Span 详情",
+      "restoreWaterfall": "显示瀑布图",
       "closeInspector": "关闭 Span 详情",
       "updatingSelection": "正在更新所选 Span 的证据…",
       "timelineOverview": "时间线概览",

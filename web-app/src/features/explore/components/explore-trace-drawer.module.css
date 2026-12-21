@@ -23,6 +23,10 @@
   container-type: inline-size;
 }
 
+.drawer :global([data-trace-waterfall] > div:has([data-inspector-wide='true'])) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .drawer :global([data-trace-waterfall] > div) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(360px, 0.58fr);

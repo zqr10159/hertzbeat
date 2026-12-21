@@ -196,10 +196,12 @@
       "focusTrace": "Focus trace",
       "openTraceById": "View trace by ID"
     },
+    "errorDetail": "Error detail",
     "logPreview": {
       "truncated": "Attribute values for {{count}} log(s) show up to the first 4,096 characters. Open the log to view the full values: {{fields}}."
     },
     "trace": {
+      "inspectError": "Inspect error detail · {{span}}",
       "invalidTraceId": "Enter a nonzero Trace ID with 32 lowercase hexadecimal characters.",
       "invalidSpanId": "Enter a nonzero Span ID with 16 lowercase hexadecimal characters.",
       "missingTrace": "No spans for this trace were found in this window.",
@@ -217,6 +219,8 @@
       "previousSpan": "Previous span",
       "nextSpan": "Next span",
       "copySpan": "Copy span JSON",
+      "expandInspector": "Expand span details",
+      "restoreWaterfall": "Show waterfall",
       "closeInspector": "Close span inspector",
       "updatingSelection": "Updating selected-span evidence…",
       "timelineOverview": "Timeline overview",

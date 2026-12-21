@@ -26,7 +26,9 @@ import {
 } from '@/platform/perses';
 import type { InvestigationPersesResults } from '../model/explore-investigation-contract';
 import { investigationDurationNanoToMillis } from '../model/explore-investigation-model';
-import { InvestigationSpanInspector, SpanAttributeDetails } from './explore-investigation-span-inspector';
+import { InvestigationSpanInspector } from './explore-investigation-span-inspector';
+import { TraceErrorAction } from './explore-trace-error-action';
+import { SpanAttributeDetails } from './explore-span-attribute-details';
 import { LOADED_SPAN_LIMIT } from '../model/trace-operation-statistics';
 import { formatTraceDuration } from './trace-display';
 import styles from './explore-investigation-trace.module.css';
@@ -58,6 +60,7 @@ export function InvestigationTracePrimary(props: Props) {
       data-trace-waterfall
       style={{ '--trace-row-count': spans.length } as CSSProperties}
     >
+      <TraceErrorAction spans={spans} onSelect={select} />
       <div className={styles.tracePrimary}>
         <HertzBeatTracingGanttChartResult
           className={styles.ganttRuntime}
@@ -178,10 +181,11 @@ function useInspectorControls(props: Props) {
     const fallback = container.current?.querySelector<HTMLElement>(`[data-span-trigger="${props.selectedSpanId}"]`);
     (trigger.current?.isConnected ? trigger.current : fallback)?.focus();
   }, [open, props.selectedSpanId]);
-  const select = (spanId: string | undefined) => {
+  const select = (spanId: string | undefined, action?: HTMLElement) => {
     if (!spanId) return;
-    if (document.activeElement instanceof HTMLElement && document.activeElement.hasAttribute('data-span-trigger')) {
-      trigger.current = document.activeElement;
+    const target = action ?? document.activeElement;
+    if (target instanceof HTMLElement && (action || target.hasAttribute('data-span-trigger'))) {
+      trigger.current = target;
       setFocusRevision(value => value + 1);
     }
     setOpen(true);

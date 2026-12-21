@@ -196,10 +196,12 @@
       "focusTrace": "聚焦追蹤",
       "openTraceById": "依追蹤 ID 查看"
     },
+    "errorDetail": "失敗詳情",
     "logPreview": {
       "truncated": "以下 {{count}} 筆日誌的屬性值最多顯示前 4,096 個字元。開啟日誌可查看完整值：{{fields}}。"
     },
     "trace": {
+      "inspectError": "定位錯誤詳情 · {{span}}",
       "invalidTraceId": "請輸入 32 位小寫十六進位的 Trace ID，且不能全為 0。",
       "invalidSpanId": "請輸入 16 位小寫十六進位的 Span ID，且不能全為 0。",
       "missingTrace": "在所選時間範圍內找不到此追蹤的跨度。",
@@ -217,6 +219,8 @@
       "previousSpan": "上一個 Span",
       "nextSpan": "下一個 Span",
       "copySpan": "複製 Span JSON",
+      "expandInspector": "展開 Span 詳情",
+      "restoreWaterfall": "顯示瀑布圖",
       "closeInspector": "關閉 Span 詳情",
       "updatingSelection": "正在更新所選 Span 的證據…",
       "timelineOverview": "時間線概覽",

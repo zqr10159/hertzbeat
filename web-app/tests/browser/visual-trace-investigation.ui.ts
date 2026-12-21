@@ -78,3 +78,34 @@ test('shows per-span HTTP and database evidence without clipping the two longest
     }
   }
 });
+
+for (const locale of ['en-US', 'zh-CN']) {
+  test('opens the failed span directly and returns focus in ' + locale, async ({ page }) => {
+    const gantt = await openTrace(page, traceId, locale);
+    const jump = page.getByRole('button', { name: /^(Inspect error detail|定位错误详情)/u });
+    const inspector = page.locator('[data-trace-inspector-focus]');
+    for (const width of [1331, 900, 390]) {
+      await page.setViewportSize({ width, height: 901 });
+      await jump.press('Enter');
+      await expect(inspector).toBeFocused();
+      await expect(inspector.locator('header')).toBeInViewport({ ratio: 0.9 });
+      await expect(inspector.locator('[data-span-error-evidence]')).toBeInViewport({ ratio: 0.9 });
+      const overflow = await inspector.evaluate(el => {
+        const body = el.closest('.ant-drawer-body')!;
+        return body.scrollWidth - body.clientWidth;
+      });
+      expect(overflow).toBeLessThanOrEqual(1);
+      await expect(inspector.locator('[data-span-error-evidence]')).toContainText('Controlled payment timeout');
+      await expect(inspector.locator('header')).toContainText('checkout/payment rejection');
+      await expect(page).toHaveURL(/[?&]spanId=1000000000000008(?:&|$)/);
+      await inspector.getByRole('button', { name: /Expand span details|展开 Span 详情/ }).press('Enter');
+      await expect(gantt).toBeHidden();
+      await inspector.getByRole('button', { name: /Show waterfall|显示瀑布图/ }).press('Enter');
+      await expect(gantt).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(inspector).toBeHidden();
+      await expect(jump).toBeFocused();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    }
+  });
+}
