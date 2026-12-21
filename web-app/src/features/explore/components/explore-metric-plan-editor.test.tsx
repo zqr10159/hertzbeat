@@ -305,3 +305,32 @@ it('edits an alias and telemetry mode for just the selected query and retains it
   expect(weighting).toBeEnabled();
   expect(weighting).toBeChecked();
 });
+
+it('offers every metric function and applies a rolling window without losing the formula alias', async () => {
+  render(
+    <Harness
+      initial={{
+        version: 1,
+        queries: [{ refId: 'a', metric: 'cpu' }],
+        formulas: [{ id: 'f1', expression: 'a + 3', alias: 'Latency' }]
+      }}
+    />
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Add function to formula f1' }));
+  const menu = await screen.findByRole('menu');
+  const options = Array.from(menu.querySelectorAll('code'), item => item.textContent);
+  expect(options).toHaveLength(63);
+  expect(options.sort()).toEqual(Object.keys(zh.explore.metricComposition.functions).sort());
+  expect(screen.getByRole('menuitem', { name: /^anomalies/ })).toHaveAttribute('aria-disabled', 'true');
+  fireEvent.click(screen.getByRole('menuitem', { name: /rollingavg_29/ }));
+  const expression = screen.getByLabelText('Formula f1');
+  expect(expression).toHaveValue('rollingavg_29(a + 3)');
+  expect(expression).toHaveFocus();
+  const alias = screen.getByRole('textbox', { name: 'Legend alias for f1' });
+  expect(alias).toHaveValue('Latency');
+  expect(alias).toHaveAttribute('maxlength', '64');
+  fireEvent.change(alias, { target: { value: 'Latency mean' } });
+  expect(alias).toHaveValue('Latency mean');
+  expect(expression).toHaveValue('rollingavg_29(a + 3)');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});

@@ -115,6 +115,8 @@ export {
 } from './metrics/metric-fields';
 export { compositionSeries, type MetricSourceResult, type MetricComposition } from './metrics/metric-composition';
 export { evaluateMetricComposition } from './metrics/metric-evaluation';
+export { MetricRollupFields } from './metrics/metric-rollup-fields';
+export { MetricAliasField, MetricAddRowButton } from './metrics/metric-plan-controls';
 export { parseMetricFormula, evaluateMetricFormula } from './metrics/metric-formula';
 export {
   parseMetricPlan,
@@ -123,7 +125,6 @@ export {
   updateMetricQueryRow,
   nextMetricReference,
   METRIC_ROLLUP_INTERVALS,
-  METRIC_ALIAS_LIMIT,
   metricTemporalControl,
   metricOutputStep,
   validateMetricPlan,

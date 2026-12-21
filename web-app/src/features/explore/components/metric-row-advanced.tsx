@@ -18,9 +18,13 @@
 import { useId, useState } from 'react';
 import { Button, Checkbox, Input, Select } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { METRIC_ALIAS_LIMIT, METRIC_TIME_SHIFT_OPTIONS, type MetricQueryRow } from '@/platform/perses';
+import {
+  MetricAliasField,
+  MetricRollupFields,
+  METRIC_TIME_SHIFT_OPTIONS,
+  type MetricQueryRow
+} from '@/platform/perses';
 import { METRIC_TEMPORAL_AGGREGATIONS } from '../model/explore-parity-filter-model';
-import { MetricRollupFields } from './metric-row-rollup-fields';
 import { MetricRowHints } from './metric-row-query-help';
 import { metricAdvancedSummary } from './metric-query-summary';
 import styles from './explore-metric-plan-editor.module.css';
@@ -68,15 +72,7 @@ function MetricAdvancedFields({ row, update }: RowFields) {
   const { t } = useTranslation();
   return (
     <div className={styles.options}>
-      <label>
-        <span>{t('explore.metricComposition.legendAlias')}</span>
-        <Input
-          aria-label={t('explore.metricComposition.aliasFor', { ref: row.refId })}
-          maxLength={METRIC_ALIAS_LIMIT}
-          value={row.alias ?? ''}
-          onChange={event => update({ alias: event.target.value || undefined })}
-        />
-      </label>
+      <MetricAliasField reference={row.refId} value={row.alias} onChange={alias => update({ alias })} />
       <MetricTelemetryFields row={row} update={update} />
       <label>
         <span>{t('exploreMetric.temporalAggregation')}</span>
