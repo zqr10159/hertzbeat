@@ -30,7 +30,7 @@ export function catalogObservationPlan(
   fallback: { from: number; to: number }
 ) {
   const { type, status, owner, source, lifecycle, tier, system, search, environment } = query;
-  if ((type && type !== 'service') || status || owner || source || lifecycle || tier || system)
+  if ((type && type !== 'service') || [status, owner, source, lifecycle, tier, system].some(Boolean))
     return { kind: 'hidden' } as const;
   const time = catalogTime(params);
   const window = hasExactTimeWindowFields(time) ? parseExactTimeWindow(time) : fallback;

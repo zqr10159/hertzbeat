@@ -139,7 +139,7 @@ function serviceRecordPath(query: ServicesQuery) {
   const timeZone = query.timeZone ?? 'UTC';
   const record = buildEntityDetailPath(Number(query.entityId), buildServicesPath({ ...query, timeZone }));
   const scope = new URLSearchParams({ start: String(query.start), end: String(query.end), timeZone });
-  return record + '&' + scope;
+  return record + '&' + scope.toString();
 }
 
 function selectedServiceQuery(query: ServicesQuery, id?: number): ServicesQuery {

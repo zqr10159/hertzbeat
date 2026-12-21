@@ -113,11 +113,11 @@ export type EntityListViewActions = {
 export type EntityFilterKey = Exclude<keyof EntityQuery, 'search' | 'sort' | 'order' | 'pageIndex' | 'pageSize'>;
 
 export function buildEntityDetailPath(id: number, query: EntityQuery, params = new URLSearchParams()) {
-  const returnTo = entityRoutePaths.list + '?' + writeCatalogQuery(params, query);
+  const returnTo = entityRoutePaths.list + '?' + writeCatalogQuery(params, query).toString();
   const detail = entityRoutePaths.detail.replace(':entityId', String(id));
   const search = catalogTime(params);
   search.set('returnTo', returnTo);
-  return detail + '?' + search;
+  return detail + '?' + search.toString();
 }
 
 function safeLogRecordReturnPath(value: string, params: URLSearchParams) {

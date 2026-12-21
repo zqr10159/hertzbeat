@@ -148,7 +148,7 @@ describe('useEntityListController', () => {
         observedPage: '3',
         token: 'ignored'
       });
-      const routed = renderController('/entities?' + params);
+      const routed = renderController('/entities?' + params.toString());
       await waitFor(() => expect(routed.current().state.evidence.kind).toBe('ready'));
       act(() => routed.current().actions.open(7));
       await waitFor(() => expect(routed.router.state.location.pathname).toBe('/entities/7'));

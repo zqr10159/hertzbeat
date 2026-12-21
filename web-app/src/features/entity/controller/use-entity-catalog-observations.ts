@@ -59,7 +59,7 @@ function useDirectory(query: EntityQuery) {
     read,
     pageIndex,
     admin: session?.roles.includes('ADMIN') === true,
-    returnTo: entityRoutePaths.list + '?' + active,
+    returnTo: entityRoutePaths.list + '?' + active.toString(),
     changePage: (page: number) => {
       const next = new URLSearchParams(active);
       if (page > 1) next.set('observedPage', String(page - 1));
@@ -90,7 +90,7 @@ function observationState({
 export function useEntityCatalogObservations(query: EntityQuery) {
   const client = useQueryClient();
   const directory = useDirectory(query);
-  const { plan, read, workspaceId, admin, returnTo, changePage, reset, pageIndex, refresh } = directory;
+  const { plan, read, workspaceId, admin, refresh } = directory;
   const kind = observationState(directory);
   const page: ServiceDirectoryPage | undefined = kind === 'ready' ? read.data : undefined;
   const request = plan.kind === 'ready' ? plan : undefined;
@@ -104,6 +104,18 @@ export function useEntityCatalogObservations(query: EntityQuery) {
       void client.invalidateQueries({ queryKey: topologyQueryKeys.all });
     }
   });
+  const view = catalogView(directory, kind, registration, page);
+  return { view, refresh, refreshing: read.isFetching };
+}
+
+function catalogView(
+  directory: ReturnType<typeof useDirectory>,
+  kind: CatalogObservationView['kind'],
+  registration: CatalogObservationView['registration'],
+  page: ServiceDirectoryPage | undefined
+) {
+  const { plan, returnTo, changePage, reset, pageIndex } = directory;
+  const request = plan.kind === 'ready' ? plan : undefined;
   const view: CatalogObservationView | undefined =
     plan.kind === 'hidden'
       ? undefined
@@ -120,5 +132,5 @@ export function useEntityCatalogObservations(query: EntityQuery) {
           rows: request && page ? page.content.map(row => catalogObservationRow(row, request, returnTo)) : [],
           total: page?.totalElements ?? 0
         };
-  return { view, refresh, refreshing: read.isFetching };
+  return view;
 }

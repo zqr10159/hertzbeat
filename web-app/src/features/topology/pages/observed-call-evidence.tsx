@@ -15,9 +15,8 @@
  * limitations under the License.
  */
 
-import { useTranslation } from 'react-i18next';
 import { serviceDeploymentLink } from '../model/topology-navigation-model';
-import { MapNavigationLink } from '../components/map-navigation-link';
+import { DeploymentLink } from '../components/map-navigation-link';
 import { ObservedServiceContext, type ServiceSettingsRequest } from './observed-service-context';
 import type { CallEvidence } from '../components/topology-inspector-elements';
 import { serviceCallSource } from '../model/topology-service-source';
@@ -45,12 +44,3 @@ export const callEvidenceFor =
       </>
     );
   };
-
-function DeploymentLink({ link }: { link: ReturnType<typeof serviceDeploymentLink> }) {
-  const { t } = useTranslation();
-  return link ? (
-    <MapNavigationLink to={link.path} state={link.state}>
-      {t('serviceMap.openDeployment')}
-    </MapNavigationLink>
-  ) : null;
-}

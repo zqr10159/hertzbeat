@@ -122,9 +122,7 @@ function serviceRouteWindow(params: URLSearchParams): Pick<ServicesQuery, 'pageI
   if (page && /^[1-9]\d*$/u.test(page) && Number(page) <= 2_147_483_647) result.pageIndex = Number(page);
   for (const key of ['start', 'end'] as const) {
     if (!params.has(key)) continue;
-    const [value, ...rest] = params.getAll(key);
-    result[key] =
-      value && !rest.length && /^[1-9]\d*$/u.test(value) && Number.isSafeInteger(Number(value)) ? Number(value) : NaN;
+    result[key] = serviceTimeBound(params.getAll(key));
   }
   if (params.has('timeZone')) {
     const [zone, ...rest] = params.getAll('timeZone');
@@ -208,4 +206,10 @@ export function canonicalServicesReturnPath(value: string | null | undefined) {
   if (query.entityId != null && !/^[1-9]\d*$/u.test(query.entityId)) return undefined;
   const canonical = buildServicesPath(query);
   return canonical === value ? canonical : undefined;
+}
+
+function serviceTimeBound([value, ...rest]: string[]) {
+  return value && !rest.length && /^[1-9]\d*$/u.test(value) && Number.isSafeInteger(Number(value))
+    ? Number(value)
+    : NaN;
 }

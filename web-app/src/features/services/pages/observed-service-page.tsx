@@ -39,11 +39,6 @@ import observed from '../components/observed-service.module.css';
 export function ObservedServicePage({ query, RuntimeMetrics }: { query: ServicesQuery } & ServiceRuntimeSlot) {
   const { t } = useTranslation();
   const { read, workspaceId, window } = useObservedService(query);
-  const origin = observedServiceOrigin(query, useCatalogLocation().state);
-  const directory = buildServicesPath({
-    environmentFilter: query.environment,
-    ...(window ? { start: window.from, end: window.to, timeZone: query.timeZone } : {})
-  });
   return (
     <div className={styles.pageInset}>
       <OperationalPage mode="workspace" inset="compact">
@@ -52,7 +47,7 @@ export function ObservedServicePage({ query, RuntimeMetrics }: { query: Services
           description={
             window && formatShortLocalTimeRange(window.from, window.to, { timeZone: query.timeZone ?? 'UTC' })
           }
-          actions={<Link to={origin?.path ?? directory}>{t(origin?.label ?? 'services.directory')}</Link>}
+          actions={<ServiceReturn query={query} window={window} />}
         />
         {!window ? (
           <OperationalStatePanel kind="error" title={t('services.invalidWindow')} />
@@ -125,4 +120,20 @@ function Observation({
       <ServiceCostSection {...evidence} />
     </div>
   );
+}
+
+function ServiceReturn({
+  query,
+  window
+}: {
+  query: ServicesQuery;
+  window: ReturnType<typeof useObservedService>['window'];
+}) {
+  const { t } = useTranslation();
+  const origin = observedServiceOrigin(query, useCatalogLocation().state);
+  const directory = buildServicesPath({
+    environmentFilter: query.environment,
+    ...(window ? { start: window.from, end: window.to, timeZone: query.timeZone } : {})
+  });
+  return <Link to={origin?.path ?? directory}>{t(origin?.label ?? 'services.directory')}</Link>;
 }

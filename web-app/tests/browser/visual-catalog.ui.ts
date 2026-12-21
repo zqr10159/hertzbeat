@@ -40,7 +40,7 @@ test('observed service intake prefills the real form and returns to its exact de
     end: '1796639400000',
     timeZone: 'Asia/Seoul'
   });
-  await page.goto('/entities/7?' + deployment);
+  await page.goto('/entities/7?' + deployment.toString());
   const link = page.getByRole('main').getByRole('link', { name: 'Connect telemetry' });
   await link.click();
   await expect(page).toHaveURL(/from=catalog/u);

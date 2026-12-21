@@ -134,12 +134,14 @@ export function observedServiceOrigin(query: ServicesQuery, origin?: ServiceOrig
     const parent = parseServicesQuery(new URLSearchParams(origin.serviceListSearch));
     if (path && !parent.observed && sameWindow(parent, query)) return { path, label: 'common.back' };
   }
-  if (origin?.serviceMapSearch) {
-    const path = safeTopologyContext(applicationRoutePaths.topology + origin.serviceMapSearch);
-    const params = new URLSearchParams(origin.serviceMapSearch);
-    if (path && params.get('sourceKind') === 'otlp-trace-call' && sameWindow(parseServicesQuery(params), query))
-      return { path, label: 'signalDashboard.kinds.HertzBeatServiceMap' };
-  }
+  if (origin?.serviceMapSearch) return mapOrigin(origin.serviceMapSearch, query);
+}
+
+function mapOrigin(search: string, query: ServicesQuery) {
+  const path = safeTopologyContext(applicationRoutePaths.topology + search);
+  const params = new URLSearchParams(search);
+  if (path && params.get('sourceKind') === 'otlp-trace-call' && sameWindow(parseServicesQuery(params), query))
+    return { path, label: 'signalDashboard.kinds.HertzBeatServiceMap' };
 }
 
 function sameWindow(parent: ServicesQuery, query: ServicesQuery) {

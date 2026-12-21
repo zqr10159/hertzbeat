@@ -123,7 +123,7 @@ describe('services query controller boundaries', () => {
     expect(loadEntityRedSignal).not.toHaveBeenCalled();
   });
 
-  it('never issues a ranking request for invalid windows, even on explicit refresh', async () => {
+  it('never issues a ranking request for invalid windows, even on explicit refresh', () => {
     const { result } = renderHook(useServicesController, { wrapper: wrapper(base + '&start=1') });
     expect(result.current.state.validWindow).toBe(false);
     act(() => result.current.actions.refresh());

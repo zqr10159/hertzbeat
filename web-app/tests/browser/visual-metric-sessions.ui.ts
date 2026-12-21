@@ -193,10 +193,10 @@ test('metric row options survive submit and reload without leaking to a second r
   await page.getByRole('button', { name: 'Query', exact: true }).click();
   expect((await received).ok()).toBeTruthy();
   await expect(chart).toBeVisible();
-  const plan = JSON.parse(new URL(page.url()).searchParams.get('metricPlan')!);
-  expect(plan.queries[0]).toMatchObject({ alias: label, semantic_mode: 'combined' });
-  expect(plan.queries[1].alias).toBeUndefined();
-  expect(plan.queries[1].semantic_mode).toBeUndefined();
+  const plan: unknown = JSON.parse(new URL(page.url()).searchParams.get('metricPlan')!);
+  expect(plan).toMatchObject({ queries: [{ alias: label, semantic_mode: 'combined' }, expect.any(Object)] });
+  expect(plan).not.toHaveProperty('queries.1.alias');
+  expect(plan).not.toHaveProperty('queries.1.semantic_mode');
   await page.reload();
   await expect(chart).toBeVisible();
   await expect(a.locator('[data-metric-advanced-summary]')).toContainText(label);

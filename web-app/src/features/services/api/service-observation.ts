@@ -78,15 +78,7 @@ type DirectoryScope = {
 
 export async function loadServiceDirectory(scope: DirectoryScope, workspaceId: string, signal?: AbortSignal) {
   const { start, end, search, environment, pageIndex } = scope;
-  if (
-    !servicesExactWindow({ start, end }) ||
-    !workspaceId ||
-    !Number.isInteger(pageIndex) ||
-    pageIndex < 0 ||
-    pageIndex > 2_147_483_647
-  ) {
-    throw new Error('Invalid service directory scope');
-  }
+  validateDirectoryScope(scope, workspaceId);
   const params = new URLSearchParams({
     start: String(start),
     end: String(end),
@@ -122,3 +114,15 @@ export async function loadServiceDirectory(scope: DirectoryScope, workspaceId: s
 }
 
 export type ServiceDirectoryPage = Awaited<ReturnType<typeof loadServiceDirectory>>;
+
+function validateDirectoryScope({ start, end, pageIndex }: DirectoryScope, workspaceId: string) {
+  if (
+    !servicesExactWindow({ start, end }) ||
+    !workspaceId ||
+    !Number.isInteger(pageIndex) ||
+    pageIndex < 0 ||
+    pageIndex > 2_147_483_647
+  ) {
+    throw new Error('Invalid service directory scope');
+  }
+}

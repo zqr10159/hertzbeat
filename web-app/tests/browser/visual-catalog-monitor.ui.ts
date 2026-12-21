@@ -94,7 +94,7 @@ test('a filtered catalog round trip retains its page, service identity and time 
     environment: 'prod',
     pageIndex: '2'
   });
-  await page.goto('/entities?' + search);
+  await page.goto('/entities?' + search.toString());
   const main = page.getByRole('main');
   await main.getByRole('button', { name: 'Checkout', exact: true }).press('Enter');
   const bindings = page.locator('#entity-monitors');

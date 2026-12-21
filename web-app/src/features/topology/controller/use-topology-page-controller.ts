@@ -44,13 +44,9 @@ const invalidQueryKey = ['topology', 'invalid'] as const;
 
 export function useTopologyPageController(options: ControllerOptions = {}): TopologyPageController {
   const navigate = useNavigate();
-  const { session } = useSession();
-  const canSaveDashboard = Boolean(
-    session?.authenticated && session.roles.some(role => role === 'ADMIN' || role === 'USER')
-  );
+  const { viewer, canSaveDashboard } = useTopologyViewer();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
-  const viewer = JSON.stringify([session?.workspaceId, session?.username, session?.roles]);
   const request = useTopologyRequest(params, options, viewer);
   const semanticScope = request?.semanticScope ?? 'invalid';
   const result = useQuery({
@@ -158,4 +154,13 @@ function resolveTopologyEvidence(
   }
   if (failure) return { kind: failure.kind };
   return { kind: 'loading' };
+}
+
+function useTopologyViewer() {
+  const { session } = useSession();
+  const canSaveDashboard = Boolean(
+    session?.authenticated && session.roles.some(role => role === 'ADMIN' || role === 'USER')
+  );
+  const viewer = JSON.stringify([session?.workspaceId, session?.username, session?.roles]);
+  return { viewer, canSaveDashboard };
 }
