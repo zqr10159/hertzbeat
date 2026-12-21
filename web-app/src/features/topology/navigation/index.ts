@@ -23,4 +23,5 @@ export {
 } from '../model/topology-navigation-model';
 export { materializeTopologyInvestigation } from '../model/topology-agent-handoff';
 export { sampleWindow } from './sample-window';
-export { readServiceMapHandoffPath } from './service-map-handoff';
+export { readServiceMapHandoffPath, serviceMapPath } from './service-map-handoff';
+export { serviceCallSource } from '../model/topology-service-source';
