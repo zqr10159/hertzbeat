@@ -119,6 +119,24 @@ describe('TopologyPageView evidence', () => {
     expect(screen.queryByRole('button', { name: i18n.t('topology.evidence.clearScope') })).not.toBeInTheDocument();
   });
 
+  it('can return to the first batch from an empty cursor without clearing the service scope', () => {
+    const changeScope = vi.fn();
+    render(
+      renderContent({
+        state: {
+          ...baseState,
+          query: { depth: 1, sourceKind: serviceCallSource, centerService: 'cart', after: 'cursor' },
+          evidence: { kind: 'empty', scope: 'filtered', presentation: emptyPresentation }
+        },
+        actions: { ...baseActions, changeScope }
+      })
+    );
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('topology.detail.firstBatch') }));
+    expect(changeScope).toHaveBeenCalledWith({ after: undefined });
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('topology.evidence.clearScope') }));
+    expect(changeScope).toHaveBeenCalledWith(clearTopologyScopePatch(serviceCallSource));
+  });
+
   it('clears every invalidating filter from a constrained empty scope through changeScope', () => {
     const changeScope = vi.fn();
     render(

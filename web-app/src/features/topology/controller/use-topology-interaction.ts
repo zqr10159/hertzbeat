@@ -88,8 +88,9 @@ function visibleInteraction(
   presentation: TopologyPresentation | undefined,
   routeSelection: TopologyRouteSelection
 ) {
-  if (stored.scope !== scope || !presentation) return emptyTopologyInteraction();
-  return reconcileTopologyInteraction({ selected: routeSelection, hover: stored.value }, presentation);
+  if (!presentation) return emptyTopologyInteraction();
+  const hover = stored.scope === scope ? stored.value : emptyTopologyInteraction().hover;
+  return reconcileTopologyInteraction({ selected: routeSelection, hover }, presentation);
 }
 
 function selectionFromIdentity(kind: TopologyRouteSelection['kind'], id: string): TopologyRouteSelection {

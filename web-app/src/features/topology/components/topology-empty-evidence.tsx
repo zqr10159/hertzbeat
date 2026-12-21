@@ -22,16 +22,24 @@ import { OperationalStatePanel } from '@/shared/operational-page';
 
 import type { TopologyPageActions } from '../model/topology-page-contract';
 import { ServiceCallEntry } from './service-call-entry';
-import { clearTopologyScopePatch } from '../model/topology-model';
+import { TopologyRelationPagination } from './topology-relation-pagination';
+import { clearTopologyScopePatch, type TopologyQuery } from '../model/topology-model';
 
 type TopologyEmptyEvidenceProps = {
   actions: TopologyPageActions;
   onRefresh: () => void;
   showServiceCalls?: boolean;
+  query: TopologyQuery | undefined;
   scope: 'global' | 'filtered';
 };
 
-export function TopologyEmptyEvidence({ actions, onRefresh, scope, showServiceCalls }: TopologyEmptyEvidenceProps) {
+export function TopologyEmptyEvidence({
+  actions,
+  onRefresh,
+  scope,
+  showServiceCalls,
+  query
+}: TopologyEmptyEvidenceProps) {
   const { t } = useTranslation();
   const filtered = scope === 'filtered';
   return (
@@ -41,9 +49,16 @@ export function TopologyEmptyEvidence({ actions, onRefresh, scope, showServiceCa
       description={t(`topology.evidence.${filtered ? 'emptyFilteredDescription' : 'emptyGlobalDescription'}`)}
       action={
         <Space wrap>
+          {query?.after && (
+            <TopologyRelationPagination query={query} changeScope={actions.changeScope} nextCursor={undefined} />
+          )}
           {showServiceCalls && <ServiceCallEntry changeScope={actions.changeScope} />}
           {filtered ? (
-            <Button size="small" type="primary" onClick={() => actions.changeScope(clearTopologyScopePatch())}>
+            <Button
+              size="small"
+              type="primary"
+              onClick={() => actions.changeScope(clearTopologyScopePatch(query?.sourceKind))}
+            >
               {t('topology.evidence.clearScope')}
             </Button>
           ) : (

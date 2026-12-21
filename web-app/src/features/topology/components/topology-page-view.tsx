@@ -110,6 +110,7 @@ function TopologyEvidence(props: TopologyPageViewProps) {
         {...props}
         showServiceCalls={state.query?.sourceKind !== serviceCallSource}
         scope={state.evidence.scope}
+        query={state.query}
       />
     );
   }
