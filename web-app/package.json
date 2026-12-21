@@ -13,7 +13,7 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b --pretty false",
     "toolchain:check": "node scripts/check-toolchain.mjs && node --test scripts/toolchain-contract.test.mjs scripts/bundle-limits-contract.test.mjs scripts/locale-catalog-plugin.test.mjs scripts/locale-asset-budget.test.mjs",
-    "lint": "eslint . --max-warnings 0",
+    "lint": "node --max-old-space-size=6144 ./node_modules/eslint/bin/eslint.js . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "format:staged": "cd .. && git-format-staged -f 'web-app/node_modules/.bin/prettier --config web-app/.prettierrc.cjs --ignore-path web-app/.prettierignore --ignore-unknown --stdin-filepath \"{}\"' 'web-app/*'",
