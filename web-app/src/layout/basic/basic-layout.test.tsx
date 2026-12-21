@@ -17,7 +17,7 @@
 
 import { Refine } from '@refinedev/core';
 import routerProvider from '@refinedev/react-router';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 
@@ -55,6 +55,7 @@ describe('BasicLayout shell', () => {
 
   afterEach(() => {
     cleanup();
+    localStorage.removeItem('hertzbeat.navigation.collapsed');
     vi.unstubAllGlobals();
   });
 
@@ -137,6 +138,46 @@ describe('BasicLayout shell', () => {
       expect(screen.queryByRole('button', { name: 'Expand navigation' })).not.toBeInTheDocument();
     }
   );
+
+  it('surfaces the worst runtime state on narrow screens and keeps all three diagnostics accessible', async () => {
+    const viewport = controlledShellViewport(true);
+    vi.stubGlobal('matchMedia', viewport.matchMedia);
+    renderLayout('/monitors/7');
+    const trigger = screen.getByRole('button', { name: 'Runtime status: Needs attention' });
+    expect(trigger).toHaveTextContent('Needs attention');
+    expect(trigger).toHaveAttribute('data-status', 'degraded');
+    expect(screen.queryByTestId('shell-status-greptime')).not.toBeInTheDocument();
+    fireEvent.click(trigger);
+    const status = await screen.findByRole('dialog', { name: 'Runtime status' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(within(status).getByRole('group', { name: 'Server status details' })).toHaveTextContent('Available');
+    const storage = within(status).getByRole('group', { name: 'GreptimeDB status details' });
+    expect(storage).toHaveTextContent('Needs attention');
+    expect(storage).toHaveTextContent('Storage query failed');
+    expect(within(storage).getByRole('link')).toHaveAttribute('href', '/settings/deployment');
+    expect(within(status).getByRole('group', { name: 'Collector status details' })).toHaveTextContent(
+      'Collectors online: 3/3'
+    );
+    act(() => viewport.setNarrow(false));
+    expect(screen.queryByRole('dialog', { name: 'Runtime status' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('shell-status-greptime')).toHaveTextContent('Needs attention');
+  });
+
+  it('remembers the desktop navigation choice across remounts without recording a narrow viewport', () => {
+    const viewport = controlledShellViewport(false);
+    vi.stubGlobal('matchMedia', viewport.matchMedia);
+    renderLayout('/dashboard');
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse navigation' }));
+    cleanup();
+    renderLayout('/monitors');
+    fireEvent.click(screen.getByRole('button', { name: 'Expand navigation' }));
+    act(() => viewport.setNarrow(true));
+    expect(screen.getByTestId('shell-navigation')).toHaveAttribute('data-collapsed', 'true');
+    cleanup();
+    viewport.setNarrow(false);
+    renderLayout('/dashboard');
+    expect(screen.getByTestId('shell-navigation')).toHaveAttribute('data-collapsed', 'false');
+  });
 
   it('keeps narrow navigation collapsed across routes without overwriting desktop manual state', () => {
     const viewport = controlledShellViewport(true);

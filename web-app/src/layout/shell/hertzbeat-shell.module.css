@@ -503,12 +503,6 @@
     flex: 0 0 auto;
   }
 
-  .shell:has([data-explore-workspace='true'], [data-explore-investigation='true']) [data-testid='shell-status-server'] {
-    height: 36px;
-    margin-right: 0;
-    padding-inline: 0;
-  }
-
   .shell:has([data-explore-workspace='true'], [data-explore-investigation='true']) .headerActions {
     flex: none;
     min-width: 0;

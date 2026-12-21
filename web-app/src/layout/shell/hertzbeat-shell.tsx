@@ -19,6 +19,7 @@ import { useEffect, useState } from 'react';
 import { useResourceParams } from '@refinedev/core';
 import { Outlet, useLocation } from 'react-router-dom';
 
+import { readNavigationCollapsed, persistNavigationCollapsed } from '@/core/runtime-preferences';
 import { applicationRoutePaths, entityRoutePaths } from '@/shared/navigation/app-paths';
 import { signalDashboardPath } from '@/shared/navigation/signal-dashboard-paths';
 import { ShellInvestigationProvider } from '@/shared/investigation';
@@ -47,7 +48,11 @@ export function HertzBeatShell() {
 }
 
 function RouteOwnedShell() {
-  const [manualCollapsed, setManualCollapsed] = useState(false);
+  const [manualCollapsed, setManualCollapsed] = useState(readNavigationCollapsed);
+  const changeCollapsed = (collapsed: boolean) => {
+    setManualCollapsed(collapsed);
+    persistNavigationCollapsed(collapsed);
+  };
   const location = useLocation();
   const narrowCollapsed = useNarrowNavigation();
   const collapsed = manualCollapsed || narrowCollapsed;
@@ -73,12 +78,12 @@ function RouteOwnedShell() {
       <ShellInvestigationProvider>
         <ShellQuickGraph>
           <div className={`${styles.shell} ${collapsed ? styles.shellCollapsed : ''}`}>
-            <ShellHeader />
+            <ShellHeader narrow={narrowCollapsed} />
             <div className={styles.shellBody}>
               <ShellNavigation
                 collapsed={collapsed}
                 collapseLocked={narrowCollapsed}
-                onCollapsedChange={setManualCollapsed}
+                onCollapsedChange={changeCollapsed}
               />
               <main className={styles.content}>
                 <Outlet />

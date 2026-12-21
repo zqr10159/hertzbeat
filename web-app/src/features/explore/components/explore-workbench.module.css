@@ -206,9 +206,7 @@
   .resultRegion {
     overflow: visible;
   }
-  :global(body:has([data-explore-workspace='true']) [data-testid='shell-time-policy']),
-  :global(body:has([data-explore-workspace='true']) [data-testid='shell-status-greptime']),
-  :global(body:has([data-explore-workspace='true']) [data-testid='shell-status-collector']) {
+  :global(body:has([data-explore-workspace='true']) [data-testid='shell-time-policy']) {
     display: none;
   }
 
