@@ -22,7 +22,7 @@ import { compositionSeries, metricOutputLabels, type MetricComposition } from '@
 import { visibleMetricSeries, type MetricView } from '@/platform/perses';
 import { metricSplitDomain, splitMetricSeries } from '@/platform/perses';
 import { metricDisplayData } from '@/platform/perses';
-import { buildMetricSampleSnapshot, formatMetricSampleValue } from '@/platform/perses';
+import { MetricSampleTable } from '@/platform/perses';
 import type { MetricSeries } from '@/platform/perses';
 import type { DashboardPanelRuntimeProps } from '../model/dashboard-panel-runtime-model';
 import styles from './dashboard-metric-composition.module.css';
@@ -66,7 +66,7 @@ export function DashboardMetricComposition(props: Props) {
           t={t}
         />
       ) : view.mode === 'table' ? (
-        <CompositionSamples series={visible} timeZone={props.timeZone} />
+        <MetricSampleTable context="dashboard" t={t} series={visible} timeZone={props.timeZone} />
       ) : view.mode === 'split' ? (
         <>
           <p>{t('explore.metricComposition.meanOf', { ref: split.rankBy })}</p>
@@ -137,44 +137,6 @@ function CompositionChart(
     </NativeHistogramChart>
   );
 }
-function CompositionSamples({ series, timeZone }: { series: MetricSeries[]; timeZone?: string | undefined }) {
-  const { t } = useTranslation();
-  const samples = buildMetricSampleSnapshot(series);
-  return (
-    <div className={styles.samples}>
-      {samples.truncated && (
-        <p>{t('exploreMetric.sampleLimit', { shown: samples.rows.length, received: samples.received })}</p>
-      )}
-      <table aria-label={t('explore.samples')}>
-        <thead>
-          <tr>
-            <th>{t('explore.time')}</th>
-            <th>{t('exploreMetric.seriesReference')}</th>
-            <th>{t('exploreMetric.value')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {samples.rows.map(row => (
-            <tr key={row.key}>
-              <td>
-                <time dateTime={new Date(row.timestamp).toISOString()}>
-                  {new Date(row.timestamp).toLocaleTimeString(undefined, { timeZone })}
-                </time>
-              </td>
-              <td title={JSON.stringify(series[row.seriesNumber - 1]?.labels)}>
-                {series[row.seriesNumber - 1]?.refId ?? row.seriesNumber}
-              </td>
-              <td>
-                {formatMetricSampleValue(row.value)} {row.unit}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 function CompositionUnits({ series }: { series: MetricSeries[] }) {
   const { t } = useTranslation();
   const units = [...new Set(series.flatMap(item => (item.unit ? [item.unit] : [])))];

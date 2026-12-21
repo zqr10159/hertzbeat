@@ -812,6 +812,15 @@
       }
     },
     "metricComposition": {
+      "origin": {
+        "title": "Sample origin",
+        "observed": "Observed",
+        "last": "Last value",
+        "linear": "Linear",
+        "zero": "Zero fill",
+        "default_zero": "Default zero",
+        "mixed": "Mixed"
+      },
       "editor": "Metric queries and formulas",
       "addQuery": "Add query",
       "addFormula": "Add formula",

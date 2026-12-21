@@ -812,6 +812,15 @@
       }
     },
     "metricComposition": {
+      "origin": {
+        "title": "サンプルの由来",
+        "observed": "観測値",
+        "last": "直前の値",
+        "linear": "線形補間",
+        "zero": "ゼロ補間",
+        "default_zero": "既定のゼロ",
+        "mixed": "混合"
+      },
       "editor": "メトリクスクエリと数式",
       "addQuery": "クエリを追加",
       "addFormula": "数式を追加",

@@ -30,10 +30,9 @@ import type { ExactTimeWindow } from '@/shared/query-context';
 import type { MetricExploreQuery } from '../model/explore-query';
 import type { MetricConsole } from '../model/explore-signal-contract';
 import { createExploreMetricPersesResult } from '../model/explore-perses-result-model';
-import { buildMetricSampleSnapshot } from '../model/metric-sample-model';
 import { MetricSplitResult } from './metric-split-result';
 import { MetricSeriesSummary } from './metric-series-summary';
-import { MetricSampleTable } from './metric-sample-table';
+import { MetricSampleTable } from '@/platform/perses';
 import { explorePersesMessages } from './explore-perses-messages';
 import styles from './metric-ready-result.module.css';
 type Props = {
@@ -61,14 +60,12 @@ export function MetricResultVisualization({
   onViewChange,
   onTimeWindowChange,
   onOpenLogs,
-  result,
-  snapshot
+  result
 }: Props & {
   display: MetricView['mode'];
   allSeries: MetricSeries[];
   view: MetricView;
   result: ReturnType<typeof createExploreMetricPersesResult> | undefined;
-  snapshot: ReturnType<typeof buildMetricSampleSnapshot>;
 }) {
   return (
     <>
@@ -97,7 +94,7 @@ export function MetricResultVisualization({
             </NativeHistogramChart>
           )
         ) : (
-          <MetricSampleTable timeZone={query.timeZone} series={series} snapshot={snapshot} t={t} />
+          <MetricSampleTable timeZone={query.timeZone} series={series} context="explore" t={t} />
         ))
       )}
     </>

@@ -33,7 +33,6 @@ import { createExploreMetricPersesResult } from '../model/explore-perses-result-
 import type { MetricExploreQuery } from '../model/explore-query';
 import type { MetricConsole } from '../model/explore-signal-contract';
 import type { MetricSeries } from '../model/explore-signal-model';
-import { buildMetricSampleSnapshot } from '../model/metric-sample-model';
 import { useMetricResultDisplay } from './metric-result-display';
 import { MetricExecutedQuery, MetricResultToolbar } from './metric-result-toolbar';
 import { MetricResultExport } from './metric-result-export';
@@ -61,7 +60,7 @@ export function MetricReadyResult(props: Props) {
   const { data, series: allSeries, query, timeWindow, revision, t } = props;
   const { onTimeWindowChange, onOpenLogs, onViewChange } = props;
   const preference = useMetricResultDisplay();
-  const { view, series, snapshot, presentation, result } = useMetricPlot(props);
+  const { view, series, received, presentation, result } = useMetricPlot(props);
   const display = onViewChange && view ? view.mode : preference[0];
   const panelId = useId();
   const tabId = onViewChange ? panelId + '-' + display : undefined;
@@ -75,10 +74,7 @@ export function MetricReadyResult(props: Props) {
         count={series.length}
         unit={t('exploreMetric.series')}
         actions={
-          <MetricResultActions
-            {...{ props, view, series, panelId, openAlert, preference }}
-            received={snapshot.received}
-          />
+          <MetricResultActions {...{ props, view, series, panelId, openAlert, preference }} received={received} />
         }
       >
         <MetricUnitNotice series={series} t={t} />
@@ -93,8 +89,7 @@ export function MetricReadyResult(props: Props) {
                 allSeries,
                 view: { ...view, chart: presentation.chart },
                 t,
-                result,
-                snapshot
+                result
               }}
               {...{ onViewChange, onTimeWindowChange, onOpenLogs }}
             />
@@ -141,14 +136,14 @@ function metricSeriesExtent(series: MetricSeries[]) {
 function useMetricPlot({ data, series: allSeries, query, revision, timeWindow }: Props) {
   const view = useMemo(() => readMetricView(query.metricView), [query.metricView]);
   const series = useMemo(() => (view ? visibleMetricSeries(allSeries, view) : allSeries), [allSeries, view]);
-  const snapshot = useMemo(() => buildMetricSampleSnapshot(series), [series]);
+  const received = useMemo(() => series.reduce((count, item) => count + metricPoints(item).length, 0), [series]);
   const presentation = useMemo(() => metricChartPresentation(series, view), [series, view]);
   const plotted = presentation?.series;
   const result = useMemo(
     () => (plotted?.length ? createExploreMetricPersesResult(query, data, timeWindow, revision, plotted) : undefined),
     [query, data, timeWindow, revision, plotted]
   );
-  return { view, series, snapshot, presentation, result };
+  return { view, series, received, presentation, result };
 }
 
 function useGraphAlert(

@@ -812,6 +812,15 @@
       }
     },
     "metricComposition": {
+      "origin": {
+        "title": "Origem da amostra",
+        "observed": "Observado",
+        "last": "Último valor",
+        "linear": "Linear",
+        "zero": "Zero interpolado",
+        "default_zero": "Zero padrão",
+        "mixed": "Mista"
+      },
       "editor": "Consultas de métricas e fórmulas",
       "addQuery": "Adicionar consulta",
       "addFormula": "Adicionar fórmula",

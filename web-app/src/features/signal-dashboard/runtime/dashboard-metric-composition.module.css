@@ -35,24 +35,6 @@
 .result h4 {
   margin: 0 0 var(--hb-space-2);
 }
-.samples {
-  overflow: auto;
-}
-.samples table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-}
-.samples th,
-.samples td {
-  padding: var(--hb-space-2);
-  border-bottom: 1px solid var(--hb-border-subtle);
-  text-align: left;
-  font-variant-numeric: tabular-nums;
-}
-.samples td:last-child {
-  text-align: right;
-}
 .chart {
   height: 220px;
   min-width: 0;

@@ -812,6 +812,15 @@
       }
     },
     "metricComposition": {
+      "origin": {
+        "title": "样本来源",
+        "observed": "实测",
+        "last": "前值填充",
+        "linear": "线性插值",
+        "zero": "零值插补",
+        "default_zero": "默认补零",
+        "mixed": "混合"
+      },
       "editor": "指标查询与公式",
       "addQuery": "添加查询",
       "addFormula": "添加公式",

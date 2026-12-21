@@ -16,7 +16,7 @@
  */
 
 import { I18nextProvider } from 'react-i18next';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within, fireEvent } from '@testing-library/react';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { initializeI18n, loadLocale, i18n } from '@/core/i18n/i18n';
 import type { MetricComposition } from '@/platform/perses/metrics/metric-composition';
@@ -107,12 +107,18 @@ it('distinguishes all-hidden from no numeric outputs without mounting an empty c
   expect(screen.getByRole('status')).toHaveTextContent(i18n.t('explore.metricComposition.allHidden'));
   expect(screen.queryByTestId('chart')).toBeNull();
 });
-it('formats samples in the selected timezone and keeps the original timestamp', () => {
+it('formats samples in the selected timezone and exposes the original timestamp and value', () => {
+  const rawValue = 44.4773831659;
+  const measured = { ...series, points: [[1788761069000, rawValue]] };
   render(
     <I18nextProvider i18n={i18n}>
       <DashboardMetricComposition
         query={query}
-        outcome={{ state: 'ready', data, truncated: false }}
+        outcome={{
+          state: 'ready',
+          data: { ...data, sources: [{ refId: 'a', state: 'ready', series: [measured] }] },
+          truncated: false
+        }}
         view={{ mode: 'table', hidden: [] }}
         title="CPU"
         messages={messages}
@@ -122,10 +128,66 @@ it('formats samples in the selected timezone and keeps the original timestamp', 
     </I18nextProvider>
   );
   expect(document.querySelector('time')).toHaveTextContent(
-    new Date(1788761069000).toLocaleTimeString(undefined, { timeZone: 'UTC' })
+    formatShortLocalTime(1788761069000, { date: true, year: true, timeZone: 'UTC' })
   );
   expect(document.querySelector('time')).toHaveAttribute('datetime', new Date(1788761069000).toISOString());
+  expect(screen.getByLabelText(String(rawValue))).toHaveAttribute('title', String(rawValue));
+  expect(screen.getByLabelText(String(rawValue))).toHaveTextContent('44.4774');
 });
+
+it('identifies grouped samples and their distinct instants in a repeated local hour without hovering', () => {
+  const first = Date.UTC(2026, 10, 1, 5, 30, 0, 125);
+  const second = first + 3_600_000;
+  const grouped = ['east', 'west', 'west'].map((host, index) => ({
+    ...series,
+    key: `cpu-${index}`,
+    labels: { __name__: 'cpu', host },
+    points: [
+      [first, index],
+      [second, index + 10]
+    ]
+  }));
+  render(
+    <DashboardMetricComposition
+      query={query}
+      outcome={{
+        state: 'ready',
+        data: { ...data, sources: [{ refId: 'a', state: 'ready', series: grouped }] },
+        truncated: false
+      }}
+      view={{ mode: 'table', hidden: [] }}
+      title="CPU"
+      messages={messages}
+      runtimeIdentity="grouped"
+      timeZone="America/New_York"
+    />,
+    { wrapper: ({ children }) => <I18nextProvider i18n={i18n}>{children}</I18nextProvider> }
+  );
+  const rows = within(screen.getByRole('table')).getAllByRole('row').slice(1);
+  const references = rows.slice(0, 3).map(row => within(row).getAllByRole('cell')[1]!.textContent);
+  expect(references[0]).toContain('host=east');
+  expect(references[1]).toContain('host=west');
+  expect(references[2]).toContain('host=west');
+  expect(new Set(references).size).toBe(3);
+  expect(references.join(' ')).not.toContain('__name__');
+  expect(within(rows[0]!).getAllByRole('cell')[1]).toHaveAccessibleName(references[0]!);
+  for (const [index, instant] of [second, first].entries()) {
+    const time = within(rows[index * 3]!)
+      .getAllByRole('cell')[0]!
+      .querySelector('time');
+    expect(time).toHaveAttribute('datetime', new Date(instant).toISOString());
+    expect(time).toHaveTextContent(
+      formatShortLocalTime(instant, {
+        date: true,
+        year: true,
+        milliseconds: true,
+        timeZone: 'America/New_York'
+      })
+    );
+  }
+  expect(rows[0]!.querySelector('time')!.textContent).not.toEqual(rows[3]!.querySelector('time')!.textContent);
+});
+
 it('retains source and formula failure reasons and never charts all-null samples', () => {
   const unavailable: MetricComposition = {
     ...data,
@@ -198,4 +260,32 @@ it('displays the authored output alias and renders the last finite sample in the
   expect(card.querySelector('time')).toHaveTextContent(
     formatShortLocalTime(series.points[0]![0]!, { date: true, year: true, timeZone: 'Asia/Seoul' })
   );
+});
+
+it('pages past the newest 100 values in a dashboard without losing the last reading', () => {
+  const readings = { ...series, points: Array.from({ length: 101 }, (_, i) => [1788761069000 + i, i]) };
+  render(
+    <I18nextProvider i18n={i18n}>
+      <DashboardMetricComposition
+        query={query}
+        outcome={{
+          state: 'ready',
+          data: { ...data, sources: [{ refId: 'a', state: 'ready', series: [readings] }] },
+          truncated: false
+        }}
+        view={{ mode: 'table', hidden: [] }}
+        title="CPU"
+        messages={messages}
+        runtimeIdentity="page"
+        timeZone="UTC"
+      />
+    </I18nextProvider>
+  );
+  const table = screen.getByRole('table', { name: i18n.t('explore.samples') });
+  expect(table.querySelectorAll('tbody tr')).toHaveLength(100);
+  fireEvent.click(screen.getByRole('button', { name: i18n.t('explore.perses.nextPage') }));
+  expect(table.querySelectorAll('tbody tr')).toHaveLength(1);
+  expect(table.querySelector('tbody tr [data-value]')).toHaveTextContent('0');
+  fireEvent.click(screen.getByRole('button', { name: i18n.t('explore.perses.previousPage') }));
+  expect(table.querySelector('tbody tr [data-value]')).toHaveTextContent('100');
 });
