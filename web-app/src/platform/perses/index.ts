@@ -132,7 +132,6 @@ export {
   metricPlanFromQuery,
   updateMetricQueryRow,
   nextMetricReference,
-  METRIC_ROLLUP_INTERVALS,
   metricTemporalControl,
   metricOutputStep,
   validateMetricPlan,

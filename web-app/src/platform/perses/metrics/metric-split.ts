@@ -31,7 +31,7 @@ export function metricSplitDimensions(splitBy: MetricView['splitBy']): string[] 
 export function metricSplitTitle(dimensions: string[], values: MetricSplitGroup['values'], missingLabel: string) {
   return dimensions.map((name, i) => `${name}: ${values[i] === '' ? '""' : (values[i] ?? missingLabel)}`).join(' · ');
 }
-export function metricSplitLabels(series: MetricSeries[]) {
+function metricSplitLabels(series: MetricSeries[]) {
   return [...new Set(series.flatMap(item => Object.keys(item.labels)))].filter(key => key !== '__name__').sort();
 }
 export function splitMetricSeries(series: MetricSeries[], view: MetricView, rankingSeries = series) {
