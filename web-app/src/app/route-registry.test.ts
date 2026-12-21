@@ -39,7 +39,7 @@ describe('route registry', () => {
     const destinations = Object.entries(files).flatMap(([file, source]) =>
       Array.from(source.matchAll(/(?:\.goto|\bopen)\(\s*['"`](\/[\w/-]+)(?=[?#]|['"`]\s*[,)])/gu), match => ({
         file,
-        path: match[1]
+        path: match[1]!
       }))
     );
     expect(destinations.length).toBeGreaterThan(0);
