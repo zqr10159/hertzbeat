@@ -1000,7 +1000,6 @@
     "table": "Tabela",
     "resultDisplay": "Exibição do resultado",
     "receivedSamples": "{{count}} amostras recebidas",
-    "sampleLimit": "Exibindo as {{shown}} mais recentes de {{received}} amostras recebidas",
     "exportCsv": "Baixar CSV",
     "exportCsvHelp": "Exporta todos os pontos válidos retornados das séries visíveis, inclusive além da prévia da tabela, com horário de exibição alinhado em UTC e contexto da origem. Unidade em branco significa desconhecida.",
     "exportCsvTooLarge": "O CSV é muito grande. Reduza o período ou oculte algumas séries e tente novamente.",

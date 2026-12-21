@@ -29,7 +29,11 @@ export function presentDashboardQueryChart(
   const series = rows.flatMap(row => row.data.series);
   const target = chart.displayUnit;
   if (!target || target === 'auto' || !series.length)
-    return { samples: rows.map(row => row.data), options: snapshotStyle(options, chart) };
+    return snapshotStyle(
+      rows.map(row => row.data),
+      options,
+      chart
+    );
 
   const fixed = fixedMetricChart(
     { series },
@@ -46,15 +50,23 @@ export function presentDashboardQueryChart(
     offset += data.series.length;
     return { ...data, series: fixed.data.series.slice(start, offset) };
   });
-  return { samples, options: snapshotStyle(fixed.panel.spec, chart) };
+  return snapshotStyle(samples, fixed.panel.spec, chart);
 }
 
-function snapshotStyle(options: Record<string, unknown>, chart: Chart) {
-  const visual = {
-    ...(options.visual as object | undefined),
-    ...(chart.display && { display: chart.display })
+function snapshotStyle(samples: TimeSeriesData[], options: Record<string, unknown>, chart: Chart) {
+  const visual: Record<string, unknown> = { ...(options.visual as object | undefined) };
+  if (chart.display) visual.display = chart.display;
+  if (visual.display !== 'bar') {
+    if (chart.lineStyle) visual.lineStyle = chart.lineStyle;
+    if (chart.lineWidth) visual.lineWidth = chart.lineWidth;
+  }
+  if (chart.palette) visual.palette = { mode: 'categorical' };
+  const styled: Record<string, unknown> = { ...options, visual };
+  if (chart.legend !== undefined)
+    styled.legend = chart.legend ? (options.legend ?? { position: 'bottom', size: 'small' }) : undefined;
+  return {
+    samples,
+    options: styled,
+    consistentSeries: chart.palette === 'consistent' ? samples.flatMap(sample => sample.series) : undefined
   };
-  const styled = { ...options, visual };
-  if (chart.legend === undefined) return styled;
-  return { ...styled, legend: chart.legend ? (options.legend ?? { position: 'bottom', size: 'small' }) : undefined };
 }

@@ -1000,7 +1000,6 @@
     "table": "Table",
     "resultDisplay": "Result display",
     "receivedSamples": "{{count}} received samples",
-    "sampleLimit": "Showing latest {{shown}} of {{received}} received samples",
     "exportCsv": "Download CSV",
     "exportCsvHelp": "Exports all valid returned points from visible series, including points beyond the table preview, with aligned display time in UTC and source context. Blank units are unknown.",
     "exportCsvTooLarge": "The CSV is too large. Narrow the time window or hide some series and try again.",

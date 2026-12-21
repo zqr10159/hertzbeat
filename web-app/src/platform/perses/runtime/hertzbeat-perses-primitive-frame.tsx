@@ -52,6 +52,8 @@ export type SharedPrimitiveProps = {
   onTimeWindowChange?: ((window: ExactTimeWindow) => void) | undefined;
   timeWindowChangeEnabled?: boolean | undefined;
   timeSeriesLegend?: boolean | undefined;
+  timeSeriesAppearance?: 'workbench' | undefined;
+  timeSeriesStyle?: import('../metrics/metric-view').MetricChartStyle | undefined;
   timeSeriesDisplay?: 'line' | 'bar' | undefined;
   stackBars?: boolean | undefined;
   timeSeriesCompact?: boolean | undefined;

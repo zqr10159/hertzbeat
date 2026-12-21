@@ -1000,7 +1000,6 @@
     "table": "表格",
     "resultDisplay": "結果顯示",
     "receivedSamples": "已接收 {{count}} 個樣本",
-    "sampleLimit": "顯示已接收 {{received}} 個樣本中最新的 {{shown}} 個",
     "exportCsv": "下載 CSV",
     "exportCsvHelp": "匯出目前可見序列中所有實際回傳的有效點，包含表格預覽以外的點，並附對齊後的 UTC 顯示時間與來源資訊。空白單位代表未知。",
     "exportCsvTooLarge": "CSV 檔案過大。請縮短時間視窗或隱藏部分序列後重試。",

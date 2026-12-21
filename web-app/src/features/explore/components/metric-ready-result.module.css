@@ -76,7 +76,6 @@
 .queryActions button:focus-visible,
 .disclosure summary:focus-visible,
 .disclosure pre:focus-visible,
-.seriesLabels:focus-visible,
 .tableViewport:focus-visible {
   outline: 2px solid var(--ant-color-primary);
   outline-offset: -2px;
@@ -113,9 +112,6 @@
 .table tbody tr:hover {
   background: var(--hb-bg-hover);
 }
-.numericValue {
-  white-space: nowrap;
-}
 .table th {
   position: sticky;
   top: 0;
@@ -132,27 +128,6 @@
 .table td {
   font-variant-numeric: tabular-nums;
   font-family: var(--hb-font-family-mono);
-}
-.seriesLabels {
-  display: grid;
-  max-height: 120px;
-  overflow: auto;
-  gap: var(--hb-space-2);
-  padding-block: var(--hb-space-2);
-  font-size: 12px;
-}
-.seriesLabels > div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--hb-space-2);
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.seriesLabels strong {
-  font-weight: 600;
-}
-.seriesLabels span {
-  color: var(--hb-text-secondary);
 }
 .disclosure {
   font-size: 12px;
@@ -198,9 +173,6 @@
   }
   .table th:nth-child(2) {
     width: 56px;
-  }
-  .numericValue {
-    font-size: 11px;
   }
 }
 

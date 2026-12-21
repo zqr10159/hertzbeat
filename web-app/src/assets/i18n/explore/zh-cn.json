@@ -812,6 +812,16 @@
       }
     },
     "metricComposition": {
+      "splitLabelLimit": "标签名最多 128 个字符，保存的显示设置最多 2048 个字符。",
+      "origin": {
+        "title": "样本来源",
+        "observed": "实测",
+        "last": "前值填充",
+        "linear": "线性插值",
+        "zero": "零值插补",
+        "default_zero": "默认补零",
+        "mixed": "混合"
+      },
       "editor": "指标查询与公式",
       "addQuery": "添加查询",
       "addFormula": "添加公式",
@@ -1917,6 +1927,20 @@
       "lastLog": "最晚日志"
     },
     "metricChart": {
+      "dashed": "虚线",
+      "dotted": "点线",
+      "solid": "实线",
+      "pattern": "线型",
+      "stroke": "线宽",
+      "stroke3": "粗",
+      "stroke2": "标准",
+      "stroke1": "细",
+      "palettes": {
+        "classic": "经典",
+        "consistent": "按标签固定"
+      },
+      "palette": "配色",
+      "noSplit": "不拆分",
       "settings": "显示设置",
       "style": "图表样式",
       "line": "折线",
@@ -1951,6 +1975,7 @@
       "noData": "无数据",
       "unavailable": "数值结果超出可表示范围",
       "sampleCount": "本次返回 {{count}} 个有效点",
+      "pointsPerSeries": "每条序列 {{count}} 个有效点",
       "scope": "返回样本",
       "sampleSemantics": "每条序列独立计算，仅使用本次查询返回的有限有效点。最新值取最新有效时间点；平均值不按时间加权，总和是采样值相加，不代表时间积分或计数器增量。缺失点不会视为零。"
     },

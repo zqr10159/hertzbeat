@@ -18,7 +18,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import dashboard from '../../src/platform/perses/model/fixtures/supported-dashboard.json' with { type: 'json' };
 import { prepareVisualPage } from './visual-page';
-import { routeMetricFrames, type Histogram } from './production-metric-chart-fixture';
+import { observeMetricStrokes, routeMetricFrames, type Histogram } from './production-metric-chart-fixture';
 
 const buckets: [Histogram, Histogram] = [
   {
@@ -40,7 +40,12 @@ const buckets: [Histogram, Histogram] = [
 ];
 const longLabel = 'checkout-node-with-a-long-reported-hostname-'.repeat(3);
 
-async function openDashboard(page: Page, plugins: Array<[string, Record<string, unknown>]>, distribution = false) {
+async function openDashboard(
+  page: Page,
+  plugins: Array<[string, Record<string, unknown>]>,
+  distribution = false,
+  secondary = true
+) {
   await prepareVisualPage(page, 'dashboards', 'en-US');
   const { start, end, metric } = await routeMetricFrames(
     page,
@@ -60,7 +65,7 @@ async function openDashboard(page: Page, plugins: Array<[string, Record<string, 
     const query = { signal: 'metrics', queryKind: 'time-series', metric: { name: metric, groupBy: 'station' } };
     Object.assign(panel.spec.queries[0].spec.plugin.spec, { query });
     if (isText) panel.spec.queries.length = 0;
-    else if (!distribution && kind !== 'StatChart') {
+    else if (secondary && !distribution && kind !== 'StatChart') {
       const second = structuredClone(panel.spec.queries[0]);
       Object.assign(second.spec.plugin.spec.query.metric, { name: 'secondary_water_level' });
       panel.spec.queries.push(second);
@@ -193,3 +198,36 @@ test('invalid JSON follows its panel, blocks Query and Save, and corrected thres
   await main.getByRole('button', { name: 'Edit dashboard' }).click();
   await expect(main.getByRole('spinbutton', { name: 'Threshold 1 starts at' })).toHaveValue('5');
 });
+
+for (const secondary of [false, true]) {
+  test(
+    'restores saved metric strokes in a ' + (secondary ? 'multi-query' : 'single-query') + ' dashboard',
+    async ({ page }) => {
+      await observeMetricStrokes(page);
+      const chart = {
+        lineWidth: 3,
+        lineStyle: 'dashed',
+        palette: 'consistent',
+        displayUnit: 's',
+        legend: false,
+        min: 0,
+        max: 10
+      };
+      await openDashboard(
+        page,
+        [['TimeSeriesChart', { metricView: { mode: 'chart', hidden: [], chart } }]],
+        false,
+        secondary
+      );
+      const panel = page.locator(
+        secondary ? '[data-dashboard-plugin="TimeSeriesChart"]' : '[data-chart-appearance=workbench]'
+      );
+      const canvas = panel.locator('canvas[data-dashed-stroke]').first();
+      await expect(canvas).toBeVisible({ timeout: 30000 });
+      const color = await canvas.getAttribute('data-dashed-stroke');
+      await page.reload();
+      await expect(canvas).toHaveAttribute('data-dashed-stroke', color!, { timeout: 30000 });
+      await expect(canvas).toBeVisible();
+    }
+  );
+}

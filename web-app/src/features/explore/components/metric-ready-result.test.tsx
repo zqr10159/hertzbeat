@@ -75,13 +75,13 @@ function subject(onTimeWindowChange = vi.fn()) {
   );
 }
 
-describe('metric result display', () => {
-  afterEach(() => {
-    cleanup();
-    localStorage.clear();
-    vi.clearAllMocks();
-  });
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.clearAllMocks();
+});
 
+describe('metric result display', () => {
   it('opens the saved bucket view and keeps mixed metrics on the ordinary trend', () => {
     const distribution = {
       ...series[0]!,
@@ -376,4 +376,58 @@ it('keeps unknown units visible as a short warning with keyboard-accessible deta
     summary.closest('details')
   );
   cleanup();
+});
+
+it('pages through all returned samples without mounting more than 100 rows or changing the query', () => {
+  const onViewChange = vi.fn();
+  const renderTable = (count: number) => (
+    <MetricReadyResult
+      data={data}
+      series={[{ ...series[0]!, points: Array.from({ length: count }, (_, i) => [1000 + i, i]) }]}
+      query={{ signal: 'metrics', timeRange: 'last-30m', metricView: JSON.stringify({ mode: 'table', hidden: [] }) }}
+      timeWindow={{ from: 1000, to: 1200 }}
+      revision={1}
+      t={t}
+      onViewChange={onViewChange}
+    />
+  );
+  const { rerender } = render(renderTable(137));
+  const table = screen.getByRole('table', { name: 'explore.samples' });
+  expect(table.querySelectorAll('tbody tr')).toHaveLength(100);
+  expect(table.querySelector('tbody tr time')).toHaveAttribute('datetime', new Date(1136).toISOString());
+  fireEvent.click(screen.getByRole('button', { name: 'explore.perses.nextPage' }));
+  expect(table.querySelectorAll('tbody tr')).toHaveLength(37);
+  expect(table.querySelector('tbody tr time')).toHaveAttribute('datetime', new Date(1036).toISOString());
+  expect(table.querySelector('tbody tr:last-child [data-value]')).toHaveTextContent('0');
+  expect(screen.getByRole('button', { name: 'explore.perses.nextPage' })).toBeDisabled();
+  expect(onViewChange).toHaveBeenCalledTimes(0);
+  rerender(renderTable(2));
+  expect(table.querySelectorAll('tbody tr')).toHaveLength(2);
+  expect(screen.queryByRole('button', { name: 'explore.perses.nextPage' })).toBeNull();
+});
+
+it('labels each interpolated value and preserves observed zeroes and unannotated points', () => {
+  render(
+    <MetricReadyResult
+      data={data}
+      series={[
+        { ...series[0]!, sampleOrigins: { 100: 'observed', 200: 'linear' } },
+        { ...series[0]!, key: 'untagged', points: [[500, 1]] }
+      ]}
+      query={{ signal: 'metrics', timeRange: 'last-30m', metricView: JSON.stringify({ mode: 'table', hidden: [] }) }}
+      onViewChange={vi.fn()}
+      timeWindow={{ from: 100, to: 500 }}
+      revision={1}
+      t={t}
+    />
+  );
+  const table = screen.getByRole('table', { name: 'explore.samples' });
+  expect(table.querySelectorAll('thead th')).toHaveLength(4);
+  const rows = Array.from(table.querySelectorAll('tbody tr'));
+  expect(rows.map(row => row.lastElementChild?.textContent)).toEqual([
+    '',
+    'explore.metricComposition.origin.linear',
+    'explore.metricComposition.origin.observed'
+  ]);
+  expect(rows[2]?.querySelector('[data-value]')).toHaveTextContent('0');
 });

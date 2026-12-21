@@ -79,6 +79,10 @@ export type ExplorePageResultState =
       evidence: ExploreCurrentResultState;
     };
 
+export function isRejectedEvidence(result: ExplorePageResultState) {
+  return result.kind === 'stale_error' && result.errorKind === 'permission';
+}
+
 export function showTracePrimaryQueryState(result: ExplorePageResultState, load: TraceLoad<unknown>) {
   if (result.kind === 'permission' || result.kind === 'invalid') return true;
   if (result.kind === 'empty' && result.signal === 'traces' && result.data.query?.outsideRetention) return true;

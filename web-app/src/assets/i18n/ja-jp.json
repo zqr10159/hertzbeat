@@ -1000,7 +1000,6 @@
     "table": "テーブル",
     "resultDisplay": "結果表示",
     "receivedSamples": "受信したサンプル {{count}} 件",
-    "sampleLimit": "受信した {{received}} 件のうち最新の {{shown}} 件を表示",
     "exportCsv": "CSV をダウンロード",
     "exportCsvHelp": "現在表示中の系列から返された有効な全データ点を、表のプレビュー外も含めて整列後の UTC 表示時刻と出所情報付きで出力します。単位の空欄は不明を意味します。",
     "exportCsvTooLarge": "CSV が大きすぎます。時間範囲を狭めるか系列を非表示にして再試行してください。",

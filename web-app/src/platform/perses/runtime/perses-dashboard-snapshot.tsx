@@ -38,6 +38,7 @@ import styles from './perses-time-series.module.css';
 type DashboardSnapshotProps = {
   definition: PanelDefinition;
   samples: unknown[];
+  consistentSeries?: import('@perses-dev/spec').TimeSeriesData['series'] | undefined;
   table?: DashboardTableProjection | undefined;
   rowTools?: ((rows: unknown[]) => ReactNode) | undefined;
   timeWindow: ExactTimeWindow;
@@ -47,6 +48,7 @@ type DashboardSnapshotProps = {
 export default function PersesDashboardSnapshot({
   definition,
   samples,
+  consistentSeries,
   timeWindow,
   rowTools,
   table
@@ -78,6 +80,7 @@ export default function PersesDashboardSnapshot({
       <PersesRuntimeProviders
         timeWindow={timeWindow}
         pluginLoader={hertzBeatPersesMultiSignalPluginLoader}
+        consistentSeries={consistentSeries}
         contentSurface
       >
         <RouterProvider RouterComponent={DashboardAnchor} navigate={navigateToLink}>

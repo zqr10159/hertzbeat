@@ -812,6 +812,16 @@
       }
     },
     "metricComposition": {
+      "splitLabelLimit": "Use nomes de rótulos de até 128 caracteres e limite as opções de exibição salvas a 2048 caracteres.",
+      "origin": {
+        "title": "Origem da amostra",
+        "observed": "Observado",
+        "last": "Último valor",
+        "linear": "Linear",
+        "zero": "Zero interpolado",
+        "default_zero": "Zero padrão",
+        "mixed": "Mista"
+      },
       "editor": "Consultas de métricas e fórmulas",
       "addQuery": "Adicionar consulta",
       "addFormula": "Adicionar fórmula",
@@ -1917,6 +1927,20 @@
       "lastLog": "Último log"
     },
     "metricChart": {
+      "dashed": "Tracejada",
+      "dotted": "Pontilhada",
+      "solid": "Sólida",
+      "pattern": "Estilo da linha",
+      "stroke": "Espessura",
+      "stroke3": "Grossa",
+      "stroke2": "Normal",
+      "stroke1": "Fina",
+      "palettes": {
+        "classic": "Clássica",
+        "consistent": "Consistente por tag"
+      },
+      "palette": "Paleta de cores",
+      "noSplit": "Nenhuma",
       "settings": "Configurações de exibição",
       "style": "Estilo do gráfico",
       "line": "Linhas",
@@ -1951,6 +1975,7 @@
       "noData": "Sem dados",
       "unavailable": "O resultado numérico está fora do intervalo representável",
       "sampleCount": "{{count}} pontos válidos retornados",
+      "pointsPerSeries": "{{count}} pontos válidos por série",
       "scope": "Amostra retornada",
       "sampleSemantics": "Cada série usa apenas os pontos finitos válidos retornados nesta consulta. O valor mais recente usa o maior timestamp válido. A média não é ponderada pelo tempo; a soma adiciona valores amostrados, não é integral temporal nem aumento de contador. Pontos ausentes não são zero."
     },

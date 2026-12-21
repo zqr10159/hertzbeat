@@ -59,3 +59,50 @@ it('rejects unknown and different source scales across separate queries and pres
   expect(reported.samples[0]?.series[0]).toMatchObject({ formattedName: 'latency ({item})', values: [[10, 1]] });
   expect(reported.samples[1]?.series[0]).not.toHaveProperty('formattedName');
 });
+
+it('applies the saved graph style on top of the panel without overwriting query settings or the stored document', () => {
+  const options = {
+    visual: { areaOpacity: 0.2, lineStyle: 'solid', display: 'line', palette: { mode: 'auto' } },
+    querySettings: [{ queryIndex: 1, lineWidth: 1 }],
+    legend: { position: 'right' }
+  };
+  const current = structuredClone(options);
+  for (const displayUnit of ['auto', 's'] as const) {
+    const result = presentDashboardQueryChart([row(1000, 'ms'), row(7000, 'ms')], options, {
+      lineStyle: 'dotted',
+      lineWidth: 3,
+      legend: false,
+      displayUnit,
+      palette: 'consistent'
+    });
+    expect(result?.options).toMatchObject({
+      visual: { lineStyle: 'dotted', lineWidth: 3, areaOpacity: 0.2, palette: { mode: 'categorical' } },
+      querySettings: options.querySettings
+    });
+    expect(result?.options.legend).toBeUndefined();
+    expect(result?.consistentSeries).toEqual(result?.samples.flatMap(sample => sample.series));
+    expect(result?.consistentSeries?.map(item => item.values[0]?.[1])).toEqual(
+      displayUnit === 's' ? [1, 7] : [1000, 7000]
+    );
+  }
+  expect(options).toEqual(current);
+});
+
+it('keeps unrelated panel defaults and ignores saved line-only controls while drawing bars', () => {
+  const values = [row(0, 'ms')];
+  const untouched = presentDashboardQueryChart(values, { visual: { lineStyle: 'solid', lineWidth: 1 } }, {});
+  expect(untouched?.options).toMatchObject({ visual: { lineStyle: 'solid', lineWidth: 1 } });
+  expect(untouched?.consistentSeries).toBeUndefined();
+  const result = presentDashboardQueryChart(
+    values,
+    {},
+    {
+      display: 'bar',
+      lineStyle: 'dotted',
+      lineWidth: 3,
+      palette: 'classic'
+    }
+  );
+  expect(result?.options.visual).toEqual({ display: 'bar', palette: { mode: 'categorical' } });
+  expect(result?.consistentSeries).toBeUndefined();
+});

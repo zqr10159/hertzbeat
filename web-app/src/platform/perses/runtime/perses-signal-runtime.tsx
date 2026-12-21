@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import type { MetricChartStyle } from '../metrics/metric-view';
 import { metricAxisBoundsValid, metricAxisDataExtent } from '../metrics/metric-axis-domain';
 import { metricAxisScaleValid } from '../metrics/metric-axis-scale';
 import { PersesSignalDataError } from './perses-signal-data';
@@ -57,6 +58,8 @@ export type PersesSignalRuntimeProps =
       data: TimeSeriesData;
       legend?: boolean | undefined;
       display?: 'line' | 'bar' | undefined;
+      chartStyle?: MetricChartStyle | undefined;
+      appearance?: 'workbench' | undefined;
       stackBars?: boolean | undefined;
       compact?: boolean | undefined;
       logVolume?: LogVolumeOptions | undefined;
@@ -98,27 +101,41 @@ export type PersesSignalRuntimeProps =
     };
 
 export function PersesSignalRuntime(props: PersesSignalRuntimeProps) {
+  const metric = props.kind === 'metric-time-series' ? props : undefined;
   return (
-    <div className={styles.frame} data-perses-runtime-state="ready" data-perses-primitive={props.kind}>
+    <div
+      className={styles.frame}
+      data-perses-runtime-state="ready"
+      data-perses-primitive={props.kind}
+      data-chart-appearance={metric?.appearance}
+    >
       <PersesRuntimeProviders
         key={props.kind === 'logs-table' ? 'logs' : `${props.timeWindow.from}:${props.timeWindow.to}`}
         timeWindow={props.timeWindow}
         pluginLoader={hertzBeatPersesMultiSignalPluginLoader}
         contentSurface
-        compactChart={props.kind === 'metric-time-series' && props.compact}
-        compactChartCountAxisMax={props.kind === 'metric-time-series' ? props.countAxisMax : undefined}
-        enableChartPinning={props.kind === 'metric-time-series' && props.renderTimestamp !== undefined}
-        onTimeWindowChange={props.kind === 'metric-time-series' ? props.onTimeWindowChange : undefined}
-        timeWindowChangeEnabled={props.kind !== 'metric-time-series' || props.timeWindowChangeEnabled !== false}
+        {...metricProviderOptions(metric)}
       >
-        <PersesTooltipTimestampContext.Provider
-          value={props.kind === 'metric-time-series' ? props.renderTimestamp : undefined}
-        >
+        <PersesTooltipTimestampContext.Provider value={metric?.renderTimestamp}>
           <RuntimeContents {...props} />
         </PersesTooltipTimestampContext.Provider>
       </PersesRuntimeProviders>
     </div>
   );
+}
+
+type RuntimeMetric = Extract<PersesSignalRuntimeProps, { kind: 'metric-time-series' }>;
+function metricProviderOptions(metric: RuntimeMetric | undefined) {
+  if (!metric) return {};
+  return {
+    compactChart: metric.compact,
+    chartAppearance: metric.appearance,
+    consistentSeries: metric.chartStyle?.palette === 'consistent' ? metric.data.series : undefined,
+    compactChartCountAxisMax: metric.countAxisMax,
+    enableChartPinning: metric.renderTimestamp !== undefined,
+    onTimeWindowChange: metric.onTimeWindowChange,
+    timeWindowChangeEnabled: metric.timeWindowChangeEnabled !== false
+  };
 }
 
 function RuntimeContents(props: PersesSignalRuntimeProps) {
@@ -302,14 +319,18 @@ function metricPanelDefinition(
         spec: {
           ...(props.compact || props.legend === false ? {} : { legend: { position: 'bottom', size: 'small' } }),
           ...axis,
-          visual:
-            props.display === 'bar'
-              ? barVisual(Boolean(props.compact), dark, props.stackBars)
-              : lineVisual(props.data, dark)
+          visual: metricVisual(props, dark)
         }
       }
     }
   };
+}
+
+function metricVisual(props: RuntimeMetric, dark: boolean) {
+  const categorical = dark || Boolean(props.appearance || props.chartStyle?.palette);
+  return props.display === 'bar'
+    ? barVisual(Boolean(props.compact), categorical, props.stackBars)
+    : lineVisual(props.data, categorical, props.chartStyle, props.appearance);
 }
 
 function checkedMetricYAxis(props: Extract<SnapshotRuntimeProps, { kind: 'metric-time-series' }>) {
@@ -324,22 +345,23 @@ function checkedMetricYAxis(props: Extract<SnapshotRuntimeProps, { kind: 'metric
   return axis;
 }
 
-function barVisual(compact: boolean, dark: boolean, stackBars = false) {
+function barVisual(compact: boolean, categorical: boolean, stackBars = false) {
   return {
     display: 'bar',
     lineWidth: 0,
     ...(stackBars ? { stack: 'all' } : {}),
     showPoints: 'auto',
-    ...(compact || dark ? { palette: { mode: 'categorical' } } : {})
+    ...(compact || categorical ? { palette: { mode: 'categorical' } } : {})
   } as const;
 }
 
-function lineVisual(data: TimeSeriesData, dark: boolean) {
+function lineVisual(data: TimeSeriesData, categorical: boolean, style?: MetricChartStyle, appearance?: 'workbench') {
   const pointRadius = sparseLinePoints(data) ? 4 : 0;
   return {
-    ...(dark ? { palette: { mode: 'categorical' } } : {}),
+    ...(categorical ? { palette: { mode: 'categorical' } } : {}),
     display: 'line',
-    lineWidth: 1.75,
+    lineWidth: style?.lineWidth ?? (appearance ? 2 : 1.75),
+    ...(style?.lineStyle && { lineStyle: style.lineStyle }),
     showPoints: pointRadius ? 'always' : 'auto',
     pointRadius,
     connectNulls: false

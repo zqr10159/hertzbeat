@@ -113,8 +113,16 @@ export {
   isMetricQueryName,
   type OptionalExploreField
 } from './metrics/metric-fields';
-export { compositionSeries, type MetricSourceResult, type MetricComposition } from './metrics/metric-composition';
+export {
+  compositionSeries,
+  metricOutputLabels,
+  type MetricSourceResult,
+  type MetricComposition
+} from './metrics/metric-composition';
 export { evaluateMetricComposition } from './metrics/metric-evaluation';
+export { MetricSampleTable } from './metrics/metric-sample-table';
+export { reduceMetricNumber } from './metrics/metric-number-model';
+export { MetricNumberResult, MetricNumberSettings } from './metrics/metric-number-result';
 export { MetricRollupFields } from './metrics/metric-rollup-fields';
 export { MetricAliasField, MetricAddRowButton } from './metrics/metric-plan-controls';
 export { parseMetricFormula, evaluateMetricFormula } from './metrics/metric-formula';
@@ -124,7 +132,6 @@ export {
   metricPlanFromQuery,
   updateMetricQueryRow,
   nextMetricReference,
-  METRIC_ROLLUP_INTERVALS,
   metricTemporalControl,
   metricOutputStep,
   validateMetricPlan,
@@ -135,7 +142,10 @@ export { SignalResultTable } from './runtime/signal-result-table';
 export { prepareMetricComparisons } from './metrics/metric-comparison-plan';
 export { mergeMetricWindows } from './metrics/metric-calendar-plan';
 export { type MetricSeries, type MetricResultState, metricNumber, metricPoints } from './metrics/metric-series';
-export { splitMetricSeries, metricSplitDomain } from './metrics/metric-split';
+export { useMetricViewChange } from './metrics/use-metric-view-change';
+export { MetricGraphOptions } from './metrics/metric-graph-options';
+export { MetricSplitLabelField } from './metrics/metric-split-label-field';
+export { splitMetricSeries, metricSplitDomain, metricSplitTitle } from './metrics/metric-split';
 export { shiftedMetricWindow, METRIC_TIME_SHIFT_OPTIONS } from './metrics/metric-time-shift';
 export {
   traceHistogramSchema,
@@ -165,6 +175,7 @@ export {
   summarizeMetricSeries,
   formatMetricSeriesLabels
 } from './metrics/metric-sample-model';
+export { metricChartPresentation, metricChartScaleValid } from './metrics/metric-chart-presentation';
 export { metricDisplayData } from './metrics/metric-display-data';
 export { metricSourceOutcome } from './datasource/hertzbeat-metric-composition';
 

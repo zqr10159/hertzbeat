@@ -75,6 +75,7 @@ export function DashboardConfiguredResults({ props, results }: { props: Dashboar
           key={JSON.stringify([props.rowAccess, panel.spec.plugin, props.refreshRevision])}
           definition={definition}
           samples={output.samples}
+          consistentSeries={output.consistentSeries}
           table={projectTable(props, rows[0], t)}
           timeWindow={timeWindow}
           rowTools={
@@ -152,6 +153,7 @@ function presentOutputs(
   }
   return {
     samples: outputs.map(row => row.data),
+    consistentSeries: undefined,
     count,
     options: snapshotOptions(plugin, options)
   };

@@ -18,12 +18,12 @@
 import { MetricGraphAlertDialog } from './metric-graph-alert-dialog';
 import { graphAlertOutputs, type GraphAlertOutput } from '../model/metric-graph-alert';
 import { MetricChartActions } from './metric-chart-actions';
-import { metricChartPresentation } from '../model/metric-chart-presentation';
+import { metricChartPresentation } from '@/platform/perses';
 import { MetricResultVisualization } from './metric-result-visualization';
 import { Flex } from 'antd';
 import { useId, useMemo, useState } from 'react';
 import { visibleMetricSeries, metricPoints, metricAxisDataExtent } from '@/platform/perses';
-import { parseMetricView, type MetricView } from '@/platform/perses';
+import { parseMetricView, useMetricViewChange, type MetricView } from '@/platform/perses';
 import { MetricViewSelector, MetricInvalidView } from './metric-composition-result';
 import type { TFunction } from 'i18next';
 
@@ -33,7 +33,6 @@ import { createExploreMetricPersesResult } from '../model/explore-perses-result-
 import type { MetricExploreQuery } from '../model/explore-query';
 import type { MetricConsole } from '../model/explore-signal-contract';
 import type { MetricSeries } from '../model/explore-signal-model';
-import { buildMetricSampleSnapshot } from '../model/metric-sample-model';
 import { useMetricResultDisplay } from './metric-result-display';
 import { MetricExecutedQuery, MetricResultToolbar } from './metric-result-toolbar';
 import { MetricResultExport } from './metric-result-export';
@@ -57,11 +56,13 @@ type Props = {
   onTimeWindowChange?: ((window: ExactTimeWindow) => void) | undefined;
 };
 
-export function MetricReadyResult(props: Props) {
+export function MetricReadyResult(input: Props) {
+  const { view, series, received, presentation, result } = useMetricPlot(input);
+  const { change, overLimit } = useMetricViewChange(view, input.onViewChange);
+  const props = input.onViewChange ? { ...input, onViewChange: change } : input;
   const { data, series: allSeries, query, timeWindow, revision, t } = props;
   const { onTimeWindowChange, onOpenLogs, onViewChange } = props;
   const preference = useMetricResultDisplay();
-  const { view, series, snapshot, presentation, result } = useMetricPlot(props);
   const display = onViewChange && view ? view.mode : preference[0];
   const panelId = useId();
   const tabId = onViewChange ? panelId + '-' + display : undefined;
@@ -75,12 +76,10 @@ export function MetricReadyResult(props: Props) {
         count={series.length}
         unit={t('exploreMetric.series')}
         actions={
-          <MetricResultActions
-            {...{ props, view, series, panelId, openAlert, preference }}
-            received={snapshot.received}
-          />
+          <MetricResultActions {...{ props, view, series, panelId, openAlert, preference }} received={received} />
         }
       >
+        {overLimit && <span role="alert">{t('explore.metricComposition.splitLabelLimit')}</span>}
         <MetricUnitNotice series={series} t={t} />
         <MetricOutputCanvas {...{ data, series, view, onViewChange, query, t }} />
         <MetricPlotPanel panelId={panelId} tabId={tabId}>
@@ -93,8 +92,7 @@ export function MetricReadyResult(props: Props) {
                 allSeries,
                 view: { ...view, chart: presentation.chart },
                 t,
-                result,
-                snapshot
+                result
               }}
               {...{ onViewChange, onTimeWindowChange, onOpenLogs }}
             />
@@ -141,14 +139,14 @@ function metricSeriesExtent(series: MetricSeries[]) {
 function useMetricPlot({ data, series: allSeries, query, revision, timeWindow }: Props) {
   const view = useMemo(() => readMetricView(query.metricView), [query.metricView]);
   const series = useMemo(() => (view ? visibleMetricSeries(allSeries, view) : allSeries), [allSeries, view]);
-  const snapshot = useMemo(() => buildMetricSampleSnapshot(series), [series]);
+  const received = useMemo(() => series.reduce((count, item) => count + metricPoints(item).length, 0), [series]);
   const presentation = useMemo(() => metricChartPresentation(series, view), [series, view]);
   const plotted = presentation?.series;
   const result = useMemo(
     () => (plotted?.length ? createExploreMetricPersesResult(query, data, timeWindow, revision, plotted) : undefined),
     [query, data, timeWindow, revision, plotted]
   );
-  return { view, series, snapshot, presentation, result };
+  return { view, series, received, presentation, result };
 }
 
 function useGraphAlert(
