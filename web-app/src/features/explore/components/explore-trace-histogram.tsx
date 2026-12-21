@@ -26,10 +26,11 @@ import styles from './explore-trace-population.module.css';
 type Bucket = NonNullable<TraceHistogram['data']>['buckets'][number];
 type Props = {
   load: TraceLoad<TraceHistogram>;
+  sharedCoverage?: boolean | undefined;
   retry: () => void;
   onWindowChange: ((window: { start: number; end: number; endExclusive: boolean }) => void) | undefined;
 };
-export function ExploreTraceHistogram({ load, retry, onWindowChange }: Props) {
+export function ExploreTraceHistogram({ load, retry, onWindowChange, sharedCoverage }: Props) {
   const { t } = useTranslation(),
     result = ['permission', 'idle'].includes(load.state) ? undefined : load.data,
     data = result?.state === 'ready' ? result.data : null;
@@ -53,7 +54,7 @@ export function ExploreTraceHistogram({ load, retry, onWindowChange }: Props) {
         )}
         <TrendNotes data={data} result={result} />
       </details>
-      {result && <TraceCoverage coverage={result.coverage} />}
+      {!sharedCoverage && result && <TraceCoverage coverage={result.coverage} />}
     </section>
   );
 }
