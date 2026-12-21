@@ -183,3 +183,40 @@ test('resize and reorder span columns, retain widths on reload and reset paging 
   await page.getByRole('button', { name: 'Export current page CSV' }).click();
   expect((await download).suggestedFilename()).toBe('hertzbeat-spans-page-1.csv');
 });
+
+test('a collapsed trace trend keeps its retry out of the results and recovers from the keyboard', async ({ page }) => {
+  await openVisualPage(page, 'explore-traces', 'en-US');
+  const panel = page.locator('#explore-panel-traces');
+  const trend = panel.getByRole('region', { name: 'Query trend' });
+  const toggle = trend.locator(':scope > details > summary');
+  await expect(toggle).toContainText(/1 match · [01] errors?/u);
+  const error = trend.locator('[role="alert"]');
+  const previous = await toggle.innerText();
+  await page.route(
+    '**/api/traces/stats/histogram**',
+    route => route.fulfill({ status: 503, json: { message: 'fixture unavailable' } }),
+    { times: 1 }
+  );
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(error).toHaveCount(1);
+  await expect(error).toBeHidden();
+  await expect(toggle).toContainText(/unavailable|failed/i);
+  for (const width of [1331, 390]) {
+    await resize(page, width);
+    await toggle.focus();
+    await expect(toggle).toBeFocused();
+    await toggle.press('Enter');
+    await expect(error).toBeVisible();
+    if (width === 1331) {
+      await toggle.press('Space');
+      await expect(error).toBeHidden();
+    }
+  }
+  const retry = error.getByRole('button', { name: /retry|try again/i });
+  await retry.focus();
+  await expectReachable(retry);
+  await retry.press('Enter');
+  await expect(error).toHaveCount(0);
+  await expect(toggle).toHaveText(previous, { useInnerText: true });
+  await expect(trend.locator('canvas').first()).toBeVisible();
+});

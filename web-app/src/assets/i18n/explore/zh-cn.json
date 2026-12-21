@@ -88,7 +88,11 @@
     "backToTrace": "返回链路",
     "analytics": {
       "trend": "查询趋势",
-      "totals": "{{count}} 条匹配 · {{errors}} 条错误",
+      "refreshing": "正在刷新，暂时显示上次结果。",
+      "stale": "刷新失败，显示上次结果。",
+      "matchCount_zero": "{{count}} 条匹配",
+      "matchCount_one": "{{count}} 条匹配",
+      "matchCount_other": "{{count}} 条匹配",
       "matched_traces": "匹配链路",
       "matched_spans": "匹配 Span",
       "unavailable": "查询总体统计不可用。",

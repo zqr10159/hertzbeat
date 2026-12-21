@@ -83,6 +83,9 @@
   display: block;
 }
 
+.trend[open] .summaryState {
+  display: none;
+}
 .trend > summary {
   cursor: pointer;
 }

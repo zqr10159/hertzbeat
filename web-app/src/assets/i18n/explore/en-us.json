@@ -88,7 +88,11 @@
     "backToTrace": "Back to trace",
     "analytics": {
       "trend": "Query trend",
-      "totals": "{{count}} matches · {{errors}} errors",
+      "refreshing": "Refreshing. Showing the last result.",
+      "stale": "Refresh failed. Showing the last result.",
+      "matchCount_zero": "{{count}} matches",
+      "matchCount_one": "{{count}} match",
+      "matchCount_other": "{{count}} matches",
       "matched_traces": "Matching traces",
       "matched_spans": "Matching spans",
       "unavailable": "Population statistics unavailable.",
