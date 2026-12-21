@@ -208,7 +208,11 @@ export function measureResults(page: Page, frames = 1, contentSelector = '[data-
         return { x, y, width, bottom, center: y + height / 2, target: el.getAttribute('aria-label') || el.localName };
       }
       function afterToolbar(region: Element, bar: Element | null) {
-        const content = region.querySelector(config.contentSelector) ?? bar?.nextElementSibling;
+        const table = region.querySelector(config.contentSelector);
+        // A refresh or failure can insert a status row above a retained table.
+        const results = table?.closest('[data-trace-results]');
+        const leading = Array.from(results?.children ?? []).find(item => box(item));
+        const content = leading && !leading.contains(table) ? leading : (table ?? bar?.nextElementSibling);
         const children = Array.from(bar?.children ?? [])
           .map(box)
           .filter(rect => rect !== null);
@@ -219,9 +223,13 @@ export function measureResults(page: Page, frames = 1, contentSelector = '[data-
         regions.flatMap(region => {
           const isTrace = region.id === 'explore-panel-traces';
           const grouped = isTrace && region.querySelector('[data-trace-groups]');
-          const filter = isTrace
-            ? region.querySelector(grouped ? '[data-trace-view-toolbar] .ant-select' : '[data-signal-result-summary]')
-            : region.querySelector('button:has([data-facet-toggle-label])');
+          const toggle = 'button:has([data-facet-toggle-label])';
+          const summary = isTrace ? region.querySelector('[data-signal-result-summary]') : null;
+          const filter = grouped
+            ? region.querySelector('[data-trace-view-toolbar] .ant-select')
+            : box(summary)
+              ? summary
+              : region.querySelector(isTrace ? '[data-signal-result-toolbar] ' + toggle : toggle);
           const first = box(filter);
           if (!first || !filter) return [];
           const download = region.querySelector('button:has([data-result-export-label])');

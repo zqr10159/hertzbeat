@@ -146,12 +146,15 @@
   min-width: 0;
 }
 .controls {
+  justify-content: space-between;
   padding-block-end: var(--hb-toolbar-gap);
 }
 .resultActions,
 .traceActions {
   flex: none;
   flex-wrap: nowrap;
+}
+.traceActions {
   margin-inline-start: auto;
 }
 .spanCount {

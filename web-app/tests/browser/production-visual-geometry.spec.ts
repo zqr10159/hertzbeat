@@ -108,6 +108,30 @@ test('A07 search inputs and actions retain their height after wrapping', async (
   );
 });
 
+for (const notice of ['', '<div role="alert">Retry the last query</div>']) {
+  test(
+    'checks the Span gap while the count is absent ' + (notice ? 'with a notice' : 'without a notice'),
+    async ({ page }) => {
+      await page.setContent(`<div id="explore-panel-traces">
+      <div data-signal-result-toolbar style="display:flex;gap:8px">
+        <button style="height:32px"><span data-facet-toggle-label>Filters</span></button>
+        <button style="height:32px">Columns</button>
+      </div>
+      <div data-trace-results>${notice}<table data-span-table style="border-spacing:0">
+        <thead><tr><th>Start</th></tr></thead>
+      </table></div>
+    </div>`);
+      const broken = await inspectGeometry(page);
+      expect(broken.checks.results).toBe(1);
+      expect(broken.issues).toContainEqual(expect.objectContaining({ rule: 'result-gap', deltaPx: -8 }));
+      await page.addStyleTag({ content: '[data-signal-result-toolbar]{padding-bottom:8px}' });
+      const repaired = await inspectGeometry(page);
+      expect(repaired.checks.results).toBe(1);
+      expect(repaired.issues).toEqual([]);
+    }
+  );
+}
+
 test('detects flush Span tables and adjacent operational results', async ({ page }) => {
   await page.setContent(`<div id="explore-panel-traces">
     <div data-signal-result-toolbar style="display:flex;align-items:center;gap:8px">

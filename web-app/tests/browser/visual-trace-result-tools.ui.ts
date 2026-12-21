@@ -17,7 +17,9 @@
 
 import { expect, test, type Locator } from '@playwright/test';
 import { openVisualPage, settleVisualPage } from './visual-page';
-import { expectReachable, rect, resize } from './visual-interactions';
+import { expectReachable, rect, resize, responseGate } from './visual-interactions';
+import { measureResults } from './visual-measurements';
+import { inspectGeometry } from './visual-geometry';
 
 async function toolbar(toolbar: Locator, table: Locator) {
   expect((await rect(table.locator('thead tr').first())).height).toBeGreaterThanOrEqual(28);
@@ -58,6 +60,31 @@ for (const locale of ['en-US', 'zh-CN']) {
       expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     }
   });
+  test('dragging the center of a span move handle changes order without resizing in ' + locale, async ({ page }) => {
+    await openVisualPage(page, 'explore-spans', locale);
+    const headers = page.locator('table[data-span-table] th[data-column-id]');
+    const service = page.locator('table[data-span-table] th[data-column-id=service]');
+    const move = service.locator('[data-column-drag]');
+    for (const width of [1331, 900, 390]) {
+      await resize(page, width);
+      await service.hover();
+      const initial = await rect(service);
+      const start = await rect(move);
+      const handle = await rect(service.locator('[data-column-resize]'));
+      expect(start.right).toBeLessThanOrEqual(handle.x);
+      expect(Math.abs(handle.right - initial.right)).toBeLessThanOrEqual(1);
+      await expectReachable(move);
+      const target = await rect(headers.nth(2));
+      await page.mouse.move(start.x + start.width / 2, start.center);
+      await page.mouse.down();
+      await page.mouse.move(target.x + target.width * 0.75, target.center, { steps: 8 });
+      await page.mouse.up();
+      await expect(headers.nth(2)).toHaveAttribute('data-column-id', 'service');
+      expect(Math.abs((await rect(service)).width - initial.width)).toBeLessThanOrEqual(1);
+      await move.press('ArrowLeft');
+      await expect(headers.nth(1)).toHaveAttribute('data-column-id', 'service');
+    }
+  });
   test('current span tools keep their order and the filter rail is recoverable in ' + locale, async ({ page }) => {
     await openVisualPage(page, 'explore-spans', locale);
     const panel = page.locator('#explore-panel-traces');
@@ -80,6 +107,43 @@ for (const locale of ['en-US', 'zh-CN']) {
     }
   });
 }
+
+test('keeps measuring the Span toolbar during refresh, failure and retry', async ({ page }) => {
+  await openVisualPage(page, 'explore-spans', 'en-US');
+  const summary = page.locator('[data-signal-result-summary]');
+  const results = page.locator('[data-trace-results]');
+  const gate = responseGate();
+  const check = async () => {
+    await expect(results.locator('table thead')).toBeVisible();
+    const samples = await measureResults(page, 2);
+    expect(samples).toHaveLength(2);
+    for (const { gap } of samples) expect(Math.abs((gap ?? 0) - 8)).toBeLessThanOrEqual(1);
+    const { issues } = await inspectGeometry(page);
+    expect(issues.filter(item => ['column-gap', 'result-gap'].includes(item.rule))).toEqual([]);
+  };
+  await check();
+  await page.route(
+    '**/api/traces/spans**',
+    async route => {
+      await gate.pending;
+      await route.fulfill({ status: 503, json: { message: 'fixture unavailable' } });
+    },
+    { times: 1 }
+  );
+  try {
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await expect(summary).toHaveCount(0);
+    await check();
+  } finally {
+    gate.release();
+  }
+  const retry = results.getByRole('alert').getByRole('button', { name: /retry|try again/i });
+  await expect(retry).toBeVisible();
+  await check();
+  await retry.click();
+  await expect(summary).toBeVisible();
+  await check();
+});
 
 test('resize and reorder span columns, retain widths on reload and reset paging when resizing the page', async ({
   page
