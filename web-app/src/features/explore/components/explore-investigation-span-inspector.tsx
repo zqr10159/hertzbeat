@@ -39,7 +39,7 @@ type Span = NonNullable<Extract<HertzBeatTraceGanttQueryOutcome, { state: 'ready
 type Props = SpanFilterControls & {
   span: Span;
   spans: Span[];
-  focusRevision: number;
+  focusRequest: { spanId: string } | undefined;
   onSelect: (id: string | undefined) => void;
   onClose: () => void;
   onOpenLogs?: (() => void) | undefined;
@@ -52,9 +52,15 @@ export function InvestigationSpanInspector(props: Props) {
   const [wide, setWide] = useState(false);
   const error = spanErrorEvidence(props.span);
   const index = props.spans.findIndex(span => span.spanId === props.span.spanId);
+  const { focusRequest, span } = props;
+  const focused = useRef<typeof focusRequest>(undefined);
   useEffect(() => {
-    if (props.focusRevision && ref.current) focusTraceInspector(ref.current);
-  }, [props.focusRevision]);
+    // A route update can arrive after the inspector opens on the previous span.
+    if (!ref.current || !focusRequest || focusRequest.spanId !== span.spanId) return;
+    if (focused.current === focusRequest && document.activeElement !== ref.current) return;
+    focused.current = focusRequest;
+    return focusTraceInspector(ref.current);
+  }, [focusRequest, span.spanId]);
   return (
     <aside
       ref={ref}

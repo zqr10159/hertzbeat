@@ -81,10 +81,11 @@ test('shows per-span HTTP and database evidence without clipping the two longest
 
 for (const locale of ['en-US', 'zh-CN']) {
   test('opens the failed span directly and returns focus in ' + locale, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 901 });
     const gantt = await openTrace(page, traceId, locale);
     const jump = page.getByRole('button', { name: /^(Inspect error detail|定位错误详情)/u });
     const inspector = page.locator('[data-trace-inspector-focus]');
-    for (const width of [1331, 900, 390]) {
+    for (const width of [390, 1331, 900, 390]) {
       await page.setViewportSize({ width, height: 901 });
       await jump.press('Enter');
       await expect(inspector).toBeFocused();

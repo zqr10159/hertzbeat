@@ -26,12 +26,31 @@ export function focusTraceInspector(inspector: HTMLElement) {
   const body = inspector.closest('.ant-drawer-body');
   const context = workspace.querySelector('[data-trace-detail-context]');
   if (!header || !body || !context) return;
-  const target = header.getBoundingClientRect();
-  const viewport = body.getBoundingClientRect();
-  const top = Math.max(viewport.top, context.getBoundingClientRect().bottom);
   const detail = inspector.querySelector('[data-span-error-evidence]');
-  const bottom = detail?.getBoundingClientRect().bottom ?? target.bottom;
-  if (target.top < top || bottom > viewport.bottom) {
-    header.scrollIntoView({ block: 'start' });
+  const lifetime = new AbortController();
+  const reveal = () => {
+    if (lifetime.signal.aborted || document.activeElement !== inspector) return;
+    const target = header.getBoundingClientRect();
+    const viewport = body.getBoundingClientRect();
+    const top = Math.max(viewport.top, context.getBoundingClientRect().bottom);
+    const bottom = detail?.getBoundingClientRect().bottom ?? target.bottom;
+    if (target.top < top || bottom > viewport.bottom) {
+      header.scrollIntoView({ block: detail ? 'start' : 'nearest' });
+    }
+  };
+  reveal();
+  if (!detail) return;
+
+  // The drawer and its sticky context can wrap after the keyboard selection commits.
+  const observer = new ResizeObserver(reveal);
+  for (const element of [body, context, inspector, detail]) observer.observe(element);
+  const stop = () => {
+    observer.disconnect();
+    lifetime.abort();
+  };
+  inspector.addEventListener('blur', stop, { signal: lifetime.signal });
+  for (const event of ['wheel', 'pointerdown', 'touchstart', 'keydown']) {
+    body.addEventListener(event, stop, { signal: lifetime.signal, passive: true });
   }
+  return stop;
 }
