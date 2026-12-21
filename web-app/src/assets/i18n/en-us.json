@@ -2011,6 +2011,7 @@
         "project": "Instrument the existing target"
       },
       "begin": "Start two-minute check",
+      "collectorKeys": "For a new installation, provide the Manager’s COMMON_SECRET (16, 24 or 32 bytes) in the startup environment. If the Manager sets CLUSTER_AUTH_ACTIVE_SECRET, supply that separate key too (at least 32 bytes). Keep existing Collector settings. Never enter these keys here or substitute the intake token.",
       "beforeCollector": "Check prerequisites in the extracted directory",
       "copyCheck": "Copy checks",
       "checkCollector": "Run as the Collector user and wait for OK. Install net-tools if netstat is missing. Use JDK 25 or later if Java is not bundled. A new installation needs the default ports free. After a merge, restart the existing instance.",

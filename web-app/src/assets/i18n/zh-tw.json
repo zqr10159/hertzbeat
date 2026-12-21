@@ -2011,6 +2011,7 @@
         "project": "為現有專案加上檢測"
       },
       "begin": "開始兩分鐘檢查",
+      "collectorKeys": "新安裝時，請在啟動環境中注入與管理端相同的 COMMON_SECRET（16、24 或 32 位元組）。若管理端另設了 CLUSTER_AUTH_ACTIVE_SECRET，請同步該獨立金鑰（至少 32 位元組）。現有採集器保留原設定。請勿在精靈中輸入金鑰或用接入權杖代替。",
       "beforeCollector": "在解壓目錄檢查啟動條件",
       "copyCheck": "複製檢查命令",
       "checkCollector": "請以採集器帳號執行，看到 OK 再繼續。缺少 netstat 請安裝 net-tools。套件內沒有 Java 時需 JDK 25 或更新版本。新安裝時請確認預設連接埠未被占用。合併設定後只需重新啟動原執行個體。",

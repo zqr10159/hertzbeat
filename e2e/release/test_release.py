@@ -38,6 +38,29 @@ import workload
 from versions import DEPS, GO, elf, modules, policy, save
 
 
+class ClusterEnvironmentTest(unittest.TestCase):
+    def test_cluster_keys_are_private_to_one_packaged_manager_and_its_collectors(self):
+        with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
+            root = Path(first)
+            manager = services.initialize(root, "operator")
+            collector = managed.cluster_environment(root)
+            other = services.initialize(Path(second), "operator")
+            client = services.test_env(root, "arm64", "test", "operator", "test-password")
+            self.assertEqual(set(collector), {"COMMON_SECRET", "CLUSTER_AUTH_ACTIVE_SECRET"})
+            for key, value in collector.items():
+                self.assertTrue(value and manager[key] == value and other[key] != value)
+                self.assertTrue(key not in client and value not in str(client))
+            self.assertEqual(len(collector["COMMON_SECRET"].encode()), 32)
+            self.assertGreaterEqual(len(collector["CLUSTER_AUTH_ACTIVE_SECRET"].encode()), 32)
+            self.assertTrue(collector["COMMON_SECRET"] != collector["CLUSTER_AUTH_ACTIVE_SECRET"])
+            self.assertEqual((root / "cluster.json").stat().st_mode & 0o777, 0o600)
+            with self.assertRaises(AssertionError):
+                managed.cluster_environment(root / "other")
+            (root / "cluster.json").chmod(0o644)
+            with self.assertRaises(AssertionError):
+                managed.cluster_environment(root)
+
+
 class OrderReadbackTest(unittest.TestCase):
     def test_trace_has_to_be_the_successful_order_of_the_selected_program(self):
         tag = "hb-deadbeef-123"

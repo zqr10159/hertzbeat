@@ -2011,6 +2011,7 @@
         "project": "给已有项目加埋点"
       },
       "begin": "开始两分钟检查",
+      "collectorKeys": "新安装时，在启动环境中注入与管理端相同的 COMMON_SECRET（16、24 或 32 字节）。若管理端另设了 CLUSTER_AUTH_ACTIVE_SECRET，请同步该独立密钥（至少 32 字节）。已有采集器保留原配置。勿将密钥填入向导或用接入令牌代替。",
       "beforeCollector": "在解压目录检查启动条件",
       "copyCheck": "复制检查命令",
       "checkCollector": "用采集器账号执行，看到 OK 再继续。缺少 netstat 请安装 net-tools。包内没有 Java 时需 JDK 25 或更高版本。新装时请确认默认端口未被占用。合并配置后只需重启原实例。",

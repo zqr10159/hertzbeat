@@ -2011,6 +2011,7 @@
         "project": "Instrumentar o projeto existente"
       },
       "begin": "Iniciar verificação de dois minutos",
+      "collectorKeys": "Em uma nova instalação, defina no ambiente de inicialização o mesmo COMMON_SECRET do Manager (16, 24 ou 32 bytes). Se o Manager usar CLUSTER_AUTH_ACTIVE_SECRET, forneça também essa chave independente (no mínimo 32 bytes). Preserve as configurações do Collector existente. Não insira as chaves aqui nem use o token de ingestão no lugar delas.",
       "beforeCollector": "Verifique os requisitos na pasta extraída",
       "copyCheck": "Copiar verificações",
       "checkCollector": "Execute com o usuário do Collector e aguarde OK. Se faltar netstat, instale net-tools. Se o pacote não incluir Java, use JDK 25 ou superior. Uma nova instalação exige as portas padrão livres. Após a mesclagem, reinicie a instância existente.",
