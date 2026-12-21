@@ -45,6 +45,7 @@ export type TopologyInvestigationPathOptions = {
   entityId: number;
   environment?: string | undefined;
   window: ExactTimeWindow;
+  timeZone?: string | undefined;
 };
 
 export function buildTopologyEntityPath(entityId: number, returnTo: string) {
@@ -67,12 +68,18 @@ export function buildTopologyFocusPath({ entityId, environment, returnTo }: Topo
   return `${applicationRoutePaths.topology}?${query.toString()}`;
 }
 
-export function buildTopologyInvestigationPath({ entityId, environment, window }: TopologyInvestigationPathOptions) {
+export function buildTopologyInvestigationPath({
+  entityId,
+  environment,
+  window,
+  timeZone
+}: TopologyInvestigationPathOptions) {
   const query = writeTopologyQuery({
     focusEntityId: entityId,
     depth: 1,
     sourceKind: 'otel',
     window,
+    ...(timeZone ? { timeZone } : {}),
     ...(environment ? { environment } : {})
   });
   return `${applicationRoutePaths.topology}?${query.toString()}`;
@@ -130,5 +137,5 @@ export function serviceDeploymentLink(node: TopologyNode, query: TopologyQuery) 
   };
   if (!servicesExactWindow(scope)) return;
   const params = writeTopologySelection(writeTopologyQuery({ ...query, timeZone }), { kind: 'node', nodeId: node.id });
-  return { path: buildServicesPath(scope), state: { serviceMapSearch: '?' + params } };
+  return { path: buildServicesPath(scope), state: { serviceMapSearch: '?' + params.toString() } };
 }

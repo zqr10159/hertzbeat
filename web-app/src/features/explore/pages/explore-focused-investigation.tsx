@@ -72,7 +72,9 @@ export function ExploreFocusedTracePage({
   const state = investigation.state;
   const metricsPath = state.kind === 'ready' ? buildTraceInvestigationMetricsPath(query, state.snapshot) : undefined;
   const topologyPath =
-    state.kind === 'ready' && query.source !== 'self' ? buildTraceInvestigationTopologyPath(state.snapshot) : undefined;
+    state.kind === 'ready' && query.source !== 'self'
+      ? buildTraceInvestigationTopologyPath(state.snapshot, query.timeZone)
+      : undefined;
   return (
     <>
       {!common.embedded && <ExploreWorkbench {...common} query={query} />}
@@ -113,7 +115,9 @@ export function ExploreFocusedLogPage({
   const state = investigation.state;
   const metricsPath = state.kind === 'ready' ? buildLogInvestigationMetricsPath(query, state.snapshot) : undefined;
   const topologyPath =
-    state.kind === 'ready' && query.source !== 'self' ? buildLogInvestigationTopologyPath(state.snapshot) : undefined;
+    state.kind === 'ready' && query.source !== 'self'
+      ? buildLogInvestigationTopologyPath(state.snapshot, query.timeZone)
+      : undefined;
   return (
     <>
       <div className={logWorkspaceStyles.workspace} data-explore-workspace="true">

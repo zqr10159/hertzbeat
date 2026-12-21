@@ -479,6 +479,60 @@ describe('Explore page controller', () => {
     expect(api.loadMetricSignal.mock.lastCall?.[0]).toMatchObject({ start: 1000, end: 2000 });
   });
 
+  it.each([
+    { range: 'relative', suffix: '', start: 7_000_000, end: 8_800_000 },
+    { range: 'fixed', suffix: '&start=1000&end=2000', start: 1000, end: 2000 }
+  ])('uses the $range history window when leaving the live log stream', async ({ suffix, start, end }) => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(8_000_000);
+    try {
+      const routed = renderController([
+        `/explore?signal=logs&mode=live&timeRange=last-30m&searchSyntax=structured-v1&query=status%3AERROR${suffix}`
+      ]);
+      expect(routed.current().result.kind).toBe('live');
+      clock.mockReturnValue(8_800_000);
+      act(() => routed.current().updateQuery({ live: undefined }));
+      await waitFor(() => expect(routed.current().result.kind).toBe('empty'));
+      expect(api.loadLogSignal).toHaveBeenCalledOnce();
+      expect(api.loadLogSignal.mock.lastCall?.[0]).toMatchObject({
+        start,
+        end,
+        query: 'status:ERROR',
+        searchSyntax: 'structured-v1'
+      });
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it.each([
+    { direction: -1, bounds: '' },
+    { direction: 1, bounds: '' },
+    { direction: -1, bounds: '&start=1000' },
+    { direction: 1, bounds: '&end=2000' },
+    { direction: -1, bounds: '&start=4000&end=2000' }
+  ])('opens a fresh preset history window on traversal $direction with "$bounds"', async ({ direction, bounds }) => {
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(8_000_000);
+    try {
+      const history = '/explore?signal=logs&timeRange=last-30m&query=status%3AERROR&searchSyntax=structured-v1';
+      const live = history + '&mode=live';
+      const target = history + bounds;
+      const routed = renderController(direction < 0 ? [target, live] : [live, target], direction < 0 ? 1 : 0);
+      expect(routed.current().result.kind).toBe('live');
+      clock.mockReturnValue(9_300_000);
+      await act(async () => routed.router.navigate(direction));
+      await waitFor(() => expect(routed.current().result.kind).toBe('empty'));
+      expect(api.loadLogSignal).toHaveBeenCalledOnce();
+      expect(routed.router.state.location.search).not.toMatch(/[?&](?:start|end)=/u);
+      expect(api.loadLogSignal.mock.calls[0]?.[0]).toMatchObject({
+        start: 7_500_000,
+        end: 9_300_000,
+        query: 'status:ERROR'
+      });
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('resumes a fixed log window into route-owned sliding refresh', async () => {
     vi.useFakeTimers();
     try {

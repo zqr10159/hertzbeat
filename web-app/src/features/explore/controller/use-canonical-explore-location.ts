@@ -26,7 +26,7 @@ export function useExploreLocationQuery() {
   const query = useMemo(() => parseExploreQuery(new URLSearchParams(search)), [search]);
   const canonical = useMemo(() => buildExplorePath(query).split('?')[1] ?? '', [query]);
   useCanonicalExploreLocation(search, canonical);
-  return { query, setSearchParams };
+  return { query, setSearchParams, canonical: search === canonical };
 }
 
 function useCanonicalExploreLocation(currentSearch: string, canonicalSearch: string) {
