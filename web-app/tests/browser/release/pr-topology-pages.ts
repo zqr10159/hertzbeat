@@ -134,7 +134,7 @@ export async function inspectPages(page: Page, calls: Calls) {
       await expect(table).toHaveCount(count);
       await expect(table.filter({ hasText: tag })).toHaveCount(count);
       const current = page.getByText('Edge page ' + (index + 1), { exact: true });
-      const total = page.getByText('Matching edges (26)', { exact: true });
+      const total = page.getByText('26 matching edges', { exact: true });
       await waitForTopologyPanel(toggle);
       for (const control of [size, current, total, previous, next]) {
         await expect(control).toBeVisible();

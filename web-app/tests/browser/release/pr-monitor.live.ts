@@ -124,12 +124,17 @@ async function favorite(page: Page, id: number, tag: string, newName: string) {
     await responseData(await exchange(page, 'POST', favorite + '/summary', () => button(summary, 'Favorite').click()));
     expect(await api<string[]>(page, favorite)).toContain('summary');
     await page.reload();
-    await expect(button(summary, 'Remove favorite')).toHaveAttribute('aria-pressed', 'true');
+    // The action name changes with the saved state on this command button.
+    await expect(button(summary, 'Remove favorite')).toBeEnabled();
+    await expect(button(summary, 'Favorite')).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: /Favorites 1/ })).toBeVisible();
     await responseData(
       await exchange(page, 'DELETE', favorite + '/summary', () => button(summary, 'Remove favorite').click())
     );
     expect(await api<string[]>(page, favorite)).not.toContain('summary');
-    await expect(button(summary, 'Favorite')).toBeVisible();
+    await expect(button(summary, 'Favorite')).toBeEnabled();
+    await expect(button(summary, 'Remove favorite')).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: /Favorites 0/ })).toBeVisible();
     await capture(page, tag + '-history');
   });
 }
