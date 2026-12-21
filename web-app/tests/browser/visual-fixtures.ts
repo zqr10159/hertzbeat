@@ -177,6 +177,7 @@ export async function installVisualFixtures(page: Page, id: string, onMissingFix
     setupPhase: id === 'setup' ? 'administrator_required' : 'complete',
     authenticated: !['login', 'setup'].includes(id),
     monitorRows: true,
+    idleNotifications: true,
     onMissingFixture
   });
   if (id.startsWith('explore-')) await installExploreResults(page);

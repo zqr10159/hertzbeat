@@ -25,6 +25,7 @@ export type BrowserBackend = {
   setupAdministratorWrites?: number;
   setupCompletionWrites?: number;
   liveLogSse?: boolean;
+  idleNotifications?: boolean;
   monitorRows?: boolean;
   onMissingFixture?: (path: string) => void;
   topologyRequests?: number;
@@ -40,6 +41,10 @@ async function respond(route: Route, backend: BrowserBackend) {
   const request = route.request();
   const requestUrl = new URL(request.url());
   const path = requestUrl.pathname;
+  if (backend.idleNotifications && (path === '/api/alert/sse/subscribe' || path === '/api/manager/sse/subscribe')) {
+    await route.continue({ url: liveLogSseOrigin + path });
+    return;
+  }
   if (backend.liveLogSse && path === '/api/logs/sse/subscribe') {
     await route.continue({ url: `${liveLogSseOrigin}${path}${requestUrl.search}` });
     return;

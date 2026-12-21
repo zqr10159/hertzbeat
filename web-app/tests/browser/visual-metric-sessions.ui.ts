@@ -116,7 +116,10 @@ test('a Chinese catalog draft needs confirmation before starting another session
   await start.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /确\s*定/ })).toBeFocused();
   await dialog.getByRole('button', { name: /取\s*消/ }).click();
+  await expect(dialog).toBeHidden();
+  await expect(start).toBeFocused();
   await expect(metric).toHaveValue('http_requests_total');
   await start.click();
   await dialog.getByRole('button', { name: /确\s*定/ }).click();
