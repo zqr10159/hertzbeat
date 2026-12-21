@@ -18,9 +18,11 @@
 import type { HistogramSamples } from '../metrics/native-histogram';
 import type { TimeSeriesData, TimeSeriesHistogramTuple, BucketTuple } from '@perses-dev/spec';
 
+import type { AnomalyBand } from '@/shared/query-context/metric-anomaly-function';
 import type { ExactTimeWindow } from '@/shared/query-context';
 
 export type HertzBeatTimeSeries = {
+  anomalyBand?: AnomalyBand;
   collectionIntervalMs?: number;
   histograms?: HistogramSamples | undefined;
   displayName?: string;
@@ -45,6 +47,7 @@ export function toPersesTimeSeriesData(
       name: item.key,
       formattedName: item.displayName ?? formatSeriesName(item),
       labels: item.labels,
+      ...(item.anomalyBand && { anomalyBand: item.anomalyBand }),
       ...(item.histograms && {
         histograms: item.histograms.map(({ timestamp, histogram }): TimeSeriesHistogramTuple => [
           timestamp / 1000,
