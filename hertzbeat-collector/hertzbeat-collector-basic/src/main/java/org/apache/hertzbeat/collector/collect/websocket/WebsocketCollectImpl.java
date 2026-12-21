@@ -72,18 +72,15 @@ public class WebsocketCollectImpl extends AbstractCollect {
         checkParam(websocketProtocol);
         String host = websocketProtocol.getHost();
         String port = websocketProtocol.getPort();
-        Socket socket = null;
-        OutputStream out = null;
-        InputStream in = null;
-        try {
-            socket = new Socket();
+        CollectRep.ValueRow valueRow = null;
+        try (Socket socket = new Socket()) {
             SocketAddress socketAddress = new InetSocketAddress(host, Integer.parseInt(port));
             socket.connect(socketAddress);
 
             if (socket.isConnected()) {
                 long responseTime = System.currentTimeMillis() - startTime;
-                out = socket.getOutputStream();
-                in = socket.getInputStream();
+                OutputStream out = socket.getOutputStream();
+                InputStream in = socket.getInputStream();
 
                 send(out, websocketProtocol);
                 Map<String, String> resultMap = readHeaders(in);
@@ -95,7 +92,7 @@ public class WebsocketCollectImpl extends AbstractCollect {
                     String fieldValue = resultMap.get(field);
                     valueRowBuilder.addColumn(Objects.requireNonNullElse(fieldValue, CommonConstants.NULL_VALUE));
                 }
-                builder.addValueRow(valueRowBuilder.build());
+                valueRow = valueRowBuilder.build();
             } else {
                 builder.setCode(CollectRep.Code.UN_CONNECTABLE);
                 builder.setMsg("Peer connect failed:");
@@ -105,39 +102,22 @@ public class WebsocketCollectImpl extends AbstractCollect {
             log.info(errorMsg);
             builder.setCode(CollectRep.Code.UN_CONNECTABLE);
             builder.setMsg("UnknownHost:" + errorMsg);
+            return;
         } catch (SocketTimeoutException socketTimeoutException) {
             String errorMsg = CommonUtil.getMessageFromThrowable(socketTimeoutException);
             log.info(errorMsg);
             builder.setCode(CollectRep.Code.UN_CONNECTABLE);
             builder.setMsg("Socket connect timeout: " + errorMsg);
+            return;
         } catch (IOException ioException) {
             String errorMsg = CommonUtil.getMessageFromThrowable(ioException);
             log.info(errorMsg);
             builder.setCode(CollectRep.Code.UN_CONNECTABLE);
             builder.setMsg("Connect may fail:" + errorMsg);
-        } finally {
-            // Ensure socket and streams are always closed to prevent resource leaks
-            if (in != null) {
-                try {
-                    in.close();
-                } catch (IOException e) {
-                    log.warn(e.getMessage());
-                }
-            }
-            if (out != null) {
-                try {
-                    out.close();
-                } catch (IOException e) {
-                    log.warn(e.getMessage());
-                }
-            }
-            if (socket != null) {
-                try {
-                    socket.close();
-                } catch (IOException e) {
-                    log.warn(e.getMessage());
-                }
-            }
+            return;
+        }
+        if (valueRow != null) {
+            builder.addValueRow(valueRow);
         }
     }
 
@@ -208,7 +188,7 @@ public class WebsocketCollectImpl extends AbstractCollect {
         Assert.hasText(protocol.getPort(), "Websocket Protocol port is required.");
         Assert.hasText(protocol.getPath(), "Websocket Protocol path is required.");
     }
-    
+
     private String base64Encode(byte[] data) {
         return Base64.getEncoder().encodeToString(data);
     }
