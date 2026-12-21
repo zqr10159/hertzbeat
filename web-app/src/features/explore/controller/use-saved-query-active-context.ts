@@ -17,6 +17,7 @@
 
 import { useEffect } from 'react';
 import type { useNavigate } from 'react-router-dom';
+import { useOwnsLocation } from '@/shared/navigation/active-location-key';
 import { useSession } from '@/core/auth/session-context';
 import { buildExplorePath, type ExploreQuery } from '../model/explore-model';
 import { readSavedQuery, isSavedViewReference, type SavedQueryRecord } from '../model/explore-saved-query-model';
@@ -57,8 +58,9 @@ export function useSavedViewReference(
   search: string,
   navigate: ReturnType<typeof useNavigate>
 ) {
+  const ownsLocation = useOwnsLocation();
   useEffect(() => {
-    if (!active || !isSavedViewReference(search)) return;
+    if (!active || !isSavedViewReference(search) || !ownsLocation()) return;
     const result = readSavedQuery(active);
     if (result.kind === 'unavailable' && result.reason === 'retiredReferenceJoin') {
       const params = new URLSearchParams(search);
@@ -71,5 +73,5 @@ export function useSavedViewReference(
       replace: true,
       state: { replaceExploreQuery: true }
     });
-  }, [active, search, navigate]);
+  }, [active, search, navigate, ownsLocation]);
 }
