@@ -2785,6 +2785,8 @@
     "maximum": "Max",
     "average": "Avg",
     "samples": "Samples",
+    "enlargeHistory": "Enlarge chart and view legend for {{title}}",
+    "historyLegendTitle": "{{title}} · {{count}} series",
     "refreshHistory": "Refresh history",
     "investigation": {
       "open": "Related signals"

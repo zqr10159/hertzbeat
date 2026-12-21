@@ -2785,6 +2785,8 @@
     "maximum": "最大",
     "average": "平均",
     "samples": "サンプル",
+    "enlargeHistory": "「{{title}}」のグラフを拡大して凡例を表示",
+    "historyLegendTitle": "{{title}} · {{count}} 系列",
     "refreshHistory": "履歴を更新",
     "investigation": {
       "open": "関連シグナル"

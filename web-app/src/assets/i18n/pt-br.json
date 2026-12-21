@@ -2785,6 +2785,8 @@
     "maximum": "Máx.",
     "average": "Média",
     "samples": "Amostras",
+    "enlargeHistory": "Ampliar gráfico e ver legenda de {{title}}",
+    "historyLegendTitle": "{{title}} · {{count}} séries",
     "refreshHistory": "Atualizar histórico",
     "investigation": {
       "open": "Sinais relacionados"

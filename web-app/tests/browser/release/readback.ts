@@ -335,7 +335,13 @@ async function explore(session: Session, id: string, d: DetectionResponse, sampl
     const response = await pending;
     const actual = new URL(response.url());
     assertScope(actual, service, range);
-    const payload = JSON.stringify(await responseData<unknown>(response));
+    const data = await responseData<unknown>(response);
+    if (metrics) {
+      // A PromQL evaluation can carry a value from the previous collection into this receipt.
+      expect(actual.searchParams.getAll('temporalAggregation')).toEqual(['rollup_samples:raw']);
+      expect(data).toMatchObject({ datasource: 'greptime-sql', queryMode: 'observations' });
+    }
+    const payload = JSON.stringify(data);
     if (sample.traceId) expect(payload).toContain(sample.traceId);
     if (sample.marker && !sample.detail) expect(payload).toContain(sample.marker);
     if (sample.value !== undefined) expect(payload).toContain(String(sample.value));

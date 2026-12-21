@@ -24,7 +24,7 @@ import { isLogRecordUid, validExploreTimeZone, traceLookupError } from './explor
 import { parseTraceStructure } from './explore-trace-structure';
 
 import { validTraceQueryMode } from './explore-trace-operation';
-import type { ExploreQuery, LogExploreQuery, TraceExploreQuery } from './explore-query-types';
+import type { ExploreQuery, LogExploreQuery, MetricExploreQuery, TraceExploreQuery } from './explore-query-types';
 export type * from './explore-query-types';
 export { timeRangeMilliseconds } from './explore-time-range';
 
@@ -171,8 +171,21 @@ export function isMetricReceiptWindow(query: ExploreQuery) {
     query.signal === 'metrics' &&
     Boolean(query.intakeProfileId && query.serviceName) &&
     !query.windowMode &&
+    usesRawMetricDefaults(query) &&
     validExactWindow(query.start, query.end) &&
     (query.metricFilter ?? '') === onboardingScopeFilter('metrics', query)
+  );
+}
+
+function usesRawMetricDefaults(query: MetricExploreQuery) {
+  return (
+    !query.seriesRank &&
+    !query.seriesOutliers &&
+    !query.step &&
+    !query.referenceJoin &&
+    query.semantic_mode !== 'combined' &&
+    (!query.aggregation || query.aggregation === 'sum') &&
+    (!query.temporalAggregation || query.temporalAggregation === 'raw')
   );
 }
 

@@ -126,6 +126,32 @@ describe('monitor history chart runtime', () => {
     });
   });
 
+  it('uses monitor dimensions to distinguish the curves without changing their exported identities', () => {
+    const series = ['/', '/boot'].map((mounted, index) => ({
+      name: JSON.stringify({ mounted, hertzbeat_collector_id: 'same' }),
+      points: [[1, index]] as Array<[number, number]>
+    }));
+    const names = series.map(line => line.name);
+    const option = chartOption({ title: 'disk.used', series });
+    expect(option.series).toMatchObject([{ name: '/' }, { name: '/boot' }]);
+    expect(series.map(line => line.name)).toEqual(names);
+  });
+
+  it('keeps plain names and disambiguates mounts on two devices', () => {
+    const series = ['CPU', '{"mounted":"/","device":"sda"}', '{"mounted":"/","device":"sdb"}'].map(name => ({
+      name,
+      points: [[1, 1]] as Array<[number, number]>
+    }));
+    const option = chartOption({ title: 'disk.used', series });
+    expect(option.series).toMatchObject([{ name: 'CPU' }, { name: '/ · device=sda' }, { name: '/ · device=sdb' }]);
+  });
+
+  it('protects opaque and malformed names, including collisions with shortened dimensions', () => {
+    const names = ['{missing', '{"value":7}', 'CPU', '{"device":"CPU"}'];
+    const option = chartOption({ title: 'cpu', series: names.map(name => ({ name, points: [[1, 0]] })) });
+    expect(option.series).toMatchObject([{ name: names[0] }, { name: names[1] }, { name: 'CPU' }, { name: 'CPU #2' }]);
+  });
+
   it('shows a top legend and token-backed semantic colors for interval aggregates', () => {
     const option = chartOption({
       title: 'status.qps',

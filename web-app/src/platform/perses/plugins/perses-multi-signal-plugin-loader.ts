@@ -56,6 +56,7 @@ import { getPluginModule as getScatterChartModule } from '@perses-dev/scatter-ch
 import { getPluginModule as getTimeSeriesTableModule } from '@perses-dev/timeseries-table-plugin/lib/getPluginModule.js';
 import { getPluginModule as getMarkdownModule } from '@perses-dev/markdown-plugin/lib/getPluginModule.js';
 import { getPluginModule as getTracingGanttChartModule } from '@perses-dev/tracing-gantt-chart-plugin/lib/getPluginModule.js';
+import { hasAnomalyEdge, withAnomalyBands } from '../runtime/metric-anomaly-chart';
 import { hertzBeatSnapshotPluginModule } from './hertzbeat-snapshot-query';
 import { hertzBeatSnapshotPlugin, withCompoundPluginKeys } from './perses-plugin-loader';
 
@@ -68,7 +69,12 @@ const timeSeriesRuntime: PanelPlugin<TimeSeriesChartOptions, TimeSeriesChartProp
 
 function HostTimeSeriesChartPanel(props: TimeSeriesChartProps) {
   const renderTimestamp = useContext(PersesTooltipTimestampContext);
-  return createElement(TimeSeriesChartPanel, { ...props, ...(renderTimestamp ? { renderTimestamp } : {}) });
+  const hasBands = props.queryResults.some(query => query.data?.series.some(hasAnomalyEdge));
+  return createElement(TimeSeriesChartPanel, {
+    ...props,
+    ...(renderTimestamp ? { renderTimestamp } : {}),
+    ...(hasBands && { transformOptions: withAnomalyBands })
+  });
 }
 
 // Select only public registry metadata, not npm scripts/dependencies. Contract tests compare

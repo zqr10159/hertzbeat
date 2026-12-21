@@ -26,16 +26,19 @@ import {
 } from '../model/monitor-detail-model';
 import styles from './monitor-history-results.module.css';
 import type { HistoryChartImage } from './monitor-history-chart';
+import { MonitorHistoryLegendButton } from './monitor-history-legend-button';
 import { MonitorHistoryImageButton } from './monitor-history-image-button';
 import { MonitorSegmentedSwitch } from './monitor-segmented-switch';
 
 export function SelectedHistoryControls({
   chart,
+  title,
   actions,
   investigationSignals,
   image
 }: {
   chart: MonitorHistoryChart;
+  title: string;
   actions: MonitorMetricWorkbenchController['actions'];
   investigationSignals: MonitorMetricWorkbenchController['state']['investigationSignals'];
   image?: HistoryChartImage | undefined;
@@ -68,6 +71,7 @@ export function SelectedHistoryControls({
         aria-label={t('monitorMetrics.refreshHistory')}
         onClick={() => actions.refreshHistoryChart(chart.metric.key)}
       />
+      {image?.chart === chart && <MonitorHistoryLegendButton chart={chart} title={title} />}
       <MonitorHistoryImageButton chart={chart} image={image} />
       <InvestigationMenu signals={investigationSignals} actions={actions} />
     </div>
