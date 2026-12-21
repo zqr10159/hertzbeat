@@ -21,7 +21,12 @@ import type { HertzBeatMetricCompositionQuery, HertzBeatMetricQuery, HertzBeatQu
 import { compositionSeries, metricOutputLabels, type MetricComposition } from '@/platform/perses';
 import { visibleMetricSeries, type MetricView } from '@/platform/perses';
 import { metricSplitDomain, splitMetricSeries, metricSplitTitle } from '@/platform/perses';
-import { metricDisplayData } from '@/platform/perses';
+import {
+  metricChartPresentation,
+  metricChartScaleValid,
+  type MetricAxisDomain,
+  metricDisplayData
+} from '@/platform/perses';
 import { MetricSampleTable } from '@/platform/perses';
 import type { MetricSeries } from '@/platform/perses';
 import type { DashboardPanelRuntimeProps } from '../model/dashboard-panel-runtime-model';
@@ -44,8 +49,6 @@ export function DashboardMetricComposition(props: Props) {
   if (outcome.state !== 'ready') return <p role="status">{props.messages.empty}</p>;
   const all = compositionSeries(outcome.data);
   const visible = visibleMetricSeries(all, view);
-  const split = splitMetricSeries(visible, view, all);
-  const domain = view.splitScale === 'independent' ? undefined : metricSplitDomain(split.groups);
   return (
     <div className={styles.result} data-metric-panel={props.metricPanel?.kind}>
       <CompositionUnits series={visible} />
@@ -67,22 +70,40 @@ export function DashboardMetricComposition(props: Props) {
         />
       ) : view.mode === 'table' ? (
         <MetricSampleTable context="dashboard" t={t} series={visible} timeZone={props.timeZone} />
-      ) : view.mode === 'split' ? (
-        <>
-          <p>{t('explore.metricComposition.meanOf', { ref: split.rankBy })}</p>
-          <p>{t('explore.metricComposition.splitBounds', { shown: split.groups.length, total: split.total })}</p>
-          {!split.groups.length && <p role="status">{t('explore.metricComposition.chooseSplit')}</p>}
-          {split.groups.map(group => (
-            <section key={group.key}>
-              <h4>{metricSplitTitle(split.dimensions, group.values, t('explore.metricComposition.missingLabel'))}</h4>
-              <CompositionChart {...props} series={group.series} domain={domain} />
-            </section>
-          ))}
-        </>
       ) : (
-        <CompositionChart {...props} series={visible} />
+        <CompositionGraphs {...props} visible={visible} ranking={all} />
       )}
     </div>
+  );
+}
+
+function CompositionGraphs({
+  visible,
+  ranking,
+  ...props
+}: Props & { visible: MetricSeries[]; ranking: MetricSeries[] }) {
+  const { t } = useTranslation();
+  const { view } = props;
+  const presentation = metricChartPresentation(visible, view);
+  if (!presentation)
+    return <p role="status">{t('explore.metricChart.incompatibleUnit', { unit: view.chart?.displayUnit })}</p>;
+  const { chart, series } = presentation;
+  if (view.mode !== 'split')
+    return <CompositionChart {...props} series={series} domain={chart && { min: chart.min, max: chart.max }} />;
+  const split = splitMetricSeries(series, view, ranking);
+  const domain = view.splitScale === 'independent' ? undefined : metricSplitDomain(split.groups);
+  return (
+    <>
+      <p>{t('explore.metricComposition.meanOf', { ref: split.rankBy })}</p>
+      <p>{t('explore.metricComposition.splitBounds', { shown: split.groups.length, total: split.total })}</p>
+      {!split.groups.length && <p role="status">{t('explore.metricComposition.chooseSplit')}</p>}
+      {split.groups.map(group => (
+        <section key={group.key}>
+          <h4>{metricSplitTitle(split.dimensions, group.values, t('explore.metricComposition.missingLabel'))}</h4>
+          <CompositionChart {...props} series={group.series} domain={domain} />
+        </section>
+      ))}
+    </>
   );
 }
 function CompositionStatus({ data, messages }: { data: MetricComposition; messages: Props['messages'] }) {
@@ -106,9 +127,11 @@ function CompositionStatus({ data, messages }: { data: MetricComposition; messag
     </div>
   );
 }
-function CompositionChart(
-  props: Props & { series: MetricSeries[]; domain?: { min: number; max: number } | undefined }
-) {
+function CompositionChart(props: Props & { series: MetricSeries[]; domain?: MetricAxisDomain | undefined }) {
+  const { t } = useTranslation();
+  const chart = props.view.chart;
+  if (!props.metricPanel && !metricChartScaleValid(props.series, props.domain, chart?.display))
+    return <p role="alert">{t('explore.metricChart.unsafeRange')}</p>;
   return (
     <NativeHistogramChart
       series={props.view.mode === 'chart' && !props.metricPanel ? props.series : []}
@@ -127,6 +150,10 @@ function CompositionChart(
           messages={props.messages}
           runtimeIdentity={props.runtimeIdentity}
           variant="fill"
+          timeSeriesDisplay={chart?.display}
+          timeSeriesAppearance="workbench"
+          timeSeriesStyle={chart}
+          timeSeriesLegend={chart?.legend}
           timeSeriesYDomain={props.domain}
           metricPanel={props.metricPanel}
           timeWindowChangeEnabled={false}

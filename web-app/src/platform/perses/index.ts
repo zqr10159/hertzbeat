@@ -175,6 +175,7 @@ export {
   summarizeMetricSeries,
   formatMetricSeriesLabels
 } from './metrics/metric-sample-model';
+export { metricChartPresentation, metricChartScaleValid } from './metrics/metric-chart-presentation';
 export { metricDisplayData } from './metrics/metric-display-data';
 export { metricSourceOutcome } from './datasource/hertzbeat-metric-composition';
 

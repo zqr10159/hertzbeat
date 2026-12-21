@@ -18,7 +18,7 @@
 import { MetricGraphAlertDialog } from './metric-graph-alert-dialog';
 import { graphAlertOutputs, type GraphAlertOutput } from '../model/metric-graph-alert';
 import { MetricChartActions } from './metric-chart-actions';
-import { metricChartPresentation } from '../model/metric-chart-presentation';
+import { metricChartPresentation } from '@/platform/perses';
 import { MetricResultVisualization } from './metric-result-visualization';
 import { Flex } from 'antd';
 import { useId, useMemo, useState } from 'react';

@@ -19,9 +19,7 @@ import type { TFunction } from 'i18next';
 import {
   NativeHistogramChart,
   MetricNumberResult,
-  metricAxisScaleValid,
-  metricAxisDataExtent,
-  metricPoints,
+  metricChartScaleValid,
   HertzBeatMetricTimeSeriesResult,
   type MetricSeries,
   type MetricView
@@ -120,11 +118,7 @@ function MetricChart({
   t: TFunction;
   onTimeWindowChange: Props['onTimeWindowChange'];
 }) {
-  return metricAxisScaleValid(
-    view.chart ?? {},
-    metricAxisDataExtent(series.flatMap(item => metricPoints(item).map(point => point.value))),
-    view.chart?.display === 'bar'
-  ) ? (
+  return metricChartScaleValid(series, view.chart, view.chart?.display) ? (
     <HertzBeatMetricTimeSeriesResult
       className={styles.chart}
       variant="fill"
