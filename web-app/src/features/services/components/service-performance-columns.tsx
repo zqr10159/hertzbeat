@@ -92,7 +92,7 @@ function compactRanking(
     .map(column => (column.key === 'service' ? column : { ...column, width: '38%' }));
 }
 
-const performanceValue = (number: number | null | undefined, t: TFunction, suffix = '') =>
+export const performanceValue = (number: number | null | undefined, t: TFunction, suffix = '') =>
   number == null ? (
     <span role="img" aria-label={t('services.unknown')} title={t('services.unknown')}>
       —

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Alert, Button, Descriptions } from 'antd';
+import { Alert, Button } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useCatalogLocation } from '@/shared/navigation/use-catalog-location';
@@ -28,6 +28,7 @@ import { ServiceInsightsSection } from './service-insights-section';
 import { ServiceProfilingSection } from './service-profiling-section';
 import { ServiceFrontendActivitySection } from './service-frontend-activity';
 import { ServiceCostSection } from './service-cost-section';
+import { ObservedServiceOverview } from '../components/observed-service-overview';
 import { ObservedEndpoints } from './observed-endpoints';
 import { ServiceCatalogAction } from './service-registration';
 import { ServiceAssignmentAction } from './service-assignment';
@@ -93,11 +94,7 @@ function Observation({
   const evidence = { state: { query }, workspaceId };
   return (
     <div className={observed.observedBody}>
-      <Descriptions size="small" column={{ xs: 1, sm: 2, lg: 3 }}>
-        <Descriptions.Item label={t('services.service')}>{identity.serviceName}</Descriptions.Item>
-        <Descriptions.Item label={t('services.namespace')}>{identity.serviceNamespace ?? '—'}</Descriptions.Item>
-        <Descriptions.Item label={t('services.environment')}>{identity.deploymentEnvironment ?? '—'}</Descriptions.Item>
-      </Descriptions>
+      <ObservedServiceOverview row={row} query={query} />
       {registrationConflict && <Alert type="warning" showIcon message={t('entityRegistration.conflictHint')} />}
       {registrationDetached && <Alert type="info" showIcon message={t('entityRegistration.detached')} />}
       <ObservedEndpoints query={query}>
