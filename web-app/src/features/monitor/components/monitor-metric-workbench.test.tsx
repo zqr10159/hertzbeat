@@ -434,12 +434,28 @@ describe('MonitorMetricWorkbench', () => {
     ['error', 'common.routeError.description'],
     ['empty', 'monitorMetrics.empty']
   ] as const)('renders distinct realtime group %s evidence', (kind, key) => {
-    renderWorkbench(controller({ realtimeGroups: [{ ...realtimeGroup('summary'), result: { kind, rows: [] } }] }));
+    const view = controller({ realtimeGroups: [{ ...realtimeGroup('summary'), result: { kind, rows: [] } }] });
+    renderWorkbench(view);
+    const retry = screen.queryByRole('button', { name: i18n.t('common.retry') });
+    if (kind === 'empty') expect(retry).toBeNull();
+    else {
+      fireEvent.click(retry!);
+      expect(view.actions.retryRealtime).toHaveBeenCalledWith('summary');
+      expect(view.actions.refresh).not.toHaveBeenCalled();
+    }
     expect(screen.getByText(i18n.t(key))).toBeInTheDocument();
   });
 
   it.each(catalogCases)('renders distinct catalog evidence %#', (catalog, key) => {
-    renderWorkbench(controller({ catalog, realtimeGroups: [] }));
+    const view = controller({ catalog, realtimeGroups: [] });
+    renderWorkbench(view);
+    const retry = screen.queryByRole('button', { name: i18n.t('common.retry') });
+    if (catalog.kind === 'empty') expect(retry).toBeNull();
+    else {
+      fireEvent.click(retry!);
+      expect(view.actions.retryCatalog).toHaveBeenCalledOnce();
+      expect(view.actions.refresh).not.toHaveBeenCalled();
+    }
     expect(screen.getByText(i18n.t(key)).closest('[data-state]')).toBeInTheDocument();
   });
 
@@ -607,6 +623,8 @@ function controller(
       activateHistoryChart: vi.fn(),
       setHistoryChartRange: vi.fn(),
       setHistoryChartMode: vi.fn(),
+      retryRealtime: vi.fn(),
+      retryCatalog: vi.fn(),
       refreshHistoryChart: vi.fn(),
       openInvestigationSignal: vi.fn(),
       loadMoreHistoryCharts: vi.fn(),

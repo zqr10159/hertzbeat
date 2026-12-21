@@ -41,6 +41,10 @@ export function buildWorkbenchActions(input: {
       const current = input.realtimeGroups.find(item => item.group === group);
       return current ? input.favoriteMutation.toggle(group, current.favorite) : Promise.resolve();
     },
+    retryRealtime: (group: string) => {
+      const target = input.queries.realtimeGroups.find(item => item.group === group)?.query;
+      if (target?.isError && !target.isFetching) void target.refetch();
+    },
     loadMoreRealtimeGroups: input.realtimeSelection.loadMore,
     revealRealtimeGroup: input.realtimeSelection.reveal,
     activateHistoryChart: input.historySelection.activate,
@@ -70,6 +74,7 @@ export function buildWorkbenchActions(input: {
     | 'activateHistoryChart'
     | 'setHistoryChartRange'
     | 'setHistoryChartMode'
+    | 'retryRealtime'
     | 'refreshHistoryChart'
     | 'loadMoreHistoryCharts'
     | 'refresh'

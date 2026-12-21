@@ -34,7 +34,7 @@ import { monitorQueryKeys } from './monitor-query-keys';
 
 export function useMonitorMetricSelection(monitor: Monitor | undefined, embedded: MonitorDetailMetric[]) {
   const [params, setParams] = useSearchParams();
-  const { catalog, definitions } = useMonitorMetricCatalog(monitor, embedded);
+  const { catalog, definitions, retryCatalog } = useMonitorMetricCatalog(monitor, embedded);
   const requestedMetric = params.get('metric') ?? '';
   const requestedHistory = params.get('history');
   const history = parseMonitorMetricHistory(requestedHistory);
@@ -51,16 +51,20 @@ export function useMonitorMetricSelection(monitor: Monitor | undefined, embedded
     setParams
   });
   const urlActions = useMetricUrlActions({ catalog, history, metricKey, params, setParams });
-  return { catalog, definitions, history, metric, metricKey, urlActions };
+  return { catalog, definitions, retryCatalog, history, metric, metricKey, urlActions };
 }
 
 function useMonitorMetricCatalog(monitor: Monitor | undefined, embedded: MonitorDetailMetric[]) {
   const query = useQuery({
     queryKey: monitorQueryKeys.metricCatalog(monitor?.id, monitor?.app, monitor?.scrape),
-    queryFn: monitor ? ({ signal }) => loadMonitorMetricCatalog(monitor, signal) : skipToken
+    queryFn: monitor ? ({ signal }) => loadMonitorMetricCatalog(monitor, signal) : skipToken,
+    retry: false
   });
   return {
     catalog: catalogEvidence(query, embedded),
+    retryCatalog: () => {
+      if (monitor && !query.isFetching) void query.refetch();
+    },
     definitions: query.data?.metrics ?? embedded
   };
 }

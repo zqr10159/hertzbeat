@@ -29,18 +29,22 @@ export function RealtimeGroupCard({
   state,
   onSelectMetric,
   onToggleGroup,
+  retry,
   collapsed = false
 }: {
   group: MonitorMetricWorkbenchController['state']['realtimeGroups'][number];
   state: MonitorMetricWorkbenchController['state'];
   onSelectMetric?: ((metricKey: string) => void) | undefined;
+  retry: () => void;
   onToggleGroup: MonitorMetricWorkbenchController['actions']['toggleRealtimeFavorite'];
   collapsed?: boolean | undefined;
 }) {
   return (
     <article className={styles.realtimeGroup} data-monitor-group={group.group}>
       <RealtimeGroupHeader group={group} labels={state.metricLabels} onToggle={onToggleGroup} />
-      {collapsed ? null : <RealtimeGroupBody group={group} state={state} onSelectMetric={onSelectMetric} />}
+      {collapsed ? null : (
+        <RealtimeGroupBody retry={retry} group={group} state={state} onSelectMetric={onSelectMetric} />
+      )}
     </article>
   );
 }
@@ -71,9 +75,11 @@ function RealtimeGroupHeader({
 
 function RealtimeGroupBody({
   group,
+  retry,
   state,
   onSelectMetric
 }: {
+  retry: () => void;
   group: MonitorMetricWorkbenchController['state']['realtimeGroups'][number];
   state: MonitorMetricWorkbenchController['state'];
   onSelectMetric?: ((metricKey: string) => void) | undefined;
@@ -82,6 +88,7 @@ function RealtimeGroupBody({
     <div className={styles.realtimeGroupBody}>
       <RealtimeEvidence
         evidence={group.result}
+        retry={retry}
         group={group.group}
         labels={state.metricLabels}
         metricOptions={state.catalog.options}

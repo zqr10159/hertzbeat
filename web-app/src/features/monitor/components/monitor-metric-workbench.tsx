@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Alert, Tabs } from 'antd';
+import { Alert, Button, Tabs } from 'antd';
 import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -29,14 +29,16 @@ import styles from './monitor-metric-workbench.module.css';
 export function MonitorMetricWorkbench(props: MonitorMetricWorkbenchController) {
   const { state } = props;
   if (state.catalog.kind !== 'ready' && state.realtimeGroups.length === 0) {
-    return <MonitorMetricCatalogState catalog={state.catalog} />;
+    return <MonitorMetricCatalogState catalog={state.catalog} retry={props.actions.retryCatalog} />;
   }
   return <MonitorMetricReadyWorkbench {...props} />;
 }
 
 function MonitorMetricCatalogState({
-  catalog
+  catalog,
+  retry
 }: {
+  retry: () => void;
   catalog: Exclude<MonitorMetricWorkbenchController['state']['catalog'], { kind: 'ready' }>;
 }) {
   const { t } = useTranslation();
@@ -47,6 +49,13 @@ function MonitorMetricCatalogState({
         kind={presentation.kind}
         title={t(presentation.messageKey)}
         description={presentation.description}
+        action={
+          catalog.kind === 'unavailable' || catalog.kind === 'error' || catalog.kind === 'fallback' ? (
+            <Button size="small" onClick={retry}>
+              {t('common.retry')}
+            </Button>
+          ) : undefined
+        }
       />
     </OperationalSection>
   );

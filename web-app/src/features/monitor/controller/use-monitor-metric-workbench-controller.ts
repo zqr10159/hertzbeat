@@ -81,7 +81,7 @@ function useMonitorMetricContext(
   const layout = useMonitorMetricLayoutController(monitorLayoutApplication(monitor), realtimeSelection.names);
   const historyCharts = buildHistoryChartEvidence(historySelection, queries);
   const selectedHistoryChart = buildSelectedHistoryChart(metric, historySelection, queries);
-  const investigation = useMonitorInvestigation(monitor, history);
+  const investigation = useMonitorInvestigation(monitor, selectedHistoryChart?.history ?? history);
   const metricLabels = useMonitorMetricLabels(monitorLayoutApplication(monitor));
   const actions = buildWorkbenchActions({
     monitor,
@@ -138,6 +138,7 @@ function composeMonitorMetricWorkbench(
     layoutActions: context.layout.actions,
     refreshControl,
     urlActions: context.urlActions,
+    retryCatalog: context.retryCatalog,
     openInvestigationSignal: context.investigation.open,
     ...context.actions
   });
