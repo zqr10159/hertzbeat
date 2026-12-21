@@ -1622,7 +1622,7 @@ class EvidenceTest(unittest.TestCase):
         original = {
             "query": {"serviceName": "shop", "serviceNamespace": "orders", "environment": "prod"},
             "window": {"start": 100, "end": 900},
-            "rows": [{"traceId": x["traceId"], "spanId": x["rootSpanId"]} for x in orders],
+            "rows": [{"traceId": x["traceId"], "spanId": x["spanId"]} for x in orders],
         }
         filtered = deepcopy(original)
         filtered["query"]["attributeFilter"] = "hertzbeat.http.status_code=503"
@@ -1632,7 +1632,7 @@ class EvidenceTest(unittest.TestCase):
             "http-restored": deepcopy(original),
         }
         operations.trace_filter(sample, orders, facts.__getitem__)
-        for change in ("scope", "window", "id", "wrong-root", "stale-child", "incomplete", "stale"):
+        for change in ("scope", "window", "id", "wrong-root", "restored-root", "other-span", "incomplete", "stale"):
             bad = deepcopy(facts)
             reload = bad["http-applied"]["reload"]
             if change == "scope":
@@ -1643,8 +1643,10 @@ class EvidenceTest(unittest.TestCase):
                 reload["rows"][0]["spanId"] = "unrelated"
             elif change == "wrong-root":
                 reload["rows"][0]["spanId"] = orders[1]["rootSpanId"]
-            elif change == "stale-child":
-                bad["http-restored"]["rows"][1]["spanId"] = orders[1]["spanId"]
+            elif change == "restored-root":
+                bad["http-restored"]["rows"][1]["spanId"] = orders[1]["rootSpanId"]
+            elif change == "other-span":
+                bad["http-restored"]["rows"][1]["spanId"] = orders[0]["spanId"]
             elif change == "incomplete":
                 bad["http-restored"]["rows"].pop()
             else:

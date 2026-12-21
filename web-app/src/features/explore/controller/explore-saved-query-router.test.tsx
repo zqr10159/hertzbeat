@@ -56,6 +56,8 @@ const routers: ReturnType<typeof createMemoryRouter>[] = [];
 beforeAll(async () => {
   await initializeI18n();
   await loadLocale('en-US');
+  // Compile the lazy route before measuring the saved-view controls. The router still mounts it on navigation.
+  await import('../pages/explore-focused-investigation');
 });
 beforeEach(() => {
   vi.clearAllMocks();
