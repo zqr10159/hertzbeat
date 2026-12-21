@@ -14,6 +14,8 @@
 # limitations under the License.
 
 patchedDependencies:
+  # A late initial scroll can reset keyboard navigation before Enter.
+  'rc-select@14.16.8': patches/rc-select@14.16.8.patch
   '@perses-dev/gauge-chart-plugin@0.13.0': patches/@perses-dev__gauge-chart-plugin@0.13.0.patch
   '@perses-dev/table-plugin@0.13.0': patches/@perses-dev__table-plugin@0.13.0.patch
   '@perses-dev/heatmap-chart-plugin@0.5.0': patches/@perses-dev__heatmap-chart-plugin@0.5.0.patch
