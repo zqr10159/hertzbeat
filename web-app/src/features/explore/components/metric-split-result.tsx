@@ -79,6 +79,8 @@ function MetricSplitChart({
       <h4>{title}</h4>
       <HertzBeatMetricTimeSeriesResult
         timeSeriesDisplay={view.chart?.display}
+        timeSeriesAppearance="workbench"
+        timeSeriesStyle={view.chart}
         timeSeriesLegend={view.chart?.legend}
         timeSeriesYDomain={domain}
         className={styles.chart ?? ''}

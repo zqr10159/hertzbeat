@@ -134,6 +134,8 @@ function MetricChart({
       outcome={result.outcome}
       runtimeIdentity={result.runtimeIdentity}
       timeSeriesDisplay={view.chart?.display}
+      timeSeriesAppearance="workbench"
+      timeSeriesStyle={view.chart}
       timeSeriesLegend={view.chart?.legend}
       timeSeriesYDomain={view.chart && { min: view.chart.min, max: view.chart.max }}
       messages={explorePersesMessages(t)}

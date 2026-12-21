@@ -36,6 +36,9 @@ export const metricViewSchema = z
       .object({
         display: z.enum(['line', 'bar']).optional(),
         legend: z.boolean().optional(),
+        palette: z.enum(['classic', 'consistent']).optional(),
+        lineStyle: z.enum(['solid', 'dashed', 'dotted']).optional(),
+        lineWidth: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
         displayUnit: z.enum(metricDisplayUnits).optional(),
         min: z.number().finite().optional(),
         max: z.number().finite().optional()
@@ -62,6 +65,7 @@ export function metricViewFits(view: unknown) {
   return JSON.stringify(view).length <= METRIC_VIEW_MAX_LENGTH;
 }
 export type MetricView = z.infer<typeof metricViewSchema>;
+export type MetricChartStyle = Pick<NonNullable<MetricView['chart']>, 'lineStyle' | 'lineWidth' | 'palette'>;
 export function parseMetricView(value?: string): MetricView {
   if (value === undefined) return { mode: 'chart', hidden: [] };
   if (value.length > METRIC_VIEW_MAX_LENGTH) throw new Error('Metric view exceeds size limit');
