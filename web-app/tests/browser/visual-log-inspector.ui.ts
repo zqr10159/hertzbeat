@@ -16,7 +16,8 @@
  */
 
 import { expect, test } from '@playwright/test';
-import { expectReachable, responseGate } from './visual-interactions';
+import tokens from '../../src/shared/theme/visual-tokens.json' with { type: 'json' };
+import { expectReachable, rect, responseGate } from './visual-interactions';
 import { liveLogRow } from './production-browser-support';
 import { openVisualPage, prepareVisualPage, readyVisualPage } from './visual-page';
 
@@ -83,7 +84,10 @@ for (const [locale, width] of [
       await refresh.click();
       await responded;
       if (status === 503) {
-        await expect(panel.getByRole('alert').first()).toBeVisible();
+        const results = panel.locator('[data-explore-logs-region="result"]');
+        const notice = await rect(results.locator('[data-state=unavailable]').first());
+        const tools = await rect(results.locator('[data-signal-result-toolbar]').first());
+        expect(Math.abs(tools.y - notice.bottom - tokens.length['space-2'])).toBeLessThanOrEqual(1);
         await expect(prior).toBeVisible();
       } else await expect(panel).not.toContainText('prior-row');
     }

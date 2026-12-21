@@ -142,28 +142,26 @@ function LogAddAction({
   )
     return null;
   return (
-    <>
-      {askAction}
-      <ExploreLogAddMenu
-        raw={submission.draft.logAnalysis}
-        query={submission.draft.query}
-        searchSyntax={submission.draft.searchSyntax}
-        onChange={value => submission.updateField({ field: 'logAnalysis', value })}
-        onQueryChange={value => submission.updateField({ field: 'query', value })}
-        calculatedRaw={submission.draft.logCalculatedV2}
-        subqueryRaw={submission.draft.logSubquery}
-        onSubqueryChange={value => submission.updateField({ field: 'logSubquery', value })}
-        subqueryAvailable={validLogSubqueryQuery({
-          ...submission.draft,
-          logSubquery: JSON.stringify(defaultLogSubquery())
-        })}
-        onCalculatedChange={value => submission.updateField({ field: 'logCalculatedV2', value })}
-        onSyntaxChange={value => submission.updateField({ field: 'searchSyntax', value })}
-        validateCalculated={validateCalculated}
-        sources={sources}
-        t={t}
-      />
-    </>
+    <ExploreLogAddMenu
+      askAction={askAction}
+      raw={submission.draft.logAnalysis}
+      query={submission.draft.query}
+      searchSyntax={submission.draft.searchSyntax}
+      onChange={value => submission.updateField({ field: 'logAnalysis', value })}
+      onQueryChange={value => submission.updateField({ field: 'query', value })}
+      calculatedRaw={submission.draft.logCalculatedV2}
+      subqueryRaw={submission.draft.logSubquery}
+      onSubqueryChange={value => submission.updateField({ field: 'logSubquery', value })}
+      subqueryAvailable={validLogSubqueryQuery({
+        ...submission.draft,
+        logSubquery: JSON.stringify(defaultLogSubquery())
+      })}
+      onCalculatedChange={value => submission.updateField({ field: 'logCalculatedV2', value })}
+      onSyntaxChange={value => submission.updateField({ field: 'searchSyntax', value })}
+      validateCalculated={validateCalculated}
+      sources={sources}
+      t={t}
+    />
   );
 }
 
