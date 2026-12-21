@@ -213,6 +213,40 @@
   place-items: center;
 }
 
+.expandedHistory {
+  display: grid;
+  gap: var(--hb-space-3);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.expandedHistory .historyChartCanvas {
+  height: clamp(220px, 50vh, 520px);
+}
+
+.historyLegend {
+  display: grid;
+  gap: var(--hb-space-2);
+  max-height: 24vh;
+  margin: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.historyLegend > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: var(--hb-space-3);
+}
+
+.historyLegend dt {
+  font-weight: var(--hb-font-weight-strong);
+}
+
+.historyLegend dd {
+  margin: 0;
+  color: var(--hb-text-secondary);
+}
+
 .loadMore {
   grid-column: 1 / -1;
   justify-self: center;

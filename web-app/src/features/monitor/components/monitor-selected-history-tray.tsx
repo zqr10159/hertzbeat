@@ -120,6 +120,7 @@ function SelectedHistoryHeader({
       )}
       <SelectedHistoryControls
         chart={chart}
+        title={monitorHistoryLabel(state.metricLabels, chart.metric)}
         actions={actions}
         investigationSignals={state.investigationSignals}
         image={image}

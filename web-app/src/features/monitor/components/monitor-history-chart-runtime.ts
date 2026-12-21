@@ -23,6 +23,8 @@ import {
   type TimeSeriesChartRuntime
 } from '@/shared/time-series-chart/time-series-chart-runtime';
 
+import { monitorHistoryLegends } from '../model/monitor-history-legend';
+
 export type MonitorHistoryChartRuntime = Omit<TimeSeriesChartRuntime, 'update'> & {
   update: (input: MonitorHistoryChartRenderInput) => void;
 };
@@ -42,5 +44,10 @@ export const buildMonitorHistoryChartOption = (
 export const formatMonitorHistoryAxisTickLabel = formatTimeSeriesAxisTickLabel;
 
 function monitorHistoryInput(input: MonitorHistoryChartRenderInput): TimeSeriesChartRenderInput {
-  return { ...input, presentation: 'monitor-history' };
+  const names = monitorHistoryLegends(input.series);
+  return {
+    ...input,
+    series: input.series.map((line, index) => ({ ...line, name: names[index]! })),
+    presentation: 'monitor-history'
+  };
 }

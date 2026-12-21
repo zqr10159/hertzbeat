@@ -2785,6 +2785,8 @@
     "maximum": "最大值",
     "average": "平均值",
     "samples": "樣本數",
+    "enlargeHistory": "放大圖表並查看「{{title}}」的圖例",
+    "historyLegendTitle": "{{title}} · {{count}} 條序列",
     "refreshHistory": "重新整理歷史趨勢",
     "investigation": {
       "open": "關聯訊號"
