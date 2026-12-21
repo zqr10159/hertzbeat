@@ -58,6 +58,54 @@ for (const [locale, width] of [
   ['en-US', 1331],
   ['zh-CN', 390]
 ] as const) {
+  test('opens query B and selects its rejected token in ' + locale, async ({ page }) => {
+    await page.setViewportSize({ width, height: 901 });
+    const missing = await prepareVisualPage(page, 'explore-logs', locale);
+    const comparison = { version: 1, search: 'service:checkout', searchSyntax: 'structured-v1' };
+    const analysis = { version: 1, representation: 'table', limit: 20, order: 'count-desc', minCount: 1, comparison };
+    let requests = 0;
+    await page.route('**/api/logs/analysis/compare', route => {
+      const request = route.request().postDataJSON() as { queries: { id: string; search: string }[] };
+      expect(request.queries).toContainEqual(expect.objectContaining({ id: 'b', search: comparison.search }));
+      requests++;
+      return route.fulfill({
+        status: 400,
+        json: {
+          code: 400,
+          msg: 'observability_log_filter_invalid',
+          data: { source: 'b', syntaxIssue: 'unexpected_token', start: 8, end: 16 }
+        }
+      });
+    });
+    await page.goto(logs + '&logAnalysis=' + encodeURIComponent(JSON.stringify(analysis)));
+    const review = page.getByRole('button', {
+      name: locale === 'en-US' ? 'Review queries and shared filters' : '检查查询与共享筛选'
+    });
+    await review.press('Enter');
+    const dialog = page.getByRole('dialog', { name: locale === 'en-US' ? 'Query comparison' : '查询对比' });
+    const editor = dialog.locator('[data-log-comparison-source="b"] [data-log-search-input]');
+    await expect(editor).toBeFocused();
+    await expect
+      .poll(() =>
+        editor.evaluate(el => {
+          const selection = document.getSelection();
+          if (!selection?.rangeCount || !el.contains(selection.anchorNode)) return '';
+          const selected = selection.getRangeAt(0).cloneContents();
+          // CodeMirror renders an adjacent remove button outside the document text.
+          selected.querySelectorAll('button').forEach(button => button.remove());
+          return selected.textContent;
+        })
+      )
+      .toBe('checkout');
+    await page.keyboard.type('payments');
+    await expect(editor).toContainText('service:payments');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(review).toBeFocused();
+    expect(requests).toBe(1);
+    expect([...missing]).toEqual([]);
+  });
+
   test('log samples disappear after denial and stay hidden until a successful retry in ' + locale, async ({ page }) => {
     await page.setViewportSize({ width, height: 901 });
     const missing = await prepareVisualPage(page, 'explore-logs', locale);

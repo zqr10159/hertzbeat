@@ -116,7 +116,7 @@ function LogsAnalysisAuthoring({
       <ExploreLogAuthoring
         controller={controller}
         t={t}
-        onAddComparison={openComparison}
+        onAddComparison={() => openComparison()}
         onAddCalculated={() => setCalculatedOpen(true)}
         focusIntent={inspectorAnalysis.focusIntent}
         onAnalysisFocused={inspectorAnalysis.onFocused}
