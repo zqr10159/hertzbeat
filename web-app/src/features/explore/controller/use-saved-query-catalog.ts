@@ -28,13 +28,13 @@ const savedQueryKeys = {
   list: (signal: ExploreSignal) => ['explore-saved-queries', signal] as const
 };
 
-export function useSavedQueryCatalog(enabled: boolean) {
+export function useSavedQueryCatalog(enabled: boolean, quickSignal?: ExploreSignal) {
   const client = useQueryClient();
   const results = useQueries({
     queries: signals.map(signal => ({
       queryKey: savedQueryKeys.list(signal),
       queryFn: ({ signal: abortSignal }: { signal: AbortSignal }) => loadSavedQueries(signal, abortSignal),
-      enabled,
+      enabled: enabled || signal === quickSignal,
       retry: false,
       staleTime: 0
     }))

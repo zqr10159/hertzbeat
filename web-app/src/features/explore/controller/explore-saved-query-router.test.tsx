@@ -341,6 +341,47 @@ it('shows selected-record loading without claiming that the record is unavailabl
   expect(within(rail).getByRole('button', { name: i18n.t('exploreSaved.saveAs') })).toBeDisabled();
 });
 
+it.each(['metrics', 'logs', 'traces'] as const)(
+  'opens the %s view list directly and keeps the selected context visible',
+  async signal => {
+    records = (['metrics', 'logs', 'traces'] as const).map(kind =>
+      buildSavedQueryPayload({ signal: kind, timeRange: 'last-1h' }, 'example-' + kind, kind + ' example', '')
+    );
+    const router = renderWorkspace('/explore?signal=' + signal + '&timeRange=last-30m');
+    expect(api.loadSavedQueries).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('exploreSaved.myView') }));
+    const rail = await screen.findByRole('complementary', { name: i18n.t('exploreSaved.views') });
+    const row = await within(rail).findByRole('button', { name: signal + ' example' });
+    expect(within(rail).queryAllByRole('button', { name: / example$/ })).toHaveLength(1);
+    fireEvent.click(row);
+    await waitFor(() => expect(router.state.location.search).toContain('savedView=example-' + signal));
+    expect(new URLSearchParams(router.state.location.search).get('timeRange')).toBe('last-1h');
+    expect(await within(rail).findByRole('button', { name: signal + ' example', current: true })).toBeVisible();
+    const trigger = screen.getByRole('button', { name: signal + ' example', expanded: true });
+    expect(trigger).toBeVisible();
+    fireEvent.keyDown(row, { key: 'Escape' });
+    await waitFor(() => expect(trigger).toHaveAttribute('aria-expanded', 'false'));
+    expect(trigger).toHaveFocus();
+  }
+);
+
+it('executes a time-only log view after its ID resolves, without losing the open directory on refresh', async () => {
+  records = [buildSavedQueryPayload({ signal: 'logs', timeRange: 'last-1h' }, 'range-only', 'Last hour', '')];
+  const router = renderWorkspace('/explore?signal=logs&savedView=range-only#saved-queries');
+  await waitFor(() => expect(api.loadHistory).toHaveBeenCalledTimes(1));
+  expect(new URLSearchParams(router.state.location.search).get('timeRange')).toBe('last-1h');
+  expect(router.state.location.hash).toBe('#saved-queries');
+  const directory = await screen.findByRole('complementary', { name: i18n.t('exploreSaved.views') });
+  expect(await within(directory).findByRole('button', { name: 'Last hour', current: true })).toBeVisible();
+  const { pathname, search, hash } = router.state.location;
+  cleanup();
+  router.dispose();
+  renderWorkspace(pathname + search + hash);
+  await waitFor(() => expect(api.loadHistory).toHaveBeenCalledTimes(2));
+  const restored = await screen.findByRole('complementary', { name: i18n.t('exploreSaved.views') });
+  expect(await within(restored).findByRole('button', { name: 'Last hour', current: true })).toBeVisible();
+});
+
 it('restores a saved subquery from an ID-only deep link', async () => {
   const logSubquery = JSON.stringify(defaultLogSubquery());
   records = [
@@ -399,13 +440,14 @@ it('blocks an ID-only saved reference join after the feature is retired', async 
     }
   ];
   expect(readSavedQuery(records[0]!)).toMatchObject({ kind: 'unavailable', reason: 'retiredReferenceJoin' });
-  const router = renderWorkspace('/explore?signal=logs&savedView=reference-view');
+  const router = renderWorkspace('/explore?signal=logs&savedView=reference-view#saved-queries');
   await waitFor(() =>
     expect(parseExploreQuery(new URLSearchParams(router.state.location.search))).toMatchObject({
       logReferenceJoin: 'retired'
     })
   );
   expect((await screen.findAllByText(i18n.t('explore.retiredReferenceJoin'))).length).toBeGreaterThan(0);
+  expect(router.state.location.hash).toBe('#saved-queries');
   expect(screen.queryByText(i18n.t('explore.handoffInvalid'))).not.toBeInTheDocument();
   expect(api.loadHistory).not.toHaveBeenCalled();
   expect(api.saveQueryRecord).not.toHaveBeenCalled();
@@ -431,6 +473,24 @@ it.each([
   expect(await screen.findByText(i18n.t('exploreSaved.activeUnavailable'))).toBeInTheDocument();
   expect(api.loadHistory).not.toHaveBeenCalled();
   expect(api.saveQueryRecord).not.toHaveBeenCalled();
+});
+
+it('explains a blocked log bookmark once its saved record has loaded', async () => {
+  records = [
+    { signal: 'logs', viewKey: 'unconvertible', label: 'Legacy grouping', route: '/log/manage?groupBy=severityText' }
+  ];
+  renderWorkspace('/explore?signal=logs&savedView=unconvertible');
+  await screen.findByRole('button', { name: 'Legacy grouping', expanded: false });
+  expect(screen.queryAllByText(i18n.t('explore.states.loading'))).toHaveLength(0);
+  expect(screen.getByText(i18n.t('exploreSaved.reasons.invalidQuery'))).toBeVisible();
+  expect(api.loadHistory).not.toHaveBeenCalled();
+});
+
+it('settles a missing record without running a default query', async () => {
+  renderWorkspace('/explore?signal=logs&savedView=missing');
+  await screen.findByRole('button', { name: i18n.t('exploreSaved.activeUnavailable'), expanded: false });
+  expect(screen.queryAllByText(i18n.t('explore.states.loading'))).toHaveLength(0);
+  expect(api.loadHistory).not.toHaveBeenCalled();
 });
 
 it('keeps unconvertible originals inspectable while another signal catalog fails', async () => {

@@ -113,6 +113,12 @@ export function apiMessageDelete(path: string, options?: Pick<RequestInit, 'sign
   return apiMessageRequest(path, { ...options, method: 'DELETE' });
 }
 
+function jsonResponseRequest(init?: RequestInit): RequestInit {
+  const headers = new Headers(init?.headers);
+  if (!headers.has('Accept')) headers.set('Accept', 'application/json');
+  return { ...init, headers };
+}
+
 async function apiMessageRequest(
   path: string,
   init?: RequestInit,
@@ -121,7 +127,7 @@ async function apiMessageRequest(
 ): Promise<unknown> {
   let response: Response;
   try {
-    response = await apiFetch(path, init);
+    response = await apiFetch(path, jsonResponseRequest(init));
   } catch (cause) {
     const message = cause instanceof Error ? cause.message : 'Request failed';
     throw new ApiMessageError(message, { cause });

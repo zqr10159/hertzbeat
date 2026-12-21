@@ -129,6 +129,28 @@ test('setup credentials retire on refresh and completion closes the setup write 
   expect(failures).toEqual([]);
 });
 
+test('login restores an Explore metric query containing a quoted label value', async ({ page }) => {
+  const failures = captureBrowserFailures(page);
+  await installBackendContract(page, { setupComplete: true, authenticated: false });
+  const plan = {
+    version: 1,
+    queries: [{ refId: 'a', metric: 'queue', metricFilter: 'service_name="cart"' }],
+    formulas: []
+  };
+  const target = '/explore?' + new URLSearchParams({ signal: 'metrics', metricPlan: JSON.stringify(plan) }).toString();
+  await page.goto(target);
+  await expect.poll(() => new URL(page.url()).searchParams.get('redirect')).toBe(target);
+  await page.locator('input[autocomplete="username"]').fill('operator');
+  await page.locator('input[autocomplete="current-password"]').fill('test-credential');
+  await page.locator('button[type="submit"]').click();
+
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/explore');
+  await expect(page.locator('[data-metric-query-row]').first()).toBeVisible();
+  const applied = new URL(page.url()).searchParams.get('metricPlan');
+  expect(JSON.parse(applied ?? 'null')).toMatchObject({ queries: plan.queries });
+  expect(failures).toEqual([]);
+});
+
 test('login reaches Dashboard and a direct lazy Monitor route survives refresh', async ({ page }) => {
   const failures = captureBrowserFailures(page);
   const backend = { setupComplete: true, authenticated: false };

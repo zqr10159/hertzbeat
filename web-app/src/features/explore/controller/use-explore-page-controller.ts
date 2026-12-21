@@ -21,7 +21,7 @@ import { logFilterFailureReason } from '../api/explore-signal-api-model';
 import { useMemo } from 'react';
 import { useExploreSignalSources } from './use-explore-transaction-source';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { isSavedViewReference } from '../model/explore-saved-query-model';
+import { useSavedQueryActiveContext } from './use-saved-query-active-context';
 
 import { useQueryContextOptional } from '@/shared/query-context';
 import { useSharedTimeOptional } from '@/shared/time';
@@ -66,7 +66,8 @@ export function useExplorePageController() {
   const context = useExploreContext(query);
   const sharedWindow = sharedTime?.window;
   const pendingClock = usePendingLogHistoryClock(query, sharedTime, canonical);
-  const pendingRoute = pendingClock || isSavedViewReference(location.search);
+  const savedViewContext = useSavedQueryActiveContext(query);
+  const pendingRoute = pendingClock || savedViewContext.holdHistory;
   const historical = !pendingRoute && canLoadHistory(query, handoff);
   const { queryResult, evidence, transactions } = useExploreSignalSources(
     query,
@@ -92,6 +93,7 @@ export function useExplorePageController() {
     transactions,
     handoff,
     investigationRoute,
+    savedViewContext,
     focusedQuery: parsedQuery,
     submission,
     result:

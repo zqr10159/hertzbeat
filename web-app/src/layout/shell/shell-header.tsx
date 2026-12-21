@@ -49,7 +49,7 @@ import { ShellBrand, ShellHeaderActions } from './shell-header-presentation';
 import { ShellStatusSpine } from './shell-status-spine';
 import { useShellHeaderActionController } from './use-shell-header-action-controller';
 
-export function ShellHeader() {
+export function ShellHeader({ narrow = false }: { narrow?: boolean }) {
   const { t, i18n } = useTranslation();
   const { session } = useSession();
   const location = useLocation();
@@ -74,7 +74,7 @@ export function ShellHeader() {
         <ShellBrand theme={actions.theme} />
       </div>
       <div className={styles.headerSpine} onFocusCapture={revealFocusedHeaderAction}>
-        <ShellStatusSpine locale={i18n.resolvedLanguage} runtime={runtimeStatus} t={t} />
+        <ShellStatusSpine compact={narrow} locale={i18n.resolvedLanguage} runtime={runtimeStatus} t={t} />
         {actions.showTimeControl && <ShellTimeControl time={actions.sharedTime} t={t} locale={i18n.resolvedLanguage} />}
         <ShellHeaderActions
           accountName={accountName}

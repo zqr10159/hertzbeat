@@ -20,13 +20,19 @@ import { configureJavaService } from './production-operational-fixtures';
 import { installVisualFixtures } from './visual-fixtures';
 import { visualRoutes } from './visual-routes';
 
-export async function prepareVisualPage(page: Page, id: string, locale: string, theme: 'default' | 'dark' = 'default') {
+export async function prepareVisualPage(
+  page: Page,
+  id: string,
+  locale: string,
+  theme: 'default' | 'dark' = 'default',
+  { preserveStorage = false } = {}
+) {
   await page.clock.setFixedTime(new Date('2026-12-07T10:30:00Z'));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(
-    ({ lang, locked, mode }) => {
+    ({ lang, locked, mode, preserve }) => {
       if (window.top !== window || location.protocol !== 'http:') return;
-      localStorage.clear();
+      if (!preserve) localStorage.clear();
       localStorage.setItem('hertzbeat.locale', lang);
       localStorage.setItem('hertzbeat.theme', mode);
       if (locked)
@@ -40,7 +46,7 @@ export async function prepareVisualPage(page: Page, id: string, locale: string, 
           })
         );
     },
-    { lang: locale, locked: id === 'lock', mode: theme }
+    { lang: locale, locked: id === 'lock', mode: theme, preserve: preserveStorage }
   );
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
