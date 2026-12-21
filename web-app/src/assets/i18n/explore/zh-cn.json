@@ -812,6 +812,7 @@
       }
     },
     "metricComposition": {
+      "splitLabelLimit": "标签名最多 128 个字符，保存的显示设置最多 2048 个字符。",
       "origin": {
         "title": "样本来源",
         "observed": "实测",
@@ -1926,6 +1927,7 @@
       "lastLog": "最晚日志"
     },
     "metricChart": {
+      "noSplit": "不拆分",
       "settings": "显示设置",
       "style": "图表样式",
       "line": "折线",

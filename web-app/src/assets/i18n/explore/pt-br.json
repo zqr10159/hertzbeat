@@ -812,6 +812,7 @@
       }
     },
     "metricComposition": {
+      "splitLabelLimit": "Use nomes de rótulos de até 128 caracteres e limite as opções de exibição salvas a 2048 caracteres.",
       "origin": {
         "title": "Origem da amostra",
         "observed": "Observado",
@@ -1926,6 +1927,7 @@
       "lastLog": "Último log"
     },
     "metricChart": {
+      "noSplit": "Nenhuma",
       "settings": "Configurações de exibição",
       "style": "Estilo do gráfico",
       "line": "Linhas",

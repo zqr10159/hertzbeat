@@ -289,3 +289,37 @@ it('pages past the newest 100 values in a dashboard without losing the last read
   fireEvent.click(screen.getByRole('button', { name: i18n.t('explore.perses.previousPage') }));
   expect(table.querySelector('tbody tr [data-value]')).toHaveTextContent('100');
 });
+
+it('labels distinct split tuples and keeps missing label values distinct from empty strings', () => {
+  const dimensions: Record<string, string>[] = [
+    { zone: 'x,y', rack: 'z' },
+    { zone: 'x', rack: 'y,z' },
+    { zone: 'x', rack: '' },
+    { zone: 'x' }
+  ];
+  const grouped = dimensions.map((labels, i) => ({ ...series, key: 'key-' + i, labels }));
+  render(
+    <I18nextProvider i18n={i18n}>
+      <DashboardMetricComposition
+        query={query}
+        outcome={{
+          state: 'ready',
+          data: { ...data, sources: [{ refId: 'a', state: 'ready', series: grouped }] },
+          truncated: false
+        }}
+        view={{ mode: 'split', hidden: [], splitBy: ['zone', 'rack'] }}
+        title="CPU"
+        messages={messages}
+        runtimeIdentity="split"
+      />
+    </I18nextProvider>
+  );
+  expect(screen.getAllByTestId('chart')).toHaveLength(4);
+  for (const title of [
+    'zone: x,y · rack: z',
+    'zone: x · rack: y,z',
+    'zone: x · rack: ""',
+    'zone: x · rack: ' + i18n.t('explore.metricComposition.missingLabel')
+  ])
+    expect(screen.getByRole('heading', { name: title })).toBeVisible();
+});

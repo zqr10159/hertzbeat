@@ -812,6 +812,7 @@
       }
     },
     "metricComposition": {
+      "splitLabelLimit": "ラベル名は128文字以内、保存する表示設定は2048文字以内にしてください。",
       "origin": {
         "title": "サンプルの由来",
         "observed": "観測値",
@@ -1926,6 +1927,7 @@
       "lastLog": "最後のログ"
     },
     "metricChart": {
+      "noSplit": "なし",
       "settings": "表示設定",
       "style": "グラフ形式",
       "line": "折れ線",

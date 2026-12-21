@@ -812,6 +812,7 @@
       }
     },
     "metricComposition": {
+      "splitLabelLimit": "Use label names up to 128 characters and keep the saved display within 2048 characters.",
       "origin": {
         "title": "Sample origin",
         "observed": "Observed",
@@ -1926,6 +1927,7 @@
       "lastLog": "Last log"
     },
     "metricChart": {
+      "noSplit": "None",
       "settings": "Display settings",
       "style": "Chart style",
       "line": "Lines",

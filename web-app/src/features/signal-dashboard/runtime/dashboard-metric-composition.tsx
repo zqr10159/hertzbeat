@@ -20,7 +20,7 @@ import { HertzBeatMetricTimeSeriesResult, MetricNumberResult, NativeHistogramCha
 import type { HertzBeatMetricCompositionQuery, HertzBeatMetricQuery, HertzBeatQueryOutcome } from '@/platform/perses';
 import { compositionSeries, metricOutputLabels, type MetricComposition } from '@/platform/perses';
 import { visibleMetricSeries, type MetricView } from '@/platform/perses';
-import { metricSplitDomain, splitMetricSeries } from '@/platform/perses';
+import { metricSplitDomain, splitMetricSeries, metricSplitTitle } from '@/platform/perses';
 import { metricDisplayData } from '@/platform/perses';
 import { MetricSampleTable } from '@/platform/perses';
 import type { MetricSeries } from '@/platform/perses';
@@ -73,10 +73,8 @@ export function DashboardMetricComposition(props: Props) {
           <p>{t('explore.metricComposition.splitBounds', { shown: split.groups.length, total: split.total })}</p>
           {!split.groups.length && <p role="status">{t('explore.metricComposition.chooseSplit')}</p>}
           {split.groups.map(group => (
-            <section key={JSON.stringify([group.value])}>
-              <h4>
-                {view.splitBy}: {group.value ?? t('explore.metricComposition.missingLabel')}
-              </h4>
+            <section key={group.key}>
+              <h4>{metricSplitTitle(split.dimensions, group.values, t('explore.metricComposition.missingLabel'))}</h4>
               <CompositionChart {...props} series={group.series} domain={domain} />
             </section>
           ))}

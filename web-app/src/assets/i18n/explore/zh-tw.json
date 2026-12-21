@@ -812,6 +812,7 @@
       }
     },
     "metricComposition": {
+      "splitLabelLimit": "標籤名稱最多 128 個字元，儲存的顯示設定最多 2048 個字元。",
       "origin": {
         "title": "樣本來源",
         "observed": "實測",
@@ -1926,6 +1927,7 @@
       "lastLog": "最晚日誌"
     },
     "metricChart": {
+      "noSplit": "不拆分",
       "settings": "顯示設定",
       "style": "圖表樣式",
       "line": "折線",

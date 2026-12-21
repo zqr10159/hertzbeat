@@ -143,7 +143,9 @@ export { SignalResultTable } from './runtime/signal-result-table';
 export { prepareMetricComparisons } from './metrics/metric-comparison-plan';
 export { mergeMetricWindows } from './metrics/metric-calendar-plan';
 export { type MetricSeries, type MetricResultState, metricNumber, metricPoints } from './metrics/metric-series';
-export { splitMetricSeries, metricSplitDomain } from './metrics/metric-split';
+export { useMetricViewChange } from './metrics/use-metric-view-change';
+export { MetricSplitLabelField } from './metrics/metric-split-label-field';
+export { splitMetricSeries, metricSplitDomain, metricSplitTitle } from './metrics/metric-split';
 export { shiftedMetricWindow, METRIC_TIME_SHIFT_OPTIONS } from './metrics/metric-time-shift';
 export {
   traceHistogramSchema,

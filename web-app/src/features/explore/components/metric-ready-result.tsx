@@ -23,7 +23,7 @@ import { MetricResultVisualization } from './metric-result-visualization';
 import { Flex } from 'antd';
 import { useId, useMemo, useState } from 'react';
 import { visibleMetricSeries, metricPoints, metricAxisDataExtent } from '@/platform/perses';
-import { parseMetricView, type MetricView } from '@/platform/perses';
+import { parseMetricView, useMetricViewChange, type MetricView } from '@/platform/perses';
 import { MetricViewSelector, MetricInvalidView } from './metric-composition-result';
 import type { TFunction } from 'i18next';
 
@@ -56,11 +56,13 @@ type Props = {
   onTimeWindowChange?: ((window: ExactTimeWindow) => void) | undefined;
 };
 
-export function MetricReadyResult(props: Props) {
+export function MetricReadyResult(input: Props) {
+  const { view, series, received, presentation, result } = useMetricPlot(input);
+  const { change, overLimit } = useMetricViewChange(view, input.onViewChange);
+  const props = input.onViewChange ? { ...input, onViewChange: change } : input;
   const { data, series: allSeries, query, timeWindow, revision, t } = props;
   const { onTimeWindowChange, onOpenLogs, onViewChange } = props;
   const preference = useMetricResultDisplay();
-  const { view, series, received, presentation, result } = useMetricPlot(props);
   const display = onViewChange && view ? view.mode : preference[0];
   const panelId = useId();
   const tabId = onViewChange ? panelId + '-' + display : undefined;
@@ -77,6 +79,7 @@ export function MetricReadyResult(props: Props) {
           <MetricResultActions {...{ props, view, series, panelId, openAlert, preference }} received={received} />
         }
       >
+        {overLimit && <span role="alert">{t('explore.metricComposition.splitLabelLimit')}</span>}
         <MetricUnitNotice series={series} t={t} />
         <MetricOutputCanvas {...{ data, series, view, onViewChange, query, t }} />
         <MetricPlotPanel panelId={panelId} tabId={tabId}>

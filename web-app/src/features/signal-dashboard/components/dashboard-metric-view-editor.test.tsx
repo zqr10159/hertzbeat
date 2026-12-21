@@ -48,8 +48,10 @@ it('updates only display draft and retains hidden rank output for split ranking'
   );
   fireEvent.click(screen.getByRole('checkbox', { name: 'a' }));
   expect(change).toHaveBeenCalledWith({ ...view, hidden: ['a'] });
-  fireEvent.change(screen.getByLabelText(i18n.t('explore.metricComposition.splitBy')), { target: { value: 'zone' } });
-  expect(change).toHaveBeenLastCalledWith({ ...view, splitBy: 'zone' });
+  const split = screen.getByRole('combobox', { name: i18n.t('explore.metricComposition.splitBy') });
+  fireEvent.change(split, { target: { value: 'zone' } });
+  fireEvent.keyDown(split, { key: 'Enter', code: 'Enter', keyCode: 13 });
+  expect(change).toHaveBeenLastCalledWith({ ...view, splitBy: ['host', 'zone'] });
   expect(view.splitBy).toBe('host');
 });
 
@@ -95,4 +97,31 @@ it('changes a number calculation without revealing hidden series or altering a l
   expect(screen.getByRole('checkbox', { name: 'f1 · Level' })).toBeChecked();
   rerender(editor(true));
   expect(picker()).toBeDisabled();
+});
+
+it('rejects over-budget view edits without changing the last saved split, then accepts a smaller selection', () => {
+  const plan = { version: 1 as const, queries: [{ refId: 'a', metric: 'cpu' }], formulas: [] };
+  const view = {
+    mode: 'split' as const,
+    hidden: [],
+    splitBy: Array.from({ length: 16 }, (_, i) => String(i).padEnd(121, 'x'))
+  };
+  const extra = 2048 - JSON.stringify(view).length;
+  view.splitBy = view.splitBy.map((label, index) =>
+    label.padEnd(121 + Math.min(7, Math.max(0, extra - index * 7)), 'z')
+  );
+  expect(JSON.stringify(view)).toHaveLength(2048);
+  const change = vi.fn();
+  render(
+    <I18nextProvider i18n={i18n}>
+      <DashboardMetricViewEditor plan={plan} view={view} onChange={change} disabled={false} />
+    </I18nextProvider>
+  );
+  fireEvent.click(screen.getByRole('checkbox', { name: 'a' }));
+  expect(change).not.toHaveBeenCalled();
+  expect(screen.getByRole('alert')).toHaveTextContent(i18n.t('explore.metricComposition.splitLabelLimit'));
+  const split = screen.getByRole('combobox', { name: i18n.t('explore.metricComposition.splitBy') });
+  fireEvent.keyDown(split, { key: 'Backspace', code: 'Backspace', keyCode: 8 });
+  expect(change).toHaveBeenCalledWith({ ...view, splitBy: view.splitBy.slice(0, -1) });
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
