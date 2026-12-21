@@ -61,7 +61,7 @@ async function submittedList(page: Page, batch: Purchase, filtered: boolean, sub
   const attributeIncludes = filtered ? { 'hertzbeat.http.status_code': ['503'] } : {};
   expect(receipt).toMatchObject({
     ...identity,
-    applied: { population, window, operationSet: null, effectiveScope: service },
+    applied: { population, window, operationSet: null, stage: 'same-span-before-population', effectiveScope: service },
     evidence: { state: 'ready', window, population, coverage: { truncated: false } }
   });
   expect(receipt.applied.effectiveScope.attributeIncludes).toEqual(attributeIncludes);
@@ -77,14 +77,8 @@ async function resultsFor(page: Page, batch: Purchase, filtered: boolean, submit
   const links = page.getByRole('link', { name: /^Investigate / });
   await expect(links).toHaveCount(selected.length);
   const rows = [];
-  for (const order of selected) {
-    const { traceId } = order;
-    const spanId = filtered ? order.spanId : order.rootSpanId;
-    const span = {
-      spanId,
-      serviceName: filtered ? batch.checkout : batch.storefront,
-      serviceNamespace: batch.namespace
-    };
+  for (const { traceId, spanId } of selected) {
+    const span = { spanId, serviceName: batch.checkout, serviceNamespace: batch.namespace };
     expect(actual.find(x => x.traceId === traceId)?.representativeSpan).toMatchObject(span);
     const link = page.getByRole('link', { name: new RegExp('trace ' + traceId) });
     await expect(link).toHaveAttribute('href', new RegExp('[?&]spanId=' + spanId + '(&|$)'));

@@ -153,8 +153,8 @@ def trace_filter(batch, orders, read):
     applied = read("http-applied")
     restored = read("http-restored")
 
-    def pairs(sample, key="spanId"):
-        return [(x["traceId"], x[key]) for x in sample]
+    def pairs(sample):
+        return [(x["traceId"], x["spanId"]) for x in sample]
 
     for row, filtered in ((applied["initial"], True), (applied["reload"], True), (restored, False)):
         scope = row["query"]
@@ -169,7 +169,8 @@ def trace_filter(batch, orders, read):
         require(
             scope.get("attributeFilter") == ("hertzbeat.http.status_code=503" if filtered else None)
             and len(expected) == (1 if filtered else 5)
-            and sorted(pairs(expected, "spanId" if filtered else "rootSpanId")) == sorted(pairs(row["rows"])),
+            # Clearing only HTTP status leaves the checkout service and its matched spans in scope.
+            and sorted(pairs(expected)) == sorted(pairs(row["rows"])),
             "Unexpected traces for HTTP status",
         )
 
