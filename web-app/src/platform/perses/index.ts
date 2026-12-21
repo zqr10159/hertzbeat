@@ -121,6 +121,7 @@ export {
 } from './metrics/metric-composition';
 export { evaluateMetricComposition } from './metrics/metric-evaluation';
 export { MetricSampleTable } from './metrics/metric-sample-table';
+export { reduceMetricNumber } from './metrics/metric-number-model';
 export { MetricNumberResult, MetricNumberSettings } from './metrics/metric-number-result';
 export { MetricRollupFields } from './metrics/metric-rollup-fields';
 export { MetricAliasField, MetricAddRowButton } from './metrics/metric-plan-controls';
