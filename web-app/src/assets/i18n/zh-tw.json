@@ -406,6 +406,19 @@
     "declaredCount": "手動聲明 {{count}} 條"
   },
   "entity": {
+    "catalog": {
+      "registeredResources": "已登記資源",
+      "registeredEmpty": "沒有符合條件的已登記資源。",
+      "observed": "已觀測服務",
+      "observedEmpty": "此時段沒有符合條件的服務回報遙測。",
+      "signals": "遙測訊號",
+      "sharedService": "部分已登記服務可跨環境使用。清除環境篩選後可查看這些服務。",
+      "registrationConflictHint": "多個已登記資源符合此服務。請在資源目錄中處理重複的服務識別。",
+      "clearEnvironment": "清除環境篩選",
+      "registered": "已登記",
+      "pendingRegistration": "待登記",
+      "observationTime": "觀測時段"
+    },
     "results": {
       "total": "資源總數：{{count}}"
     },

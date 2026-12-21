@@ -406,6 +406,19 @@
     "declaredCount": "手工声明 {{count}} 条"
   },
   "entity": {
+    "catalog": {
+      "registeredResources": "已登记资源",
+      "registeredEmpty": "没有符合条件的已登记资源。",
+      "observed": "已观测服务",
+      "observedEmpty": "此时段没有符合条件的服务上报遥测。",
+      "signals": "遥测信号",
+      "sharedService": "部分已登记服务可跨环境使用。清除环境筛选后可查看这些服务。",
+      "registrationConflictHint": "多个已登记资源匹配此服务。请在资源目录中处理重复的服务身份。",
+      "clearEnvironment": "清除环境筛选",
+      "registered": "已登记",
+      "pendingRegistration": "待登记",
+      "observationTime": "观测时段"
+    },
     "results": {
       "total": "资源总数：{{count}}"
     },

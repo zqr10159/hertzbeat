@@ -406,6 +406,19 @@
     "declaredCount": "{{count}} declared"
   },
   "entity": {
+    "catalog": {
+      "registeredResources": "Registered resources",
+      "registeredEmpty": "No registered resources match the current filters.",
+      "observed": "Observed services",
+      "observedEmpty": "No matching services reported telemetry in this window.",
+      "signals": "Telemetry signals",
+      "sharedService": "Some registered services span multiple environments. Clear the environment filter to include them.",
+      "registrationConflictHint": "Multiple registered resources match this service. Resolve the duplicate identities in the resource catalog.",
+      "clearEnvironment": "Clear environment filter",
+      "registered": "Registered",
+      "pendingRegistration": "Pending registration",
+      "observationTime": "Observation window"
+    },
     "results": {
       "total": "Resources: {{count}}"
     },

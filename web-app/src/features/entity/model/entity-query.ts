@@ -16,7 +16,7 @@
  */
 
 import { entityPageSizes, entitySortFields, entitySortOrders, type EntityQuery } from './entity-contract';
-import { normalizeInvestigationTimeZone } from '@/shared/query-context';
+import { normalizeInvestigationTimeZone, parseQueryContext, writeQueryContext } from '@/shared/query-context';
 import { entityRoutePaths } from '@/shared/navigation/app-paths';
 
 const filterKeys = [
@@ -100,7 +100,7 @@ export function writeCatalogQuery(params: URLSearchParams, query: EntityQuery, p
   const page = readObservedPage(params);
   const changed = filterKeys.some(key => patch[key] !== undefined && patch[key] !== query[key]);
   if (!changed && page) next.set('observedPage', String(page));
-  return next;
+  return writeQueryContext(next, parseQueryContext(next));
 }
 
 function pageIndex(value: string | null) {

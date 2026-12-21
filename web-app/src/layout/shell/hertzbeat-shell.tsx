@@ -19,7 +19,7 @@ import { useEffect, useState } from 'react';
 import { useResourceParams } from '@refinedev/core';
 import { Outlet, useLocation } from 'react-router-dom';
 
-import { applicationRoutePaths } from '@/shared/navigation/app-paths';
+import { applicationRoutePaths, entityRoutePaths } from '@/shared/navigation/app-paths';
 import { signalDashboardPath } from '@/shared/navigation/signal-dashboard-paths';
 import { ShellInvestigationProvider } from '@/shared/investigation';
 import { QueryContextProvider } from '@/shared/query-context';
@@ -35,9 +35,10 @@ const NARROW_SHELL_QUERY = '(max-width: 768px)';
 
 export function HertzBeatShell() {
   const { pathname } = useLocation();
-  // Explore writes the whole query, including shared scope. A second replace can undo a return navigation.
+  // These routes own all search fields. A second replace can undo a detail or return navigation.
+  const ownsSearch = pathname === applicationRoutePaths.explore || pathname === entityRoutePaths.list;
   return (
-    <QueryContextProvider canonicalize={pathname !== applicationRoutePaths.explore}>
+    <QueryContextProvider canonicalize={!ownsSearch}>
       <GlobalTimeProvider>
         <RouteOwnedShell />
       </GlobalTimeProvider>

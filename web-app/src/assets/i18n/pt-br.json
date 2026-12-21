@@ -406,6 +406,19 @@
     "declaredCount": "{{count}} declaradas"
   },
   "entity": {
+    "catalog": {
+      "registeredResources": "Recursos registrados",
+      "registeredEmpty": "Nenhum recurso registrado corresponde aos filtros atuais.",
+      "observed": "Serviços observados",
+      "observedEmpty": "Nenhum serviço correspondente enviou telemetria neste período.",
+      "signals": "Sinais de telemetria",
+      "sharedService": "Alguns serviços registrados abrangem vários ambientes. Limpe o filtro de ambiente para incluí-los.",
+      "registrationConflictHint": "Mais de um recurso registrado corresponde a este serviço. Resolva as identidades duplicadas no catálogo de recursos.",
+      "clearEnvironment": "Limpar filtro de ambiente",
+      "registered": "Registrado",
+      "pendingRegistration": "Pendente de registro",
+      "observationTime": "Período de observação"
+    },
     "results": {
       "total": "Recursos: {{count}}"
     },

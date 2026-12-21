@@ -87,7 +87,13 @@ test('a filtered catalog round trip retains its page, service identity and time 
     })
   );
   const time = { start: '1796637600000', end: '1796639400000', timeZone: 'Asia/Seoul' };
-  const search = new URLSearchParams({ ...time, search: 'checkout', type: 'service', pageIndex: '2' });
+  const search = new URLSearchParams({
+    ...time,
+    search: 'checkout',
+    type: 'service',
+    environment: 'prod',
+    pageIndex: '2'
+  });
   await page.goto('/entities?' + search);
   const main = page.getByRole('main');
   await main.getByRole('button', { name: 'Checkout', exact: true }).press('Enter');
@@ -98,7 +104,7 @@ test('a filtered catalog round trip retains its page, service identity and time 
   await main.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
   await expect(bindings).toBeFocused();
   expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject(time);
-  await main.getByRole('button', { name: 'Back', exact: true }).click();
+  await main.getByRole('button', { name: 'Back', exact: true }).press('Enter');
   await expect(main.getByRole('button', { name: 'Checkout', exact: true })).toBeVisible();
   expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject(Object.fromEntries(search));
   expect(writes).toEqual([]);

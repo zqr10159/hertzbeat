@@ -406,6 +406,19 @@
     "declaredCount": "手動の宣言 {{count}} 件"
   },
   "entity": {
+    "catalog": {
+      "registeredResources": "登録済みリソース",
+      "registeredEmpty": "条件に一致する登録済みリソースはありません。",
+      "observed": "観測されたサービス",
+      "observedEmpty": "この期間に条件に一致するサービスのテレメトリーはありません。",
+      "signals": "テレメトリー信号",
+      "sharedService": "複数の環境にまたがる登録済みサービスを表示するには、環境フィルターを解除してください。",
+      "registrationConflictHint": "複数の登録済みリソースがこのサービスに一致します。リソースカタログで重複する識別情報を解決してください。",
+      "clearEnvironment": "環境フィルターを解除",
+      "registered": "登録済み",
+      "pendingRegistration": "未登録",
+      "observationTime": "観測期間"
+    },
     "results": {
       "total": "リソース数: {{count}}"
     },
