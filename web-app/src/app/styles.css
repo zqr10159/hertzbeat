@@ -242,6 +242,16 @@ body {
   font-size: 13px;
 }
 
+.ant-select-dropdown:not(.ant-cascader-dropdown) {
+  max-inline-size: calc(100vw - 2 * var(--hb-space-2));
+}
+
+.ant-select-dropdown .ant-select-item-option .ant-select-item-option-content,
+.ant-cascader-dropdown .ant-cascader-menu-item-content {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .ant-table-wrapper .ant-table-placeholder .ant-table-cell {
   padding-block: var(--hb-space-3);
 }

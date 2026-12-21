@@ -101,9 +101,7 @@ export function ExploreLogAddMenu(props: Props) {
           onClick: ({ key }) => handleAddMenuClick(key, changeV2, calculatedEditor.setOpen, props)
         }}
       >
-        <Button autoInsertSpace={false} title={t('explore.logAdd.add')}>
-          {t('explore.logAdd.add')}
-        </Button>
+        <Button title={t('explore.logAdd.add')}>{t('explore.logAdd.add')}</Button>
       </Dropdown>
       <CalculatedAddEditor
         open={calculatedEditor.open}
