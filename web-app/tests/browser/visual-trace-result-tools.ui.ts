@@ -19,6 +19,7 @@ import { expect, test, type Locator } from '@playwright/test';
 import { openVisualPage, settleVisualPage } from './visual-page';
 import { expectReachable, rect, resize, responseGate } from './visual-interactions';
 import { measureResults } from './visual-measurements';
+import { installGroupResults, installSpanResults } from './production-workbench-layout-fixtures';
 import { inspectGeometry } from './visual-geometry';
 
 async function toolbar(toolbar: Locator, table: Locator) {
@@ -107,6 +108,19 @@ for (const locale of ['en-US', 'zh-CN']) {
     }
   });
 }
+
+test('announces the displayed Span count instead of the parent trace count', async ({ page }) => {
+  await openVisualPage(page, 'explore-spans', 'en-US', 'default', () => installSpanResults(page, 3));
+  await expect(page.locator('table[data-span-table] tbody tr:has(td)')).toHaveCount(3);
+  await expect(page.getByRole('status', { name: 'Explore query updates' })).toHaveText('Query complete. 3 results.');
+});
+
+test('announces the group population separately from the number of group rows', async ({ page }) => {
+  await openVisualPage(page, 'explore-groups', 'en-US', 'default', () => installGroupResults(page, 4));
+  await expect(page.locator('[data-trace-groups] tbody tr')).toHaveCount(1);
+  await expect(page.locator('[data-signal-result-summary]')).toHaveText(/^4\D+/u);
+  await expect(page.getByRole('status', { name: 'Explore query updates' })).toHaveText('Query complete. 4 results.');
+});
 
 test('keeps measuring the Span toolbar during refresh, failure and retry', async ({ page }) => {
   await openVisualPage(page, 'explore-spans', 'en-US');

@@ -77,6 +77,15 @@ function workbenchFixture(url: URL) {
   return undefined;
 }
 
+export async function installGroupResults(page: Page, count: number) {
+  await page.route('**/api/traces/stats/groups?*', route => {
+    const data = traceGroups(new URL(route.request().url()));
+    data.data.totalCount = count;
+    data.data.groups = [{ value: 'checkout', count, errorCount: 0 }];
+    return route.fulfill({ json: { code: 0, data } });
+  });
+}
+
 function traceGroups(url: URL) {
   const window = windowFromUrl(url);
   const population = url.searchParams.get('population') ?? 'matched_traces';
@@ -364,6 +373,10 @@ export async function installExploreResults(page: Page) {
       }
     })
   );
+  await installSpanResults(page);
+}
+
+export async function installSpanResults(page: Page, count = 1) {
   await page.route('**/api/traces/spans?*', route => {
     const params = new URL(route.request().url()).searchParams;
     const row = {
@@ -384,7 +397,16 @@ export async function installExploreResults(page: Page) {
       window: { start, end, endExclusive: params.get('endExclusive') === 'true' },
       population: 'matched_spans',
       coverage: { mode: 'window', rowLimit: null, scannedRows: null, truncated: false },
-      data: { content: [row], totalElements: 1, pageIndex: 0, pageSize: Number(params.get('pageSize')), sort: 'newest' }
+      data: {
+        content: Array.from({ length: count }, (_, index) => ({
+          ...row,
+          spanId: String(BigInt(row.spanId) + BigInt(index))
+        })),
+        totalElements: count,
+        pageIndex: 0,
+        pageSize: Number(params.get('pageSize')),
+        sort: 'newest'
+      }
     };
     return route.fulfill({ json: { code: 0, data } });
   });
