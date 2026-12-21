@@ -82,7 +82,11 @@ export function ExploreLogsPanel(props: Props) {
           data-layout="continuous"
         >
           <LogsQueryAuthoring {...props} {...{ openComparison, calculatedOpen, setCalculatedOpen }} />
-          <LogsTrendAndResults {...{ controller, t, results }} facetsVisible={facetVisibility.visible} />
+          {controller.savedViewContext.referenceError ? (
+            results
+          ) : (
+            <LogsTrendAndResults {...{ controller, t, results }} facetsVisible={facetVisibility.visible} />
+          )}
           {comparison && query.signal === 'logs' && submission.draft.signal === 'logs' && (
             <ExploreLogsComparisonDrawer
               draft={submission.draft}

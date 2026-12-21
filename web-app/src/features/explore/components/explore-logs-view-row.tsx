@@ -51,6 +51,7 @@ export function SavedViewRow({
         >
           <Button
             ref={triggerRef}
+            aria-current={active || undefined}
             type="text"
             className={styles.entryButton ?? ''}
             disabled={result.kind !== 'ready' || model.busy}

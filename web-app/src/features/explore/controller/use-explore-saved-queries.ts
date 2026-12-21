@@ -18,7 +18,7 @@
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import type { useSession } from '@/core/auth/session-context';
-import { useSavedQueryActiveContext, useSavedViewReference } from './use-saved-query-active-context';
+import type { useSavedQueryActiveContext } from './use-saved-query-active-context';
 
 import { buildExplorePath, type ExploreQuery } from '../model/explore-model';
 import {
@@ -37,13 +37,12 @@ import { switchSavedQuery, switchDefaultView, selectSavedView, setSavedQueriesOp
 export function useExploreSavedQueries(
   query: ExploreQuery,
   draft: ExploreSubmissionDraft,
+  context: ReturnType<typeof useSavedQueryActiveContext>,
   sourceReady = true
 ): SavedQueriesViewModel {
   const location = useLocation();
   const navigate = useNavigate();
-  const open = location.hash === '#saved-queries';
-  const { session, canWrite, catalog, group, active, directory } = useSavedQueryActiveContext(query, open);
-  useSavedViewReference(active, location.search, navigate);
+  const { open, session, canWrite, catalog, group, active, directory } = context;
   const activeUnavailable = Boolean(query.savedView) && (!active || readSavedQuery(active).kind !== 'ready');
   const activeLoading = Boolean(query.savedView) && group.state === 'loading';
   const dirty = hasUnappliedExploreDraft(query, draft);
