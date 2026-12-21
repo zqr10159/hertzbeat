@@ -15,7 +15,9 @@
  * limitations under the License.
  */
 
-import { createElement, useContext } from 'react';
+import { createElement, useContext, useMemo } from 'react';
+import { LogBucketIntervalContext, logBucketChartData } from '../runtime/log-analysis/log-bucket-grid';
+import { LogBucketTimestamp } from '../runtime/log-analysis/log-bucket-timestamp';
 import { PersesTooltipTimestampContext } from '../runtime/perses-tooltip-context';
 
 import { dynamicImportPluginLoader } from '@perses-dev/plugin-system';
@@ -69,10 +71,28 @@ const timeSeriesRuntime: PanelPlugin<TimeSeriesChartOptions, TimeSeriesChartProp
 
 function HostTimeSeriesChartPanel(props: TimeSeriesChartProps) {
   const renderTimestamp = useContext(PersesTooltipTimestampContext);
+  const interval = useContext(LogBucketIntervalContext);
+  const queryResults = useMemo(
+    () =>
+      interval === undefined
+        ? props.queryResults
+        : props.queryResults.map(query =>
+            query.data ? { ...query, data: logBucketChartData(query.data, interval) } : query
+          ),
+    [props.queryResults, interval]
+  );
+  const timestamp =
+    interval === undefined
+      ? renderTimestamp
+      : (position: number) => {
+          const start = Math.floor(position / interval) * interval;
+          return renderTimestamp ? renderTimestamp(start) : createElement(LogBucketTimestamp, { start });
+        };
   const hasBands = props.queryResults.some(query => query.data?.series.some(hasAnomalyEdge));
   return createElement(TimeSeriesChartPanel, {
     ...props,
-    ...(renderTimestamp ? { renderTimestamp } : {}),
+    queryResults,
+    ...(timestamp ? { renderTimestamp: timestamp } : {}),
     ...(hasBands && { transformOptions: withAnomalyBands })
   });
 }

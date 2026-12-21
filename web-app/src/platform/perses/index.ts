@@ -254,6 +254,7 @@ export { explorePersesMessages } from './runtime/log-analysis/log-chart-messages
 
 export { createLogTrendPersesResult as createNativeLogTrendResult } from './runtime/log-analysis/log-chart-adapter';
 
+export { LogBucketChart } from './runtime/log-analysis/log-bucket-chart';
 export { LogAnalysisEvidenceView } from './runtime/log-analysis/log-analysis-evidence-view';
 
 export { metricAxisBoundsValid, metricAxisDataExtent, type MetricAxisDomain } from './metrics/metric-axis-domain';
