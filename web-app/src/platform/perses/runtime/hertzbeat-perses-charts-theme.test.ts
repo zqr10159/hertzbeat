@@ -42,3 +42,19 @@ it('keeps the short count histogram grid sparse at a non-round peak', () => {
   const regular = createHertzBeatChartsTheme(theme).echartsTheme;
   expect(regular.valueAxis).not.toHaveProperty('interval');
 });
+
+it.each(['default', 'dark'] as const)('distinguishes at least six simultaneous %s series', mode => {
+  const theme = createHertzBeatPersesTheme(mode);
+  const colors = createHertzBeatChartsTheme(theme, false, false, undefined, 'workbench').echartsTheme.color as string[];
+  expect(new Set(colors.slice(0, 6)).size).toBe(6);
+  expect(colors[0]).toBe(theme.palette.primary.main);
+});
+
+it('keeps both observed window bounds on the workbench time axis', () => {
+  const theme = createHertzBeatPersesTheme('default');
+  const plot = createHertzBeatChartsTheme(theme, false, false, undefined, 'workbench').echartsTheme;
+  expect(plot.timeAxis).toMatchObject({
+    axisLabel: { showMinLabel: true, showMaxLabel: true, alignMinLabel: 'left', alignMaxLabel: 'right' }
+  });
+  expect(createHertzBeatChartsTheme(theme).echartsTheme.timeAxis).not.toHaveProperty('axisLabel.showMaxLabel');
+});
