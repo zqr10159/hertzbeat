@@ -39,12 +39,14 @@ export function LogVolumePlot(props: Props) {
   const chart = useRef<ECharts>();
   const { timeWindow, intervalMs, timeZone, data, countAxisMax, title, onTimeWindowChange } = props;
   const canZoom = props.timeWindowChangeEnabled !== false && !!onTimeWindowChange;
-  const option = useMemo(() => {
+  const { from, to } = timeWindow;
+  // Perses resets the active brush when a new formatter or renderer makes an equivalent option unequal.
+  const presentation = useMemo(() => {
     const peak = Math.max(1, countAxisMax ?? 1);
     return {
       animation: false,
       grid: { top: 5, bottom: 3, left: 12, right: 12, containLabel: true },
-      xAxis: volumeTimeAxis(timeWindow, timeZone, intervalMs),
+      xAxis: volumeTimeAxis({ from, to }, timeZone, intervalMs),
       yAxis: {
         type: 'value',
         min: 0,
@@ -58,10 +60,13 @@ export function LogVolumePlot(props: Props) {
         formatter: ({ value: [from, to, count] }: { value: [number, number, number] }) =>
           formatShortLocalTimeRange(from, to, { timeZone }) + '\n' + title + '  ' + count.toLocaleString()
       },
-      ...(canZoom && { toolbox: { feature: { dataZoom: { icon: null, yAxisIndex: 'none' } } } }),
-      series: [volumeSeries(data, timeWindow, intervalMs, title)]
+      ...(canZoom && { toolbox: { feature: { dataZoom: { icon: null, yAxisIndex: 'none' } } } })
     };
-  }, [data, countAxisMax, intervalMs, timeWindow, timeZone, title, canZoom]);
+  }, [countAxisMax, intervalMs, from, to, timeZone, title, canZoom]);
+  const option = useMemo(
+    () => ({ ...presentation, series: [volumeSeries(data, { from, to }, intervalMs, title)] }),
+    [presentation, data, from, to, intervalMs, title]
+  );
   return (
     <EChart
       option={option}
@@ -130,16 +135,18 @@ function volumeSeries(data: Props['data'], window: Props['timeWindow'], interval
     clip: true,
     encode: { x: [0, 1], y: 2 },
     data: values,
-    renderItem: (_params: unknown, api: CustomSeriesRenderItemAPI) => {
-      const [left, bottom] = api.coord([api.value(0), 0]) as [number, number];
-      const [right, top] = api.coord([api.value(1), api.value(2)]) as [number, number];
-      const gap = (right - left) / 8;
-      const color = api.visual('color');
-      return {
-        type: 'rect',
-        shape: { x: left + gap / 2, y: top, width: right - left - gap, height: bottom - top },
-        style: { fill: color, stroke: color, lineWidth: 1 }
-      };
-    }
+    renderItem: renderVolumeBar
+  };
+}
+
+function renderVolumeBar(_params: unknown, api: CustomSeriesRenderItemAPI) {
+  const [left, bottom] = api.coord([api.value(0), 0]) as [number, number];
+  const [right, top] = api.coord([api.value(1), api.value(2)]) as [number, number];
+  const gap = (right - left) / 8;
+  const color = api.visual('color');
+  return {
+    type: 'rect',
+    shape: { x: left + gap / 2, y: top, width: right - left - gap, height: bottom - top },
+    style: { fill: color, stroke: color, lineWidth: 1 }
   };
 }

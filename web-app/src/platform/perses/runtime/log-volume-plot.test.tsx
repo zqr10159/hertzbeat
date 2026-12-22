@@ -101,3 +101,35 @@ it('keeps a returned bucket starting exactly at the inclusive window end', () =>
     [end, end, 6]
   ]);
 });
+
+it('preserves an active zoom across equivalent log data and still updates changed buckets', () => {
+  const previous = vi.fn();
+  const current = vi.fn();
+  const { rerender } = render(<LogVolumePlot {...props} onTimeWindowChange={previous} />);
+  const { option } = chart.mock.lastCall![0];
+  const next = structuredClone(props);
+  rerender(<LogVolumePlot {...next} onTimeWindowChange={current} />);
+  const updated = chart.mock.lastCall![0];
+  // Perses replaces the option and discards the active brush on any deep difference, including callbacks.
+  expect(updated.option).toEqual(option);
+  const range = { startValue: start + 10001, endValue: start + 90002 };
+  updated.onEvents.datazoom({ batch: [range] });
+  expect(current).toHaveBeenCalledExactlyOnceWith({ from: range.startValue, to: range.endValue });
+  expect(previous).not.toHaveBeenCalled();
+
+  const changed = structuredClone(next);
+  changed.data.series[0]!.values[1] = [start, 3];
+  rerender(<LogVolumePlot {...changed} onTimeWindowChange={current} />);
+  expect(chart.mock.lastCall![0].option.series[0].data[0]).toEqual([props.timeWindow.from, start + 60000, 3]);
+});
+
+it('refreshes log labels and bucket boundaries for a different display and time window', () => {
+  const { rerender } = render(<LogVolumePlot {...props} />);
+  const window = { from: start + 10000, to: start + 150000 };
+  rerender(<LogVolumePlot {...props} timeWindow={window} intervalMs={300000} title="Events" timeZone="Asia/Seoul" />);
+  const { option } = chart.mock.lastCall![0];
+  expect(option.xAxis).toMatchObject({ min: window.from, max: window.to, minInterval: 300000 });
+  expect(option.xAxis.axisLabel.formatter(start)).toBe('16:21');
+  expect(option.tooltip.formatter({ value: [window.from, window.to, 2] })).toMatch(/GMT\+9[\s\S]+Events\s+2/);
+  expect(option.series[0].data[0]).toEqual([window.from, window.to, 2]);
+});

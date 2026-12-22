@@ -26,6 +26,7 @@ import {
   installBackendContract,
   liveLogRow,
   readLiveLogSseState,
+  topologyNodeRow,
   type BrowserBackend
 } from './production-browser-support';
 
@@ -222,7 +223,9 @@ test('Topology draws with the real G6 runtime and preserves inspection across vi
   await expect(page.getByRole('heading', { level: 2, name: 'Topology' })).toBeVisible();
   const canvas = page.locator('main canvas').first();
   await expect(canvas).toBeVisible();
-  await expect(page.getByRole('row', { name: /checkout-api/u })).toBeVisible();
+  const checkout = topologyNodeRow(page, 'checkout-api');
+  await expect(checkout).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'checkout-api → payments-api', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Zoom in' }).click();
   await expect(page.getByText('120%', { exact: true })).toBeVisible();
@@ -239,7 +242,7 @@ test('Topology draws with the real G6 runtime and preserves inspection across vi
     beforeResize!.y + beforeResize!.height / 2 + 40
   );
   await page.mouse.up();
-  await page.getByRole('row', { name: /checkout-api/u }).click();
+  await checkout.click();
   await expect(page).toHaveURL(/nodeId=10/u);
   await expect(page.getByRole('heading', { level: 4, name: 'checkout-api' })).toBeVisible();
   await page.setViewportSize({ width: 1000, height: 800 });
