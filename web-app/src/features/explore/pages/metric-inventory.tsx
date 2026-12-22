@@ -35,17 +35,19 @@ import type { ExploreQuery } from '../model/explore-query';
 
 type Props = { query: ExploreQuery; select: MetricCatalogSelection };
 
-export function MetricInventory({ query, select }: Props) {
+export function MetricInventory({ query, select, issue }: Props & { issue?: ReactNode }) {
   return (
     <MetricInventoryDialog>
       {close => (
-        <InventoryContents
-          query={query}
-          select={(name, metadata) => {
-            close();
-            select(name, metadata);
-          }}
-        />
+        <>
+          {issue}
+          <InventoryContents
+            query={query}
+            select={(name, metadata) => {
+              if (select(name, metadata) !== false) close();
+            }}
+          />
+        </>
       )}
     </MetricInventoryDialog>
   );

@@ -32,6 +32,7 @@ export function useMetricPlanEditor(
   query?: ExploreQuery,
   window?: ExactTimeWindow
 ) {
+  const [rejectedPlan, setRejectedPlan] = useState<string>();
   const [selectedRef, setSelectedRef] = useState('a');
   const [selectedLabel, setSelectedLabel] = useState('');
   const parsed = readPlan(submission, query);
@@ -45,10 +46,20 @@ export function useMetricPlanEditor(
   const plan = parsed;
   const active = activeRow!;
   const activeRef = active.refId;
-  const onChange = (next: MetricPlan) => submission.updateField({ field: 'metricPlan', value: encodeMetricPlan(next) });
+  const draftKey = JSON.stringify([activeRef, plan]);
+  const onChange = (next: MetricPlan) => {
+    const value = encodeDraft(next);
+    if (value === undefined) {
+      setRejectedPlan(draftKey);
+      return false as const;
+    }
+    setRejectedPlan(undefined);
+    submission.updateField({ field: 'metricPlan', value });
+  };
   const select: MetricCatalogSelection = (metric, metadata) =>
     onChange(updateMetricQueryRow(plan, activeRef, catalogMetricPatch(metric, active, metadata)));
   return {
+    catalogRejected: rejectedPlan === draftKey,
     percentileMenu,
     invalid: false as const,
     plan,
@@ -56,7 +67,10 @@ export function useMetricPlanEditor(
     activeRef,
     onActiveRefChange: (ref: string) => {
       setSelectedRef(ref);
-      if (ref !== activeRef) setSelectedLabel('');
+      if (ref !== activeRef) {
+        setSelectedLabel('');
+        setRejectedPlan(undefined);
+      }
     },
     labelKeys,
     labelValues,
@@ -71,6 +85,14 @@ export function useMetricPlanEditor(
     onChange,
     select
   };
+}
+
+function encodeDraft(plan: MetricPlan) {
+  try {
+    return encodeMetricPlan(plan);
+  } catch {
+    return undefined;
+  }
 }
 
 function readPlan(submission: ExploreSubmissionViewModel, query?: ExploreQuery) {

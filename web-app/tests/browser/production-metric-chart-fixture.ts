@@ -45,6 +45,26 @@ export function metricFixtureContext(
   };
 }
 
+export async function routeMetricInventory(page: Page, names: string[]) {
+  await page.route('**/api/metrics/layout/catalog/columns', route => route.fulfill({ json: { code: 0, data: null } }));
+  await page.route('**/api/ingestion/otlp/metrics/inventory?*', route => {
+    const params = new URL(route.request().url()).searchParams;
+    return route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          context: metricFixtureContext(params),
+          source: 'greptime-inventory',
+          limit: 100,
+          truncated: false,
+          activityState: params.has('activity') ? 'ready' : null,
+          items: names.map(metricName => ({ metricName, family: null }))
+        }
+      }
+    });
+  });
+}
+
 export function routeMetricLabels(page: Page) {
   return page.route('**/api/ingestion/otlp/metrics/labels?*', route => {
     const params = new URL(route.request().url()).searchParams;

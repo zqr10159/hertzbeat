@@ -19,7 +19,7 @@ import { Tooltip } from 'antd';
 import type { TFunction } from 'i18next';
 import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 
-import type { MetricInventoryViewModel } from '../model/explore-metric-inventory';
+import type { MetricCatalogSelection, MetricInventoryViewModel } from '../model/explore-metric-inventory';
 import styles from './explore-metric-catalog.module.css';
 
 type Item = NonNullable<MetricInventoryViewModel['data']>['items'][number];
@@ -27,7 +27,7 @@ type Props = {
   items: Item[] | undefined;
   draftMetric: string;
   committedMetric: string | undefined;
-  select: (name: string) => void;
+  select: MetricCatalogSelection;
   t: TFunction;
 };
 
@@ -79,7 +79,7 @@ function MetricChoice({ item, draftMetric, committedMetric, select, t }: Props &
         className={styles.metric}
         aria-pressed={draftMetric === item.metricName}
         data-committed={committedMetric === item.metricName}
-        onClick={() => select(item.metricName)}
+        onClick={() => (item.metadata ? select(item.metricName, item.metadata) : select(item.metricName))}
       >
         <span ref={label}>{item.metricName}</span>
         <CatalogMetadata item={item} t={t} />

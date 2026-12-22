@@ -41,7 +41,8 @@ type MetricDeclaredMetadata = {
   sampleRole: 'unknown';
   sampleUnit: null;
 };
-export type MetricCatalogSelection = (name: string, metadata?: MetricDeclaredMetadata) => void;
+// A rejected selection leaves the full inventory open, with the current draft intact.
+export type MetricCatalogSelection = (name: string, metadata?: MetricDeclaredMetadata) => false | void;
 
 export function catalogMetricPatch(
   metric: string,

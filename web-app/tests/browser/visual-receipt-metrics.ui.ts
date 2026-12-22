@@ -16,7 +16,7 @@
  */
 
 import { expect, test } from '@playwright/test';
-import { routeMetricFrames, routeMetricLabels } from './production-metric-chart-fixture';
+import { routeMetricFrames, routeMetricInventory, routeMetricLabels } from './production-metric-chart-fixture';
 import { longMetric } from './production-workbench-layout-fixtures';
 import { prepareVisualPage } from './visual-page';
 
@@ -69,7 +69,7 @@ test('draft scope is shared by catalog, inventory and label discovery before Que
   const missing = await prepareVisualPage(page, 'explore-metrics', 'en-US');
   const { start, end } = await routeMetricFrames(page, false, 's', undefined, 'harbor');
   await routeMetricLabels(page);
-  await page.route('**/api/metrics/layout/catalog/columns', route => route.fulfill({ json: { code: 0, data: null } }));
+  await routeMetricInventory(page, [longMetric]);
   const reads: URL[] = [];
   page.on('request', request => {
     const url = new URL(request.url());
@@ -92,7 +92,8 @@ test('draft scope is shared by catalog, inventory and label discovery before Que
   await expect.poll(() => requests('labels').length).toBeGreaterThan(0);
   const count = requests('inventory').length;
   await catalog.getByRole('button', { name: 'View metric inventory' }).click();
-  await expect(page.getByRole('dialog', { name: 'Metric inventory' })).toBeVisible();
+  const dialog = page.getByRole('dialog', { name: 'Metric inventory' });
+  await expect(dialog.getByRole('button', { name: longMetric, exact: true })).toBeVisible();
   await expect.poll(() => requests('inventory').length).toBeGreaterThan(count);
   for (const name of ['inventory', 'labels']) {
     const params = requests(name).at(-1)!.searchParams;

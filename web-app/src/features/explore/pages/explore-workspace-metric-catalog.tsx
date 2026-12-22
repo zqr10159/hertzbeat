@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { Typography } from 'antd';
 import type { TFunction } from 'i18next';
 import type { useExplorePageController } from '../controller/use-explore-page-controller';
 import type { useMetricPlanEditor } from '../controller/use-metric-plan-editor';
@@ -46,6 +47,11 @@ export function WorkspaceMetricCatalog({
   inventory: ReturnType<typeof useMetricInventory>;
   t: TFunction;
 }) {
+  const issue = metricEditor && !metricEditor.invalid && metricEditor.catalogRejected && (
+    <Typography.Text role="alert" type="danger">
+      {t('explore.metricComposition.tooLarge')}
+    </Typography.Text>
+  );
   const select: MetricCatalogSelection = (name, metadata) =>
     metricEditor && !metricEditor.invalid
       ? metricEditor.select(name, metadata)
@@ -62,7 +68,12 @@ export function WorkspaceMetricCatalog({
       select={select}
       tools={
         <Suspense fallback={null}>
-          <MetricInventory query={metricCatalogScope(controller.query, controller.submission.draft)} select={select} />
+          <MetricInventory
+            query={metricCatalogScope(controller.query, controller.submission.draft)}
+            select={select}
+            issue={issue}
+          />
+          {issue}
         </Suspense>
       }
       t={t}

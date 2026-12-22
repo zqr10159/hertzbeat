@@ -18,7 +18,11 @@
 import { Button, Grid, Input } from 'antd';
 import { useEffect, useRef } from 'react';
 import type { TFunction } from 'i18next';
-import { METRIC_SEARCH_MAX_LENGTH, type MetricInventoryViewModel } from '../model/explore-metric-inventory';
+import {
+  METRIC_SEARCH_MAX_LENGTH,
+  type MetricCatalogSelection,
+  type MetricInventoryViewModel
+} from '../model/explore-metric-inventory';
 import { MetricCatalogList } from './explore-metric-catalog-list';
 import styles from './explore-metric-catalog.module.css';
 import announcementStyles from './explore-result-announcer.module.css';
@@ -28,7 +32,7 @@ type Props = {
   model: MetricInventoryViewModel;
   draftMetric: string;
   committedMetric: string | undefined;
-  select: (name: string) => void;
+  select: MetricCatalogSelection;
   t: TFunction;
 };
 export function ExploreMetricCatalog(props: Props) {

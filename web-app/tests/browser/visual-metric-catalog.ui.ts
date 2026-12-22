@@ -17,7 +17,7 @@
 
 import { expect, test } from '@playwright/test';
 import { prepareVisualPage } from './visual-page';
-import { routeMetricLabels } from './production-metric-chart-fixture';
+import { routeMetricInventory, routeMetricLabels } from './production-metric-chart-fixture';
 
 for (const width of [1331, 390]) {
   test('reveals selection within the metric list and only hints clipped names at ' + width, async ({ page }) => {
@@ -26,20 +26,7 @@ for (const width of [1331, 390]) {
     const names = Array.from({ length: 20 }, (_, i) => 'checkout_queue_' + i);
     names[1] = '订单结算服务跨区域请求响应时长与失败次数_'.repeat(5);
     await routeMetricLabels(page);
-    await page.route('**/api/ingestion/otlp/metrics/inventory?*', route =>
-      route.fulfill({
-        json: {
-          code: 0,
-          data: {
-            context: null,
-            source: 'greptime-inventory',
-            limit: 100,
-            truncated: false,
-            items: names.map(metricName => ({ metricName, family: null }))
-          }
-        }
-      })
-    );
+    await routeMetricInventory(page, names);
     await page.goto('/explore?signal=metrics&timeRange=last-30m');
     const catalog = page.locator('[data-metric-catalog]');
     const list = catalog.getByRole('list');
@@ -84,3 +71,35 @@ for (const width of [1331, 390]) {
     expect([...missing]).toEqual([]);
   });
 }
+
+test('rejects oversized selections in the full inventory without closing the dialog or submitting a draft', async ({
+  page
+}) => {
+  const missing = await prepareVisualPage(page, 'explore-metrics', 'en-US');
+  const valid = 'system_load';
+  const oversized = 'metric_' + 'x'.repeat(250);
+  await routeMetricLabels(page);
+  await routeMetricInventory(page, [valid, oversized]);
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.name));
+  await page.goto('/explore?signal=metrics&timeRange=last-30m');
+  const catalog = page.locator('[data-metric-catalog]');
+  await catalog.getByRole('button', { name: 'View metric inventory' }).press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Metric inventory' });
+  const pick = async (name: string) => {
+    await dialog.getByRole('button', { name, exact: true }).press('Enter');
+    await dialog.getByRole('button', { name: 'Use in query' }).press('Enter');
+  };
+  const field = page.locator('input[data-metric-plan-ref]').first();
+  await pick(oversized);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('alert')).toContainText('too large');
+  await expect(field).toHaveValue('');
+  await pick(valid);
+  await expect(dialog).toBeHidden();
+  await expect(field).toHaveValue(valid);
+  await expect(catalog.getByRole('alert')).toHaveCount(0);
+  expect(new URL(page.url()).searchParams.has('query')).toBe(false);
+  expect(errors).toEqual([]);
+  expect([...missing]).toEqual([]);
+});
