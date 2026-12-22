@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { topologyNodeLabel } from '../model/topology-map-display';
 import { ArrowDownOutlined, ArrowUpOutlined } from '@ant-design/icons';
 import { Descriptions, List, Typography } from 'antd';
 import { useTranslation } from 'react-i18next';
@@ -46,7 +47,7 @@ function NodeInspector({
   const { node } = selected;
   return (
     <div className={styles.inspectorContent}>
-      <InspectorTitle title={node.entityName} tags={[node.entityType, node.environment]} />
+      <InspectorTitle title={topologyNodeLabel(node)} tags={[node.entityType, node.environment]} />
       <InspectorSection title={t('topology.detail.identity')}>
         <Descriptions size="small" column={1} items={nodeIdentityItems(t, node)} />
       </InspectorSection>
@@ -107,7 +108,11 @@ function RelationSection({
             <List.Item>
               <List.Item.Meta
                 avatar={icon}
-                title={relation.counterpart?.entityName ?? relation.externalTarget ?? t('topology.metrics.unavailable')}
+                title={
+                  relation.counterpart
+                    ? topologyNodeLabel(relation.counterpart)
+                    : (relation.externalTarget ?? t('topology.metrics.unavailable'))
+                }
                 description={relation.counterpart?.entityType ?? relation.edge.relationType}
               />
               <TopologyMetricValue kind="rate" value={relation.edge.redMetrics.requestRatePerSecond} />

@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { topologyNodeLabel } from '../model/topology-map-display';
 import { useTranslation } from 'react-i18next';
 import type { ExactTimeWindow } from '@/shared/query-context';
 import type { TopologyFailure } from '../model/topology-model';
@@ -60,7 +61,7 @@ export function ServiceMapDependencyTable({ rows, link, query, series, pending, 
         </thead>
         <tbody>
           {rows.map(({ edge, counterpart, externalTarget }) => {
-            const name = counterpart?.entityName ?? externalTarget ?? t('services.unknown');
+            const name = counterpart ? topologyNodeLabel(counterpart) : (externalTarget ?? t('services.unknown'));
             const buckets = series?.get(edge.id);
             return (
               <tr key={edge.id}>

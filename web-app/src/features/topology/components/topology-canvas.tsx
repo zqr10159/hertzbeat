@@ -50,6 +50,7 @@ export const TopologyCanvas = forwardRef<TopologyCanvasHandle, TopologyCanvasPro
       dimmed: token.colorTextDisabled,
       hover: token.colorInfo,
       neutral: token.colorTextQuaternary,
+      paused: token.colorInfo,
       nodeFill: token.colorBgContainer,
       selected: token.colorPrimary,
       success: token.colorSuccess,

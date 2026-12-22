@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { serviceGraph } from './visual-service-map-fixture';
 import { prepareVisualPage } from './visual-page';
 
@@ -24,17 +24,7 @@ test('the selected service opens each signal and returns to the same node', asyn
   const start = 1772500860000;
   const end = start + 90000;
   const window = { start: String(start), end: String(end), timeZone: 'Asia/Seoul' };
-  const responses = new Map<string, unknown>([
-    ['/api/topology', serviceGraph()],
-    ['/api/topology/relations', { graph: serviceGraph(), sampleTimes: {}, nextCursor: null }],
-    ['/api/entities/services/observations/map', { services: [], partial: false }],
-    ['/api/entities/services/observations/map/profiles', { services: [], partial: false }]
-  ]);
-  await page.route(
-    url => responses.has(url.pathname),
-    route =>
-      route.fulfill({ json: { code: 0, data: responses.get(new URL(route.request().url()).pathname), msg: null } })
-  );
+  await installMap(page, serviceGraph());
   await page.setViewportSize({ width: 1331, height: 901 });
   const navigations: string[] = [];
   page.on('framenavigated', frame => {
@@ -76,3 +66,71 @@ test('the selected service opens each signal and returns to the same node', asyn
   // The first two Back actions must remain safe while Explore is still loading.
   expect(navigations.filter((signal, i) => signal !== navigations[i - 1])).toEqual(['traces', 'logs', 'metrics']);
 });
+
+test('distinguishes service health, namespaced calls and their raw signal scope', async ({ page }) => {
+  await prepareVisualPage(page, 'explore-logs', 'en-US');
+  const graph = serviceGraph();
+  for (const node of graph.nodes) {
+    node.entityName = 'gateway';
+    node.namespace = node.focus ? 'blue' : 'green';
+    node.id = String(node.entityId);
+  }
+  for (const edge of graph.edges) {
+    edge.sourceNodeId = String(edge.sourceEntityId);
+    edge.targetNodeId = String(edge.targetEntityId);
+  }
+  const services = graph.nodes.map(node => ({
+    nodeId: node.id,
+    identity: {
+      entityId: String(node.entityId),
+      serviceName: node.entityName,
+      serviceNamespace: node.namespace,
+      deploymentEnvironment: node.environment
+    },
+    profile: {
+      technology: null,
+      team: null,
+      application: null,
+      health: node.focus ? 'paused' : 'degraded',
+      healthSource: 'monitor',
+      evaluatedAt: 1772500860000
+    },
+    summary: null
+  }));
+  await installMap(page, graph, services);
+  await page.setViewportSize({ width: 1331, height: 901 });
+  await page.goto(
+    '/topology?sourceKind=otlp-trace-call&depth=1&focusEntityId=1&start=1772500860000&end=1772500950000&timeZone=UTC'
+  );
+  const main = page.getByRole('main');
+  for (const status of ['Paused', 'Degraded']) await expect(main.getByText(status, { exact: true })).toBeVisible();
+  const evidence = main.locator('#topology-evidence-table');
+  await expect(evidence.getByText('blue/gateway → green/gateway', { exact: true })).toBeVisible();
+  await evidence
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell', { name: 'blue/gateway', exact: true }) })
+    .press('Enter');
+  const panel = page.getByRole('complementary', { name: 'Selection details' });
+  await expect(panel.getByText('blue/gateway', { exact: true })).toBeVisible();
+  await panel.getByRole('button', { name: 'Explore logs', exact: true }).click();
+  await page.waitForURL('**/explore?**');
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({
+    signal: 'logs',
+    serviceName: 'gateway',
+    serviceNamespace: 'blue'
+  });
+});
+
+async function installMap(page: Page, graph: ReturnType<typeof serviceGraph>, services: unknown[] = []) {
+  const responses = new Map<string, unknown>([
+    ['/api/topology', graph],
+    ['/api/topology/relations', { graph, sampleTimes: {}, nextCursor: null }],
+    ['/api/entities/services/observations/map', { services, partial: false }],
+    ['/api/entities/services/observations/map/profiles', { services, partial: false }]
+  ]);
+  await page.route(
+    url => responses.has(url.pathname),
+    route =>
+      route.fulfill({ json: { code: 0, data: responses.get(new URL(route.request().url()).pathname), msg: null } })
+  );
+}
