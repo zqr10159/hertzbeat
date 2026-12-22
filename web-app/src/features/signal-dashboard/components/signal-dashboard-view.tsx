@@ -76,6 +76,7 @@ function DashboardActions({ state, actions, openImport }: DashboardViewProps & {
           {t('common.cancel')}
         </Button>
         <Button
+          key="save"
           disabled={state.busy || state.validationError || !state.canWrite}
           loading={state.busy}
           onClick={() => void actions.save()}

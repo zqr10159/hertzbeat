@@ -412,9 +412,15 @@ test('saving a new dashboard never exposes the previous board for the next Edit'
   await title.fill('Checkout response');
   await main.evaluate(root => {
     const observer = new MutationObserver(() => {
-      const edit = Array.from(root.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Edit dashboard');
+      const buttons = Array.from(root.querySelectorAll('button'));
+      const edit = buttons.find(b => b.textContent?.trim() === 'Edit dashboard');
       if (!edit) return;
       observer.disconnect();
+      const directory = buttons.find(b => b.textContent?.trim() === 'All dashboards');
+      root.setAttribute(
+        'data-directory-ready',
+        String(!!directory && !directory.querySelector('[aria-label="loading"]'))
+      );
       root.setAttribute('data-first-edit-key', new URL(location.href).searchParams.get('dashboard') ?? '');
       root.setAttribute('data-first-edit-title', String(root.textContent?.includes('Checkout response')));
     });
@@ -425,6 +431,8 @@ test('saving a new dashboard never exposes the previous board for the next Edit'
   expect(writes).toHaveLength(1);
   expect(writes[0]).not.toBe(dashboardKey);
   await expect(main).toHaveAttribute('data-first-edit-key', writes[0]);
+  await expect(main).toHaveAttribute('data-directory-ready', 'true');
+  await expect(button('All dashboards')).toBeEnabled();
   await expect(main).toHaveAttribute('data-first-edit-title', 'true', { timeout: 1500 });
   await button('Edit dashboard').press('Enter');
   await expect(title).toHaveValue('Checkout response');
