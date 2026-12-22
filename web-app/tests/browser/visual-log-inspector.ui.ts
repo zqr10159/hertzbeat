@@ -231,7 +231,7 @@ for (const [locale, width] of [
           ? /^(?:Group by @event\.name|按 @event\.name 分组)$/u
           : /^(?:Graph @event\.name|绘制 @event\.name 的图表)$/u;
       await page.getByRole('menuitem', { name: label }).press('Enter');
-      await expect(page.locator('[data-log-inspector-backdrop]')).toBeHidden();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
       await expect(page).toHaveURL(/logAnalysis=/);
       const analysis: unknown = JSON.parse(new URL(page.url()).searchParams.get('logAnalysis')!);
       const field = 'attribute:event.name';
@@ -239,6 +239,20 @@ for (const [locale, width] of [
         representation: 'timeseries',
         ...(action === 'group' ? { field } : { measure: { field } })
       });
+      const settings = page.getByRole('button', { name: /^(Log analysis|日志分析)$/u });
+      await expect(settings).toBeFocused();
+      await settings.press('Enter');
+      const target = action === 'group' ? /^(Group by|分组字段)$/u : /^(Measure field|度量字段)$/u;
+      const input = page.getByRole('dialog').getByRole('combobox', { name: target });
+      await expect(input).toBeFocused();
+      await input.press('ArrowDown');
+      await expect(input).toHaveAttribute('aria-expanded', 'true');
+      await page.keyboard.press('Escape');
+      await expect(input).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(settings).toBeFocused();
+      expect(new URL(page.url()).searchParams.get('logAnalysis')).toBe(JSON.stringify(analysis));
       expect(errors).toEqual([]);
       expect([...missing]).toEqual([]);
     });
