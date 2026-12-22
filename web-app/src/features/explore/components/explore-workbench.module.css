@@ -29,6 +29,11 @@
   padding-inline: var(--hb-space-4);
 }
 
+/* WebKit paints native controls independently of their CSS background. */
+.workspace :is(select, input[type='number']) {
+  color-scheme: var(--hb-native-color-scheme);
+}
+
 /* Keep SVGs centered independently of the active typeface's text baseline. */
 .workspace :global(.ant-btn > .ant-btn-icon) {
   display: inline-flex;

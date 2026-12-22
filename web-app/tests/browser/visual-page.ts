@@ -16,6 +16,7 @@
  */
 
 import type { Page } from '@playwright/test';
+import type { RuntimeTheme } from '../../src/core/runtime-preferences';
 import { configureJavaService } from './production-operational-fixtures';
 import { installVisualFixtures } from './visual-fixtures';
 import { visualRoutes } from './visual-routes';
@@ -24,7 +25,7 @@ export async function prepareVisualPage(
   page: Page,
   id: string,
   locale: string,
-  theme: 'default' | 'dark' = 'default',
+  theme: RuntimeTheme = 'default',
   { preserveStorage = false, nativeDate = false } = {}
 ) {
   // Playwright's replacement Date cannot preserve date-fns TZDate during axis formatting.
@@ -162,7 +163,7 @@ export async function openVisualPage(
   page: Page,
   id: string,
   locale: string,
-  theme: 'default' | 'dark' = 'default',
+  theme: RuntimeTheme = 'default',
   beforeNavigation?: () => Promise<unknown>
 ) {
   const route = (await visualRoutes()).find(candidate => candidate.id === id);

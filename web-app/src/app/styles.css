@@ -42,6 +42,7 @@
 
 :root {
   --hb-brand-accent: #9b5bb3;
+  --hb-native-color-scheme: dark;
   --hb-bg-canvas: #0d0f14;
   --hb-bg-chrome: #101218;
   --hb-bg-navigation: #101218;
@@ -170,6 +171,7 @@
 
 :root[data-theme='default'],
 [data-theme-scope='default'] {
+  --hb-native-color-scheme: light;
   --hb-bg-canvas: #f5f6f8;
   --hb-bg-chrome: #ffffff;
   --hb-bg-navigation: #ffffff;
