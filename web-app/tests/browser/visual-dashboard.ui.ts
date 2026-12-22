@@ -80,7 +80,8 @@ async function openTable(page: Page, withTabs = false) {
       { name: '__ts__', type: 'time', unit: null },
       { name: '__value__', type: 'number', unit: null }
     ];
-    const frames = ['east', 'west'].map((zone, index) => ({
+    // A time change can keep the old table visible until the next response arrives.
+    const frames = ['east', end - start === 900_000 ? 'west-15m' : 'west'].map((zone, index) => ({
       schema: { fields, meta: null, labels: { __name__: 'jvm_memory_used_bytes', zone } },
       data: [[end - 1000, String(index + 1)]]
     }));
@@ -309,15 +310,18 @@ test('a time preset sends one query, Back restores the fixed range and All dashb
   await main.getByRole('combobox', { name: 'Time range', exact: true }).press('Enter');
   await page.getByText('Last 15m', { exact: true }).filter({ visible: true }).click();
   await expect(page).toHaveURL(url => url.searchParams.get('duration') === '15m');
-  await expect(table.getByText('west', { exact: true })).toBeVisible();
+  await expect(table.getByText('west-15m', { exact: true })).toBeVisible();
+  await expect(table.getByText('west', { exact: true })).toBeHidden();
   await settleVisualPage(page);
   expect(requests).toHaveLength(2);
   expect(Number(requests[1].get('end')) - Number(requests[1].get('start'))).toBe(900000);
   await page.goBack();
   await expect(page).toHaveURL(url => url.searchParams.get('start') === String(start));
   await expect(table.getByText('west', { exact: true })).toBeVisible();
+  await expect(table.getByText('west-15m', { exact: true })).toBeHidden();
   await settleVisualPage(page);
   expect(requests).toHaveLength(3);
+  expect(requests[2].get('start')).toEqual(String(start));
   expect(requests[2].get('end')).toEqual(String(end));
   await main.getByRole('button', { name: 'All dashboards' }).press('Enter');
   await expect(main.getByRole('textbox', { name: 'Search dashboards by name' })).toBeVisible();
@@ -372,4 +376,31 @@ test('saving a new dashboard never exposes the previous board for the next Edit'
   await expect(button('Edit dashboard')).toBeVisible();
   expect(writes).toEqual([writes[0], writes[0]]);
   expect(rows[0].title).toEqual(previous.spec.display.name);
+});
+
+test('export and confirmed deletion refer to the same open dashboard revision', async ({ page }) => {
+  const { main, dashboardKey } = await openTable(page);
+  const button = (name: string) => main.getByRole('button', { name, exact: true });
+  const download = page.waitForEvent('download');
+  await button('Export document').press('Enter');
+  expect((await download).suggestedFilename()).toBe('dashboard-' + dashboardKey + '.json');
+  const deletions: string[] = [];
+  await page.route('**/api/signal/dashboard/' + dashboardKey + '?*', route => {
+    const request = route.request();
+    if (request.method() !== 'DELETE') return route.fallback();
+    deletions.push(...new URL(request.url()).searchParams.getAll('revision'));
+    return route.fulfill({ json: { code: 0, data: null } });
+  });
+  await page.route('**/api/signal/dashboard', route => route.fulfill({ json: { code: 0, data: [] } }));
+  await button('Delete').press('Enter');
+  const confirmation = page.getByText('Delete this shared dashboard?', { exact: true });
+  await expect(confirmation).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
+  await expect(confirmation).toBeHidden();
+  expect(deletions).toEqual([]);
+  await button('Delete').press('Enter');
+  await page.getByRole('button', { name: 'OK', exact: true }).press('Enter');
+  await expect.poll(() => deletions).toEqual(['0']);
+  await expect(main.getByRole('button', { name: 'New dashboard', exact: true })).toBeVisible();
+  await expect(page).toHaveURL(url => !url.searchParams.has('dashboard'));
 });

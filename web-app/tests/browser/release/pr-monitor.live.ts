@@ -44,6 +44,7 @@ async function fromHistory(page: Page, id: number, tag: string, name: string, vi
   const panels = page.getByRole('region', { name: 'Dashboard panels' });
   const title = 'Review ' + tag;
   let key = '';
+  let revision: number;
   await test.step('Select the three chartable metrics in history and verify draft ownership', async () => {
     await button(page, 'Add to dashboard').click();
     const dialog = page.getByRole('dialog', { name: 'Add to dashboard' });
@@ -59,9 +60,13 @@ async function fromHistory(page: Page, id: number, tag: string, name: string, vi
       await expect(panels.getByRole('heading', { name: 'Summary / ' + name })).toBeVisible();
     }
     expect(new URL(page.url()).searchParams.has('dashboard')).toBe(false);
-    await button(page, 'Dashboard settings').click();
-    await input(page, 'Dashboard name').fill(title);
-    await button(page.getByRole('dialog'), 'Close').click();
+    const definition = page.getByRole('group', { name: 'Dashboard definition' });
+    const settings = definition.locator('summary').filter({ hasText: 'Dashboard settings' });
+    await settings.click();
+    await expect(input(definition, 'Description')).toBeVisible();
+    await input(definition, 'Dashboard name').fill(title);
+    await settings.press('Enter');
+    await expect(input(definition, 'Description')).toBeHidden();
     await expect(page.getByRole('heading', { name: title })).toBeVisible();
   });
   await test.step('Save the dashboard and verify panel queries by monitor ID after a hard refresh', async () => {
@@ -69,6 +74,7 @@ async function fromHistory(page: Page, id: number, tag: string, name: string, vi
       await exchange(page, 'PUT', dashboards, () => button(page, 'Save').click())
     );
     key = saved.dashboardKey;
+    revision = saved.revision;
     expect(key).toMatch(/^[a-f0-9-]{36}$/);
     expect(saved.title).toBe(title);
     await expect.poll(() => new URL(page.url()).searchParams.get('dashboard')).toBe(key);
@@ -90,10 +96,9 @@ async function fromHistory(page: Page, id: number, tag: string, name: string, vi
     evidence(tag + '-panels', { key, title, id, metrics, revision: saved.revision });
   });
   await test.step('Export the saved document and delete only the selected dashboard revision', async () => {
-    await button(page, 'Actions').click();
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('menuitem', { name: /Export document/ }).click()
+      button(page.getByRole('main'), 'Export document').click()
     ]);
     const stream = await download.createReadStream();
     const parts: Buffer[] = [];
@@ -103,11 +108,11 @@ async function fromHistory(page: Page, id: number, tag: string, name: string, vi
     }
     const document = JSON.parse(Buffer.concat(parts).toString()) as { metadata: { name: string } };
     expect(document.metadata.name).toBe(key);
-    await button(page, 'Actions').click();
-    await page.getByRole('menuitem', { name: /Delete/ }).click();
-    await responseData(
-      await exchange(page, 'DELETE', dashboards + '/' + key, () => button(page.getByRole('dialog'), 'Delete').click())
-    );
+    await button(page.getByRole('main'), 'Delete').click();
+    await expect(page.getByText('Delete this shared dashboard?', { exact: true })).toBeVisible();
+    const deletion = await exchange(page, 'DELETE', dashboards + '/' + key, () => button(page, 'OK').click());
+    expect(new URL(deletion.url()).searchParams.getAll('revision')).toEqual([String(revision)]);
+    await responseData(deletion);
     await page.reload();
     await expect(button(page, 'New dashboard')).toBeVisible();
     expect((await api<Dashboard[]>(page, dashboards)).some(r => r.dashboardKey === key)).toBe(false);

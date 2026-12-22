@@ -85,6 +85,22 @@ test('the first dashboard sample uses the exact history window for every selecte
   await expect(link).toHaveAttribute('href', '/monitors/7?start=' + start + '&end=' + end + '&timeZone=UTC');
   await expect(main.getByRole('heading', { level: 3, name: 'Choose a dashboard for 2 panels' })).toBeVisible();
   await main.getByRole('button', { name: 'Create dashboard from selection' }).click();
+  const panels = main.getByRole('region', { name: 'Dashboard panels' });
+  const headings = panels.getByRole('heading', { level: 3, name: /Network \/ (Received|Sent)/u });
+  await expect(headings).toHaveCount(2);
+  const other = headings.last().getByRole('button');
+  await other.press('Enter');
+  await expect(other).toHaveAttribute('aria-pressed', 'true');
+  await expect(main.getByRole('textbox', { name: 'Panel title' })).toHaveValue((await other.innerText()).trim());
+  const definition = main.getByRole('group', { name: 'Dashboard definition' });
+  const settings = definition.locator('summary').filter({ hasText: 'Dashboard settings' });
+  const description = definition.getByRole('textbox', { name: 'Description', exact: true });
+  await settings.press('Enter');
+  await expect(description).toBeVisible();
+  await definition.getByRole('textbox', { name: 'Dashboard name', exact: true }).fill('Network readings');
+  await settings.press('Enter');
+  await expect(description).toBeHidden();
+  await expect(main.getByRole('heading', { name: 'Network readings' })).toBeVisible();
   await expect(main.getByRole('img', { name: /Network \/ (Received|Sent)/u })).toHaveCount(2);
   await expect.poll(() => new Set(calls.map(q => q.get('field'))).size).toBe(2);
   for (const q of calls) {

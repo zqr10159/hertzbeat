@@ -141,20 +141,22 @@ function DashboardPanelHeader({
   const { t } = useTranslation();
   return (
     <header className={styles.panelHeader} data-dashboard-drag-handle>
-      {editing ? (
-        <button
-          ref={button => restoreFocus?.(panelId, button)}
-          data-dashboard-edit-panel
-          className={styles.selectPanel}
-          type="button"
-          aria-pressed={selected === panelId}
-          onClick={() => select(panelId)}
-        >
-          {panel.spec.display.name}
-        </button>
-      ) : (
-        <h3>{panel.spec.display.name}</h3>
-      )}
+      <h3>
+        {editing ? (
+          <button
+            ref={button => restoreFocus?.(panelId, button)}
+            data-dashboard-edit-panel
+            className={styles.selectPanel}
+            type="button"
+            aria-pressed={selected === panelId}
+            onClick={() => select(panelId)}
+          >
+            {panel.spec.display.name}
+          </button>
+        ) : (
+          panel.spec.display.name
+        )}
+      </h3>
       {variableLabel && <span>{variableLabel}</span>}
       <Space size="small" wrap>
         <DashboardLinks links={panel.spec.links} variables={variables} />
