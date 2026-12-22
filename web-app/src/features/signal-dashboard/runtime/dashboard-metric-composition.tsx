@@ -40,7 +40,6 @@ type Props = {
   messages: DashboardPanelRuntimeProps['messages'];
   runtimeIdentity: string;
   timeZone?: string | undefined;
-  metricPanel?: { kind: 'StatChart' | 'GaugeChart' | 'Table'; max?: number } | undefined;
 };
 export function DashboardMetricComposition(props: Props) {
   const { t } = useTranslation();
@@ -50,7 +49,7 @@ export function DashboardMetricComposition(props: Props) {
   const all = compositionSeries(outcome.data);
   const visible = visibleMetricSeries(all, view);
   return (
-    <div className={styles.result} data-metric-panel={props.metricPanel?.kind}>
+    <div className={styles.result}>
       <CompositionUnits series={visible} />
       <CompositionStatus data={outcome.data} messages={props.messages} />
       {!visible.length ? (
@@ -130,13 +129,10 @@ function CompositionStatus({ data, messages }: { data: MetricComposition; messag
 function CompositionChart(props: Props & { series: MetricSeries[]; domain?: MetricAxisDomain | undefined }) {
   const { t } = useTranslation();
   const chart = props.view.chart;
-  if (!props.metricPanel && !metricChartScaleValid(props.series, props.domain, chart?.display))
+  if (!metricChartScaleValid(props.series, props.domain, chart?.display))
     return <p role="alert">{t('explore.metricChart.unsafeRange')}</p>;
   return (
-    <NativeHistogramChart
-      series={props.view.mode === 'chart' && !props.metricPanel ? props.series : []}
-      mode={props.view.distribution}
-    >
+    <NativeHistogramChart series={props.view.mode === 'chart' ? props.series : []} mode={props.view.distribution}>
       <div className={styles.chart}>
         <HertzBeatMetricTimeSeriesResult
           title={props.title}
@@ -155,7 +151,6 @@ function CompositionChart(props: Props & { series: MetricSeries[]; domain?: Metr
           timeSeriesStyle={chart}
           timeSeriesLegend={chart?.legend}
           timeSeriesYDomain={props.domain}
-          metricPanel={props.metricPanel}
           timeWindowChangeEnabled={false}
         />
       </div>

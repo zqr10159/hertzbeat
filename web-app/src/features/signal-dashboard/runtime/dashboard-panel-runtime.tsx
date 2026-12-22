@@ -24,6 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { dashboardLogDisplay, dashboardTraceDisplay, dashboardTracePalette } from '../model/dashboard-table-display';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { DashboardTraceAnalytics } from './dashboard-trace-analytics';
+import { dashboardMetricLegend } from '../model/dashboard-metric-legend';
 import { DashboardMetricPanel } from './dashboard-metric-panel';
 import { classifyExploreSignalError } from '@/features/explore';
 
@@ -160,7 +161,21 @@ type ResolvedProps = {
   runtimeIdentity: string;
 };
 
-function ResolvedDashboardPanel({ props, result: data, runtimeIdentity }: ResolvedProps) {
+function displayResult(result: PanelResult, plugin: PanelPlugin): PanelResult {
+  if (
+    plugin.kind !== 'TimeSeriesChart' ||
+    result.kind !== 'metrics' ||
+    result.additional.length ||
+    result.outcome.state !== 'ready'
+  )
+    return result;
+  const { outcome } = result;
+  const series = dashboardMetricLegend(outcome.data.series, result.query.metric);
+  if (series === outcome.data.series) return result;
+  return { ...result, outcome: { ...outcome, data: { ...outcome.data, series } } };
+}
+
+function ResolvedDashboardPanel({ props, result, runtimeIdentity }: ResolvedProps) {
   const { t } = useTranslation();
   const title = props.panel.spec.display.name;
   const common = {
@@ -172,6 +187,7 @@ function ResolvedDashboardPanel({ props, result: data, runtimeIdentity }: Resolv
     variant: 'fill' as const
   };
   const plugin = props.panel.spec.plugin;
+  const data = displayResult(result, plugin);
   if (usesPluginSnapshot(plugin, data))
     return <DashboardConfiguredResults props={props} results={[data, ...data.additional]} />;
   if (data.kind === 'metrics' || data.kind === 'metric-composition')

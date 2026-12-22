@@ -56,6 +56,7 @@ export type PersesSignalRuntimeProps =
       title: string;
       timeWindow: ExactTimeWindow;
       data: TimeSeriesData;
+      collectionTimes?: boolean;
       legend?: boolean | undefined;
       display?: 'line' | 'bar' | undefined;
       chartStyle?: MetricChartStyle | undefined;
@@ -66,7 +67,6 @@ export type PersesSignalRuntimeProps =
       countAxisMax?: number | undefined;
       renderTimestamp?: ((timestamp: number) => ReactNode) | undefined;
       yDomain?: { min?: number | undefined; max?: number | undefined } | undefined;
-      panel?: { kind: 'StatChart' | 'GaugeChart' | 'Table'; max?: number } | undefined;
       onTimeWindowChange?: ((window: ExactTimeWindow) => void) | undefined;
       timeWindowChangeEnabled?: boolean | undefined;
     }
@@ -288,27 +288,6 @@ function metricPanelDefinition(
   dark: boolean
 ): PanelDefinition {
   const display = { name: props.title };
-  if (props.panel?.kind === 'StatChart')
-    return {
-      kind: 'Panel',
-      spec: {
-        display,
-        plugin: { kind: 'StatChart', spec: { calculation: 'last-number', format: { unit: 'decimal' } } }
-      }
-    };
-  if (props.panel?.kind === 'GaugeChart')
-    return {
-      kind: 'Panel',
-      spec: {
-        display,
-        plugin: {
-          kind: 'GaugeChart',
-          spec: { calculation: 'last-number', format: { unit: 'decimal' }, max: props.panel.max ?? 100 }
-        }
-      }
-    };
-  if (props.panel?.kind === 'Table')
-    return { kind: 'Panel', spec: { display, plugin: { kind: 'Table', spec: { density: 'compact' } } } };
   const axis = checkedMetricYAxis(props);
   return {
     kind: 'Panel',
@@ -330,7 +309,7 @@ function metricVisual(props: RuntimeMetric, dark: boolean) {
   const categorical = dark || Boolean(props.appearance || props.chartStyle?.palette);
   return props.display === 'bar'
     ? barVisual(Boolean(props.compact), categorical, props.stackBars)
-    : lineVisual(props.data, categorical, props.chartStyle, props.appearance);
+    : lineVisual(props, categorical);
 }
 
 function checkedMetricYAxis(props: Extract<SnapshotRuntimeProps, { kind: 'metric-time-series' }>) {
@@ -355,8 +334,8 @@ function barVisual(compact: boolean, categorical: boolean, stackBars = false) {
   } as const;
 }
 
-function lineVisual(data: TimeSeriesData, categorical: boolean, style?: MetricChartStyle, appearance?: 'workbench') {
-  const pointRadius = sparseLinePoints(data) ? 4 : 0;
+function lineVisual({ data, chartStyle: style, appearance, collectionTimes }: RuntimeMetric, categorical: boolean) {
+  const pointRadius = sparseLinePoints(data) ? 4 : collectionTimes && hasIsolatedCollection(data) ? 2 : 0;
   return {
     ...(categorical ? { palette: { mode: 'categorical' } } : {}),
     display: 'line',
@@ -385,6 +364,16 @@ function metricYAxis(props: Extract<SnapshotRuntimeProps, { kind: 'metric-time-s
 function validYDomain(domain: Extract<SnapshotRuntimeProps, { kind: 'metric-time-series' }>['yDomain']) {
   if (!domain || (domain.min === undefined && domain.max === undefined)) return false;
   return metricAxisBoundsValid(domain);
+}
+
+// A line has no segment to draw for a lone observation between two collection gaps.
+function hasIsolatedCollection(data: TimeSeriesData) {
+  return data.series.some(({ values }) =>
+    values.some(
+      ([, value], i) =>
+        value !== null && Number.isFinite(value) && values[i - 1]?.[1] == null && values[i + 1]?.[1] == null
+    )
+  );
 }
 
 function sparseLinePoints(data: TimeSeriesData) {

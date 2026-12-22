@@ -231,3 +231,10 @@ for (const secondary of [false, true]) {
     }
   );
 }
+
+test('a grouped single query keeps the exact station name in the dashboard legend', async ({ page }) => {
+  await openDashboard(page, [['TimeSeriesChart', { legend: { position: 'bottom', size: 'small' } }]], false, false);
+  const panel = page.locator('[data-panel-id="timeserieschart"]');
+  await expect(panel.getByText(longLabel, { exact: true })).toBeVisible();
+  await expect(panel).not.toContainText('station=');
+});
