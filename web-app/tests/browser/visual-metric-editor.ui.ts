@@ -16,7 +16,7 @@
  */
 
 import { expect, test } from '@playwright/test';
-import { routeMetricInventory, routeMetricLabels } from './production-metric-chart-fixture';
+import { routeMetricInventory, routeMetricLabels, routeMetricFrames } from './production-metric-chart-fixture';
 import { rect } from './visual-interactions';
 import { prepareVisualPage } from './visual-page';
 
@@ -95,15 +95,21 @@ for (const width of [1331, 390]) {
 test('advanced errors expose their field and context help follows the active aggregation', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 901 });
   const missing = await prepareVisualPage(page, 'explore-metrics', 'en-US');
-  await routeMetricInventory(page, ['system_load']);
+  const { start, end, metric } = await routeMetricFrames(page, false, 'm');
+  await routeMetricInventory(page, [metric]);
   await routeMetricLabels(page);
+  const reads: string[] = [];
+  page.on('request', r => {
+    if (r.url().includes('/metrics/console?')) reads.push(r.url());
+  });
   const metricPlan = JSON.stringify({
     version: 1,
-    queries: [{ refId: 'a', metric: 'system_load', aggregation: 'count', step: 'bad' }],
+    queries: [{ refId: 'a', metric, aggregation: 'count', step: 'bad' }],
     formulas: []
   });
   await page.goto(
-    '/explore?' + new URLSearchParams({ signal: 'metrics', metricPlan, timeRange: 'last-30m' }).toString()
+    '/explore?' +
+      new URLSearchParams({ signal: 'metrics', metricPlan, start: String(start), end: String(end) }).toString()
   );
   const row = page.locator('[data-metric-query-row="a"]');
   const options = row.getByRole('button', { name: 'Query a options' });
@@ -112,6 +118,9 @@ test('advanced errors expose their field and context help follows the active agg
   await expect(step).toHaveAttribute('aria-invalid', 'true');
   const warning = page.getByText('a: Enter a supported step.', { exact: true });
   await expect(warning).toBeVisible();
+  const invalid = page.getByText(/Invalid query — check the metric/u);
+  await expect(invalid).toBeVisible();
+  expect(reads).toHaveLength(0);
   await step.fill('60');
   await expect(step).toBeFocused();
   await expect(warning).toHaveCount(0);
@@ -130,5 +139,10 @@ test('advanced errors expose their field and context help follows the active agg
   await expect(tip).toBeHidden();
   await expect(step).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  await page.getByRole('button', { name: 'Query', exact: true }).press('Enter');
+  await expect(page.getByRole('img', { name: 'Metric trend' })).toBeVisible();
+  await expect(invalid).toBeHidden();
+  expect(reads).toHaveLength(1);
+  expect(new URL(reads.at(0) ?? '').searchParams.get('step')).toBe('60');
   expect([...missing]).toEqual([]);
 });
