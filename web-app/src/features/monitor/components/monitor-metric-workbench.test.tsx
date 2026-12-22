@@ -32,6 +32,13 @@ const catalogCases: Array<[MonitorMetricCatalogEvidence, string]> = [
 ];
 
 describe('MonitorMetricWorkbench', () => {
+  it('keeps metric browsing available without layout and favorite writes in read-only mode', () => {
+    renderWorkbench(controller({ readOnly: true }));
+    expect(screen.getByRole('button', { name: 'summary.value' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: i18n.t('monitorMetrics.favorite') })).toBeNull();
+    expect(screen.queryByRole('button', { name: i18n.t('monitorMetrics.layout.edit') })).toBeNull();
+  });
+
   it('keeps the history image download in the header disabled while history is loading', () => {
     renderWorkbench(controller({ selectedHistoryChart: historyChart('summary.value', { kind: 'loading', rows: [] }) }));
     expect(screen.getByRole('button', { name: i18n.t('monitorMetrics.saveImage') })).toBeDisabled();
@@ -581,6 +588,7 @@ function controller(
       catalog: { kind: 'ready', options: [{ key: 'summary.value', group: 'summary', field: 'value' }] },
       metricKey: 'summary.value',
       history: '30m',
+      readOnly: false,
       historySupported: true,
       refreshSeconds: 90,
       favorite: { kind: 'ready', value: false },

@@ -52,11 +52,13 @@ export function MonitorMetricToolbar(props: MonitorMetricToolbarProps) {
       secondary={
         <div className={styles.metricToolbarSecondary}>
           <MetricRefreshControls state={props.state} actions={props.actions} />
-          <MonitorMetricLayoutToolbar
-            state={props.state.layout}
-            actions={props.actions.layout}
-            onBeginEdit={props.onBeginLayoutEdit}
-          />
+          {!props.state.readOnly && (
+            <MonitorMetricLayoutToolbar
+              state={props.state.layout}
+              actions={props.actions.layout}
+              onBeginEdit={props.onBeginLayoutEdit}
+            />
+          )}
         </div>
       }
     />

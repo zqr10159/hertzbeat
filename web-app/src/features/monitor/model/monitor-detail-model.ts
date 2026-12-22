@@ -153,6 +153,7 @@ export type MonitorHistoryOverview = {
 export type MonitorMetricWorkbenchController = {
   historyOverview?: MonitorHistoryOverview;
   state: {
+    readOnly: boolean;
     dashboardMonitor?: { id: number; app: string } | undefined;
     metricLabels?: MonitorMetricLabels | undefined;
     catalog: MonitorMetricCatalogEvidence;
