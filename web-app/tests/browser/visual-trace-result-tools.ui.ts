@@ -50,13 +50,22 @@ for (const locale of ['en-US', 'zh-CN']) {
     const bar = panel.locator('[data-signal-result-toolbar]');
     const commands = bar.locator('button');
     await expect(commands).toHaveCount(3);
-    for (const width of [1331, 900, 701, 700, 390]) {
+    for (const width of [1331, 1200, 900, 701, 700, 390, 1600, 1331]) {
       await resize(page, width);
       const summary = await rect(bar.locator('[data-signal-result-summary]'));
+      const note = await rect(bar.locator('small'));
       const actions = await Promise.all((await commands.all()).map(rect));
       for (const action of actions)
         expect(Math.abs(summary.center - action.center), String(width)).toBeLessThanOrEqual(1);
       expect(Math.abs(actions[2].x - actions[1].right - 8)).toBeLessThanOrEqual(1);
+      // The coverage note can wrap below the controls, or between the count and export.
+      if (note.y >= actions[0].bottom) {
+        expect(note.y - actions[0].bottom, String(width)).toBeGreaterThanOrEqual(7);
+      } else {
+        expect(note.x - summary.right, String(width)).toBeGreaterThanOrEqual(7);
+        expect(actions[1].x - note.right, String(width)).toBeGreaterThanOrEqual(7);
+        expect(Math.abs(note.center - summary.center), String(width)).toBeLessThanOrEqual(1);
+      }
       expect(await bar.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
       expect(await panel.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     }
