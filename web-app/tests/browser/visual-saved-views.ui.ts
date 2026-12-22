@@ -93,3 +93,45 @@ for (const [signal, id] of Object.entries(pages)) {
     });
   }
 }
+
+for (const [signal, id] of Object.entries(pages)) {
+  test('retries just the failed ' + signal + ' view list with its filter intact', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 760 });
+    const requests: string[] = [];
+    await openVisualPage(page, id, 'en-US', 'default', () =>
+      page.route('**/api/signal/saved-view/*', async route => {
+        const kind = new URL(route.request().url()).pathname.split('/').at(-1);
+        if (!kind) throw new Error('No signal');
+        requests.push(kind);
+        if (kind === signal && requests.filter(key => key === signal).length === 1) {
+          await route.fulfill({ status: 503, json: { code: 503, data: null } });
+          return;
+        }
+        const record = {
+          signal: kind,
+          viewKey: kind + '-retry',
+          label: kind + ' recovered',
+          route: '/explore?signal=' + kind,
+          payload: JSON.stringify({ version: 1, query: { signal: kind, timeRange: 'last-1h' } })
+        };
+        await route.fulfill({ json: { code: 0, data: [record], msg: null } });
+      })
+    );
+    const trigger = page.locator('[data-signal-view-trigger]:visible');
+    await trigger.press('Enter');
+    const rail = page.getByRole('complementary', { name: 'Views' });
+    const filter = rail.getByRole('textbox', { name: 'Filter views' });
+    await filter.fill('recover');
+    const retry = rail.getByRole('button', { name: 'Retry', exact: true });
+    await expect(retry).toBeVisible();
+    const previous = requests.slice();
+    await retry.press('Enter');
+    await expect(rail.getByRole('button', { name: signal + ' recovered', exact: true })).toBeVisible();
+    await expect(filter).toBeFocused();
+    await expect(filter).toHaveValue('recover');
+    await expect(retry).toHaveCount(0);
+    expect(requests.slice(previous.length)).toEqual([signal]);
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+  });
+}

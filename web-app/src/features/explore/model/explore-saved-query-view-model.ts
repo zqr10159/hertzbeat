@@ -25,6 +25,7 @@ export type SavedQueryGroup = {
   signal: ExploreSignal;
   state: 'loading' | 'ready' | 'error' | 'permission' | 'contract_error' | 'transport_error';
   records: SavedQueryRecord[];
+  retry?: () => void;
 };
 export type SavedQueryEditor = {
   mode: 'create' | 'update' | 'copy';

@@ -39,11 +39,14 @@ export function useSavedQueryCatalog(enabled: boolean, quickSignal?: ExploreSign
       staleTime: 0
     }))
   });
-  const groups: SavedQueryGroup[] = results.map((result, index) => ({
-    signal: signals[index]!,
-    state: result.error ? failureState(result.error) : result.isPending ? 'loading' : 'ready',
-    records: result.error ? [] : (result.data ?? [])
-  }));
+  const groups: SavedQueryGroup[] = results.map((result, index) => {
+    const signal = signals[index]!;
+    if (result.isPending || (result.error && result.isFetching)) return { signal, state: 'loading', records: [] };
+    if (!result.error) return { signal, state: 'ready', records: result.data ?? [] };
+    const state = failureState(result.error);
+    if (state === 'permission') return { signal, state, records: [] };
+    return { signal, state, records: [], retry: () => void result.refetch({ cancelRefetch: false }) };
+  });
   return { groups, refresh: () => void client.invalidateQueries({ queryKey: savedQueryKeys.all }) };
 }
 
