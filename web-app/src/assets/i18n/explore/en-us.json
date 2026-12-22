@@ -1942,6 +1942,9 @@
       "lastLog": "Last log"
     },
     "metricChart": {
+      "expand": "Expand chart",
+      "restore": "Restore chart size",
+      "copyLink": "Copy chart link with time range",
       "dashed": "Dashed",
       "dotted": "Dotted",
       "solid": "Solid",

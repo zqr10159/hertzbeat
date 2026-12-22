@@ -1942,6 +1942,9 @@
       "lastLog": "最後のログ"
     },
     "metricChart": {
+      "expand": "グラフを拡大",
+      "restore": "元のサイズに戻す",
+      "copyLink": "時間範囲を含むグラフのリンクをコピー",
       "dashed": "破線",
       "dotted": "点線",
       "solid": "実線",
