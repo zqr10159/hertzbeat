@@ -72,25 +72,28 @@ function isSelectingHome(state: DashboardViewProps['state']) {
   return !state.selectedKey && state.listState === 'loading';
 }
 
+function DashboardEditorActions({ state, actions }: DashboardViewProps) {
+  const { t } = useTranslation();
+  return (
+    <Space wrap>
+      <Button disabled={state.busy} onClick={actions.cancel}>
+        {t('common.cancel')}
+      </Button>
+      <Button
+        disabled={state.busy || state.validationError || !state.canWrite}
+        loading={state.busy}
+        onClick={() => void actions.save()}
+      >
+        {t('common.save')}
+      </Button>
+    </Space>
+  );
+}
+
 function DashboardActions({ state, actions, openImport }: DashboardViewProps & { openImport: () => void }) {
   const { t } = useTranslation();
   const selectingHome = isSelectingHome(state);
-  if (state.editor)
-    return (
-      <Space wrap>
-        <Button disabled={state.busy} onClick={actions.cancel}>
-          {t('common.cancel')}
-        </Button>
-        <Button
-          key="save"
-          disabled={state.busy || state.validationError || !state.canWrite}
-          loading={state.busy}
-          onClick={() => void actions.save()}
-        >
-          {t('common.save')}
-        </Button>
-      </Space>
-    );
+  if (state.editor) return <DashboardEditorActions state={state} actions={actions} />;
   return (
     <Space wrap>
       <Button onClick={actions.refreshDirectory}>{t('common.refresh')}</Button>
