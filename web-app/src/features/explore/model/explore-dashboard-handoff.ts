@@ -208,6 +208,7 @@ function tracePanelQuery(query: TraceExploreQuery) {
   return {
     ...common,
     queryKind: view.population === 'matched_spans' ? 'spans' : 'table',
+    limit: view.population === 'matched_spans' ? (view.spanPageSize ?? common.limit) : common.limit,
     ...definedFields({ sort: query.sort === 'newest' ? undefined : query.sort })
   };
 }
