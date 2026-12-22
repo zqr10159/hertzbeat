@@ -15,10 +15,10 @@
  * limitations under the License.
  */
 
-import { Button, Grid, Select } from 'antd';
-import { useState, type PropsWithChildren } from 'react';
+import { Button, Select } from 'antd';
+import type { PropsWithChildren } from 'react';
 import { ServiceDirectoryTable } from './service-directory-table';
-import type { ServiceTableLayout } from './use-service-table-layout';
+import { useNarrowServiceTable, type ServiceTableLayout } from './use-service-table-layout';
 import { useTranslation } from 'react-i18next';
 import { OperationalStatePanel } from '@/shared/operational-page';
 import { serviceSortKeys, type ServicePerformancePage } from '../model/service-performance-model';
@@ -35,8 +35,8 @@ function performanceState(state: ServicesViewProps['state']) {
 
 export function ServicePerformanceDirectory({ state, actions, layout }: DirectoryProps) {
   const { t } = useTranslation();
-  const narrow = Grid.useBreakpoint().sm === false;
-  const [allColumns, setAllColumns] = useState(false);
+  const narrow = useNarrowServiceTable();
+  const { allColumns, setAllColumns } = layout;
   const { page, kind } = performanceState(state);
   return (
     <>

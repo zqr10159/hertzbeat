@@ -58,6 +58,57 @@ const actions: ServicesActions = {
   refresh: vi.fn()
 };
 describe('services evidence states', () => {
+  it('moves keyboard focus into detail and returns to the same registered row after a delayed read', () => {
+    const directory = vi.fn();
+    const commands = { ...actions, directory };
+    const record = { type: 'service', identityCount: 1, monitorCount: 0, relationCount: 0, activeAlertCount: 0 };
+    const list: ServicesViewModel['list'] = {
+      kind: 'ready',
+      data: {
+        content: [
+          { ...record, id: 7, name: 'checkout' },
+          { ...record, id: 8, name: 'inventory' }
+        ],
+        totalElements: 2,
+        totalPages: 1,
+        number: 0,
+        size: 10
+      }
+    };
+    const renderView = (id?: string, loading = false) => (
+      <ServicesView
+        state={{ ...state, list: loading ? { kind: 'loading' } : list, query: { view: 'registered', entityId: id } }}
+        actions={commands}
+      />
+    );
+    const view = render(renderView());
+    screen.getByRole('button', { name: 'inventory' }).focus();
+    view.rerender(renderView('8'));
+    const back = screen.getByRole('button', { name: 'services.backDirectory' });
+    expect(back).toHaveFocus();
+    fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
+    expect(directory).not.toHaveBeenCalled();
+    fireEvent.keyDown(back, { key: 'Escape' });
+    expect(directory).toHaveBeenCalledOnce();
+    view.rerender(renderView(undefined, true));
+    view.rerender(renderView());
+    expect(screen.getByRole('button', { name: 'inventory' })).toHaveFocus();
+  });
+
+  it('returns a missing selection to the search box without stealing focus from another action', () => {
+    const detail = (
+      <ServicesView state={{ ...state, query: { view: 'registered', entityId: '9' } }} actions={actions} />
+    );
+    const list = <ServicesView state={state} actions={actions} />;
+    const view = render(detail);
+    view.rerender(list);
+    expect(screen.getByRole('textbox', { name: 'services.search' })).toHaveFocus();
+    view.rerender(detail);
+    view.rerender(<ServicesView state={{ ...state, list: { kind: 'loading' } }} actions={actions} />);
+    screen.getByRole('button', { name: 'services.query' }).focus();
+    view.rerender(list);
+    expect(screen.getByRole('button', { name: 'services.query' })).toHaveFocus();
+  });
   it('opens normalization without submitting the filter form and hides it without the action', () => {
     const manageNormalization = vi.fn();
     const query = vi.fn();

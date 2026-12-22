@@ -77,6 +77,7 @@ function serviceColumns(
         <Button
           type="link"
           className={styles.serviceLink ?? ''}
+          data-service-id={row.id}
           onClick={() => actions.select(row.id)}
           aria-pressed={state.query.entityId === String(row.id)}
         >
