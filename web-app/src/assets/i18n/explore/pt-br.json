@@ -1,5 +1,11 @@
 {
   "exploreTrace": {
+    "operation": {
+      "identity": "O nome da operação deve corresponder exatamente a span_name. Os filtros de atributo span.name também se aplicam.",
+      "activate": "Execute a consulta para ativar a correspondência exata de span_name. A seleção atual usa o atributo span.name.",
+      "incompatible": "O servidor não conseguiu confirmar os filtros de operação. Tente novamente.",
+      "invalid": "Filtro de operação inválido. Limpe o filtro e selecione uma operação novamente."
+    },
     "resultTools": {
       "httpStatus": "Status HTTP",
       "httpMethod": "Método HTTP",

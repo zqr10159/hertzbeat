@@ -1,5 +1,11 @@
 {
   "exploreTrace": {
+    "operation": {
+      "identity": "操作名は span_name と完全一致する必要があります。既存の span.name 属性フィルターも同時に適用されます。",
+      "activate": "クエリを実行すると span_name の完全一致で操作を絞り込めます。現在の選択には span.name 属性が使われます。",
+      "incompatible": "サーバーで操作名の絞り込み条件を確認できませんでした。再試行してください。",
+      "invalid": "操作名フィルターが無効です。クリアして選び直してください。"
+    },
     "resultTools": {
       "httpStatus": "HTTP ステータス",
       "httpMethod": "HTTP メソッド",

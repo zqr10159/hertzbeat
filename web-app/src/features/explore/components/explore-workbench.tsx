@@ -48,9 +48,10 @@ function DemoOrigin({ t }: Pick<Props, 't'>) {
   );
 }
 
-export function ExploreWorkbench({ query, t, openPath, actions, timeToolbar, sourceControl }: Props) {
+export function ExploreWorkbench({ query, t, openPath, actions, timeToolbar, sourceControl, updateQuery }: Props) {
   const inRouter = useInRouterContext();
   const traceReturn = validatedTraceReturn(query);
+  const invalid = exploreHandoffState(query) === 'invalid' ? invalidExploreContextMessageKey(query) : undefined;
   const headingId = `explore-heading-${query.signal}`;
   return (
     <>
@@ -84,8 +85,18 @@ export function ExploreWorkbench({ query, t, openPath, actions, timeToolbar, sou
           {timeToolbar}
         </div>
       </header>
-      {exploreHandoffState(query) === 'invalid' && (
-        <OperationalStatePanel kind="error" title={t(invalidExploreContextMessageKey(query))} />
+      {invalid && (
+        <OperationalStatePanel
+          kind="error"
+          title={t(invalid)}
+          action={
+            invalid === 'exploreTrace.operation.invalid' && (
+              <Button onClick={() => updateQuery({ traceOperation: undefined, pageIndex: undefined })}>
+                {t('exploreTrace.facets.clear', { field: t('exploreTrace.analytics.fields.operationName') })}
+              </Button>
+            )
+          }
+        />
       )}
     </>
   );

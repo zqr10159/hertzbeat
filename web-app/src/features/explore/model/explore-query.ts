@@ -23,7 +23,7 @@ import { validLogSort } from './explore-log-order';
 import { isLogRecordUid, validExploreTimeZone, traceLookupError } from './explore-field-contract';
 import { parseTraceStructure } from './explore-trace-structure';
 
-import { validTraceQueryMode } from './explore-trace-operation';
+import { validTraceOperationScope } from './explore-trace-operation';
 import type { ExploreQuery, LogExploreQuery, MetricExploreQuery, TraceExploreQuery } from './explore-query-types';
 export type * from './explore-query-types';
 export { timeRangeMilliseconds } from './explore-time-range';
@@ -81,7 +81,9 @@ export function traceListId(query: TraceExploreQuery) {
 
 function validTraceScope(query: TraceExploreQuery) {
   if (query.traceSearchId !== undefined && traceLookupError(query.traceSearchId, undefined)) return false;
-  return !traceLookupError(query.traceId, query.spanId) && validTraceQueryMode(query, validTraceStructureQuery(query));
+  return (
+    !traceLookupError(query.traceId, query.spanId) && validTraceStructureQuery(query) && validTraceOperationScope(query)
+  );
 }
 
 function entityOrMonitorHandoffState(query: ExploreQuery): 'scoped' | 'invalid' | undefined {
