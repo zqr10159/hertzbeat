@@ -69,7 +69,10 @@ export function ServiceDirectoryTable<Row extends object>({ columns, layout, com
             index={index}
             count={keys.length}
             move={move}
-            reset={layout.reset}
+            reset={() => {
+              focusAfterMoveRef.current = key;
+              layout.reset();
+            }}
             resize={value => layout.resize(key, value)}
             startDrag={() => drag.start(key)}
             endDrag={drag.end}

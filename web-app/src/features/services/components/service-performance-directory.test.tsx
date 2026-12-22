@@ -231,6 +231,7 @@ it('resizes a metric, keeps keyboard focus when reordered and restores the initi
   fireEvent.click(field());
   fireEvent.click(await screen.findByRole('menuitem', { name: 'common.columns.reset' }));
   expect(order()).toEqual(initial);
+  expect(field()).toHaveFocus();
   expect(handle()).toHaveAttribute('aria-valuenow', String(width));
 });
 
