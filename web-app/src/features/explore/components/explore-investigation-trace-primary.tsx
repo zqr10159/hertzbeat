@@ -88,7 +88,7 @@ export function InvestigationTracePrimary(props: Props) {
               onSelect={select}
               onClose={close}
               onOpenLogs={props.onOpenLogs}
-              logsDisabled={!props.evidenceCurrent}
+              evidenceCurrent={props.evidenceCurrent}
             />
           ) : (
             <aside className={styles.inspectorPlaceholder}>{t('exploreInvestigation.trace.selectSpan')}</aside>
@@ -153,8 +153,10 @@ function TraceSampleStatus({ partial, loaded }: { partial: boolean; loaded: numb
 
 export function TraceSpanAttributes({
   detail,
-  selectedSpanId
+  selectedSpanId,
+  evidenceCurrent
 }: {
+  evidenceCurrent: boolean;
   detail: GanttPanel['outcome']['data'];
   selectedSpanId?: string | undefined;
 }) {
@@ -164,7 +166,7 @@ export function TraceSpanAttributes({
   return (
     <section aria-label={t('exploreInvestigation.trace.spanInspector')}>
       <h3>{selected.spanName ?? t('explore.perses.traceTable.unnamedSpan')}</h3>
-      <SpanAttributeDetails span={selected} />
+      <SpanAttributeDetails span={selected} evidenceCurrent={evidenceCurrent} />
     </section>
   );
 }

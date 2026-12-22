@@ -83,6 +83,12 @@ for (const locale of ['en-US', 'zh-CN']) {
   test('opens the failed span directly and returns focus in ' + locale, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 901 });
     const gantt = await openTrace(page, traceId, locale);
+    const copies: string[] = [];
+    await page.exposeFunction('storeSpanCopy', (value: string) => copies.push(value));
+    await page.evaluate(() => {
+      const writeText = (window as unknown as { storeSpanCopy: (value: string) => Promise<void> }).storeSpanCopy;
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    });
     const jump = page.getByRole('button', { name: /^(Inspect error detail|定位错误详情)/u });
     const inspector = page.locator('[data-trace-inspector-focus]');
     for (const width of [390, 1331, 900, 390]) {
@@ -125,6 +131,33 @@ for (const locale of ['en-US', 'zh-CN']) {
       await expect(page).toHaveURL(/[?&]spanId=1000000000000008(?:&|$)/);
       await inspector.getByRole('button', { name: /Expand span details|展开 Span 详情/ }).press('Enter');
       await expect(gantt).toBeHidden();
+      const search = inspector.getByRole('textbox');
+      await search.fill('exception.message');
+      const json = inspector.getByRole('button', { name: 'JSON', exact: true });
+      const copy = inspector.getByRole('button', { name: locale === 'en-US' ? 'Copy span JSON' : '复制 Span JSON' });
+      await json.press('Enter');
+      await expect(search).toBeDisabled();
+      const value = await inspector.locator('pre').innerText();
+      expect(JSON.parse(value)).toMatchObject({
+        spanId: '1000000000000008',
+        startTimeUnixNano: '1796637606000000000'
+      });
+      const count = copies.length;
+      await page.keyboard.press('Tab');
+      await expect(copy).toBeFocused();
+      await copy.press('Enter');
+      await expect.poll(() => copies.length).toBe(count + 1);
+      expect(copies[count]).toBe(value);
+      expect(await inspector.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+      const boxes = await Promise.all([search, json, copy].map(item => item.boundingBox()));
+      const heights = boxes.map(box => box!.height);
+      expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+      const centers = boxes.map(box => box!.y + box!.height / 2);
+      expect(Math.max(...centers) - Math.min(...centers)).toBeLessThanOrEqual(1);
+      await json.press('Enter');
+      await expect(search).toBeEnabled();
+      await expect(search).toHaveValue('exception.message');
+      await expect(inspector.getByText('attributes.exception.message', { exact: true })).toBeVisible();
       await inspector.getByRole('button', { name: /Show waterfall|显示瀑布图/ }).press('Enter');
       await expect(gantt).toBeVisible();
       await page.keyboard.press('Escape');

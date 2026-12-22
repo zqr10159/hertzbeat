@@ -43,7 +43,7 @@ type Props = SpanFilterControls & {
   onSelect: (id: string | undefined) => void;
   onClose: () => void;
   onOpenLogs?: (() => void) | undefined;
-  logsDisabled?: boolean | undefined;
+  evidenceCurrent: boolean;
 };
 
 export function InvestigationSpanInspector(props: Props) {
@@ -128,7 +128,7 @@ function InspectorHeader(props: Props & { index: number; wide: boolean; toggleWi
       </strong>
       <div>
         {props.onOpenLogs && (
-          <Button disabled={props.logsDisabled ?? false} onClick={props.onOpenLogs}>
+          <Button disabled={!props.evidenceCurrent} onClick={props.onOpenLogs}>
             {t('explore.relatedLogs')}
           </Button>
         )}
