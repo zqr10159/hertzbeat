@@ -200,7 +200,9 @@ export async function checkMetricSamples(view: Page, sample: Pick<Sample, 'metri
   const tableTab = view.getByRole('tab', { name: 'Data', exact: true });
   await tableTab.click();
   await expect(tableTab).toHaveAttribute('aria-selected', 'true');
-  await expect.poll(() => visible(view)).toContain('#1 ' + sample.metric);
+  const references = view.getByRole('region', { name: 'Series labels', exact: true });
+  const metricLabel = (id: string) => references.getByText(id + ' a · ' + sample.metric, { exact: true });
+  await expect(metricLabel('#1')).toBeVisible();
   if (sample.value !== undefined) {
     const table = view.getByRole('table', { name: 'Samples', exact: true });
     const amount = view.locator(`td:nth-child(3) span[title="${sample.value}"]`);
@@ -208,7 +210,7 @@ export async function checkMetricSamples(view: Page, sample: Pick<Sample, 'metri
     const series = row.locator('td').nth(1);
     if (sample.metric === 'system_memory_usage_bytes') {
       await expect(series).toHaveText(/^#[1-9]\d*$/);
-      await expect.poll(() => visible(view)).toContain((await series.innerText()) + ' ' + sample.metric);
+      await expect(metricLabel(await series.innerText())).toBeVisible();
     } else await expect(series).toHaveText('#1');
     await checkMetricCell(row.getByRole('cell').nth(2), sample.value);
   }

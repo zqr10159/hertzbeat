@@ -267,6 +267,30 @@ test('A05 B06 collapsed fields are skipped but a visible summary and partial cla
   expect(await overflow()).toEqual(['Summary', 'Hidden', 'checkout0 payment completed']);
 });
 
+test('A05 a sticky footer can reveal a field by scrolling but cannot excuse another obstruction', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await page.setContent(`
+    <style>
+      body { margin: 0 }
+      main { padding-top: 550px; padding-bottom: 500px }
+      section { position: relative }
+      footer { position: sticky; bottom: 0; height: 60px; background: white }
+      button { height: 32px }
+    </style>
+    <main><section><button>Edit</button></section></main>
+    <footer><button>Save</button></footer>`);
+  await page.evaluate(() => scrollTo(0, 5));
+  const clean = await inspectGeometry(page);
+  expect(clean.checks.hits).toBe(2);
+  expect(clean.issues).toEqual([]);
+  expect(await page.evaluate(() => scrollY)).toBe(5);
+  await page.addStyleTag({ content: 'section::after{content:"";position:absolute;inset:0}' });
+  expect((await inspectGeometry(page)).issues).toEqual([
+    expect.objectContaining({ rule: 'covered-target', target: 'Edit' })
+  ]);
+  expect(await page.evaluate(() => scrollY)).toBe(5);
+});
+
 test('A05 a modal blocks the background while its own targets must still be reachable', async ({ page }) => {
   await page.setContent(
     '<button>Behind</button><section role="dialog" aria-modal="true" style="position:fixed;inset:0;background:white"><button style="height:32px">Save</button></section>'

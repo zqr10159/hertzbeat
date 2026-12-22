@@ -19,6 +19,7 @@ import { expect, test, type Route } from '@playwright/test';
 import { installMonitorHistory } from './production-operational-fixtures';
 import { expectReachable, rect, resize, responseGate } from './visual-interactions';
 import { openVisualPage, prepareVisualPage, settleVisualPage } from './visual-page';
+import { inspectGeometry } from './visual-geometry';
 import { focusIssues } from './visual-focus';
 import { checkActionSurface, checkFieldHints, checkLegibility } from './visual-styles';
 import tokens from '../../src/shared/theme/visual-tokens.json' with { type: 'json' };
@@ -202,6 +203,27 @@ test('clearing a field keeps the other monitor filter draft separate from the ac
   await expect.poll(() => reads.length).toBe(3);
   expect(reads.some(q => q.toString().includes('pending'))).toBe(false);
   for (const url of reads) expect(url.get('app')).toBe('website');
+});
+
+test('the interval under the monitor footer can be reached by pointer and keyboard in Chinese', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openVisualPage(page, 'monitor-edit', 'zh-CN');
+  const interval = page.getByRole('spinbutton', { name: '采集间隔（秒）' });
+  const actions = page.locator('[data-hb-operational-form-actions]');
+  await expect(interval).toHaveCount(1);
+  const initial = await page.evaluate(() => window.scrollY);
+  const report = await inspectGeometry(page);
+  expect(report.issues).toEqual([]);
+  expect(await page.evaluate(() => window.scrollY)).toBe(initial);
+  await interval.focus();
+  await page.keyboard.press('Shift+Tab');
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await page.keyboard.press('Tab');
+  await expect(interval).toBeFocused();
+  await expectReachable(interval);
+  expect((await rect(interval)).bottom).toBeLessThanOrEqual((await rect(actions)).y);
+  await interval.click();
+  await expect(interval).toBeFocused();
 });
 
 for (const [width, height] of [
