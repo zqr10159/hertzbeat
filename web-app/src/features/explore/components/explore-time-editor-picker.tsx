@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { rangePickerClassName, rangePickerPopup } from '@/shared/time/range-picker';
 import type { Dayjs } from 'dayjs';
 import { DatePicker } from 'antd';
 import type { ExploreTimeControlProps } from './explore-time-control-contract';
@@ -38,11 +39,10 @@ export function TimeEditorPicker({
   return (
     <DatePicker.RangePicker
       key={`${editor.visible.from}/${editor.visible.to}/${editor.reset}`}
-      popupAlign={{ offset: [0, 0], overflow: { adjustX: true, adjustY: true, shiftX: true, shiftY: true } }}
+      {...rangePickerPopup}
       aria-label={t('explore.timeRange')}
       aria-invalid={editor.error}
-      className={styles.picker ?? ''}
-      classNames={{ popup: { root: styles.popup ?? '' } }}
+      className={rangePickerClassName(styles.picker)}
       format={fractional ? [milliseconds, seconds] : [seconds, milliseconds]}
       showTime={{ format: 'HH:mm:ss' }}
       disabledDate={(current, info) => outsideWindow(current, info.from, editor.maximum)}
@@ -61,6 +61,7 @@ export function TimeEditorPicker({
         if (info.range) editor.range.setActive(info.range);
       }}
       onKeyDown={event => {
+        if (event.key === 'Escape' && editor.open) event.stopPropagation();
         if (event.key === 'Enter') {
           event.preventDefault();
           event.stopPropagation();
