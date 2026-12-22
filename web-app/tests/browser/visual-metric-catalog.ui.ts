@@ -1,0 +1,86 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { expect, test } from '@playwright/test';
+import { prepareVisualPage } from './visual-page';
+import { routeMetricLabels } from './production-metric-chart-fixture';
+
+for (const width of [1331, 390]) {
+  test('reveals selection within the metric list and only hints clipped names at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 901 });
+    const missing = await prepareVisualPage(page, 'explore-metrics', 'en-US');
+    const names = Array.from({ length: 20 }, (_, i) => 'checkout_queue_' + i);
+    names[1] = '订单结算服务跨区域请求响应时长与失败次数_'.repeat(5);
+    await routeMetricLabels(page);
+    await page.route('**/api/ingestion/otlp/metrics/inventory?*', route =>
+      route.fulfill({
+        json: {
+          code: 0,
+          data: {
+            context: null,
+            source: 'greptime-inventory',
+            limit: 100,
+            truncated: false,
+            items: names.map(metricName => ({ metricName, family: null }))
+          }
+        }
+      })
+    );
+    await page.goto('/explore?signal=metrics&timeRange=last-30m');
+    const catalog = page.locator('[data-metric-catalog]');
+    const list = catalog.getByRole('list');
+    if (width === 390) await catalog.locator('summary').first().click();
+    const rows = list.getByRole('button');
+    await expect(rows).toHaveCount(names.length);
+    await page.evaluate(() => document.fonts.ready);
+    await rows.first().focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.nth(1)).toBeFocused();
+    const tooltip = page.getByRole('tooltip').filter({ hasText: names[1] });
+    if (width === 1331) await expect(tooltip).toBeVisible();
+    else {
+      const name = rows.nth(1).locator('span').first();
+      expect(await name.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+      await expect(tooltip).toHaveCount(0);
+    }
+    await page.keyboard.press('Home');
+    await expect(rows.first()).toBeFocused();
+    await expect(tooltip).toBeHidden();
+    const scroll = () =>
+      list.evaluate(el => {
+        const out = [];
+        for (let parent = el.parentElement; parent; parent = parent.parentElement) out.push(parent.scrollTop);
+        return out;
+      });
+    const origin = await scroll();
+    await page.keyboard.press('End');
+    await expect(rows.last()).toBeFocused();
+    await expect(rows.last()).toHaveAttribute('aria-pressed', 'false');
+    expect(await scroll()).toEqual(origin);
+    expect(await list.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+    await page.keyboard.press('Enter');
+    await expect(rows.last()).toHaveAttribute('aria-pressed', 'true');
+    const input = page.locator('input[data-metric-plan-ref]').first();
+    await expect(input).toHaveValue(names.at(-1)!);
+    await input.fill(names[0]);
+    await expect(rows.first()).toHaveAttribute('aria-pressed', 'true');
+    await expect(input).toBeFocused();
+    await expect.poll(() => list.evaluate(el => el.scrollTop)).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    expect([...missing]).toEqual([]);
+  });
+}
