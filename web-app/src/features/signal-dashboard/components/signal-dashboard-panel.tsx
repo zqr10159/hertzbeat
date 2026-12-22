@@ -23,8 +23,13 @@ import { useTranslation } from 'react-i18next';
 import { useSourceScopedValue } from '@/shared/query-context';
 import type { DashboardViewProps } from '../model/signal-dashboard-view-model';
 import { isNativeMonitorPanel } from '../model/signal-dashboard-authoring';
-import { appliedPanelInput, panelMessages } from '../model/dashboard-panel-presentation';
-import { buildDashboardPanelExploreLink, resolveDashboardPanelQuery } from '../model/dashboard-panel-query';
+import {
+  appliedPanelInput,
+  dashboardPanelTitle,
+  needsMonitorField,
+  panelMessages,
+  panelExplorePaths
+} from '../model/dashboard-panel-presentation';
 import { DashboardAnnotationsContext } from '@/platform/perses';
 import { chartAnnotations } from '../model/dashboard-chart-annotations';
 import { DashboardPanelRuntime } from '../runtime/dashboard-panel-runtime';
@@ -68,7 +73,8 @@ function PanelInstance(props: Props & { variableLabel: string }) {
   const { state, panelId, select, selected, variableLabel, restoreFocus } = props;
   const { t } = useTranslation();
   const panel = state.document!.spec.panels[panelId]!;
-  const input = appliedPanelInput(state, panelId);
+  const blank = needsMonitorField(panel);
+  const input = blank ? undefined : appliedPanelInput(state, panelId);
   const source = JSON.stringify([input, state.timeWindow, state.variables, state.refreshRevision]);
   const { value: cancelled, setValue: setCancelled } = useSourceScopedValue(source, false);
   const [revision, setRevision] = useState(0);
@@ -85,6 +91,7 @@ function PanelInstance(props: Props & { variableLabel: string }) {
         variableLabel={variableLabel}
         variables={dashboardLinkValues(state.document!, state.variables)}
         panel={panel}
+        title={dashboardPanelTitle(state.document!, panelId)}
         panelId={panelId}
         editing={!!state.editor}
         selected={selected}
@@ -111,13 +118,16 @@ function PanelInstance(props: Props & { variableLabel: string }) {
           />
         </DashboardAnnotationsContext.Provider>
       ) : (
-        <Typography.Paragraph role="status">{messages.inactive}</Typography.Paragraph>
+        <Typography.Paragraph role="status">
+          {blank ? t('signalDashboard.native.selectField') : messages.inactive}
+        </Typography.Paragraph>
       )}
     </div>
   );
 }
 
 function DashboardPanelHeader({
+  title,
   restoreFocus,
   variableLabel,
   variables,
@@ -131,6 +141,7 @@ function DashboardPanelHeader({
   restoreFocus: Props['restoreFocus'];
   variableLabel: string;
   variables: DashboardViewProps['state']['variables'];
+  title: string;
   panel: NonNullable<DashboardViewProps['state']['document']>['spec']['panels'][string];
   panelId: string;
   editing: boolean;
@@ -151,10 +162,10 @@ function DashboardPanelHeader({
             aria-pressed={selected === panelId}
             onClick={() => select(panelId)}
           >
-            {panel.spec.display.name}
+            {title}
           </button>
         ) : (
-          panel.spec.display.name
+          title
         )}
       </h3>
       {variableLabel && <span>{variableLabel}</span>}
@@ -167,22 +178,6 @@ function DashboardPanelHeader({
       )}
     </header>
   );
-}
-
-function panelExplorePaths(state: Props['state'], input: ReturnType<typeof appliedPanelInput>) {
-  return input
-    ? input.panel.spec.queries.map((_, queryIndex) => {
-        const resolution = resolveDashboardPanelQuery({ ...input, queryIndex });
-        if (resolution.state !== 'ready') return undefined;
-        const link = buildDashboardPanelExploreLink(
-          resolution.query,
-          state.timeZone,
-          state.returnPath,
-          input.panel.spec.plugin
-        );
-        return link.state === 'ready' ? link.path : undefined;
-      })
-    : [];
 }
 
 function PanelExploreLinks({ paths }: { paths: (string | undefined)[] }) {
