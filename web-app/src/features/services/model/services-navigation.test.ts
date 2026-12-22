@@ -25,7 +25,8 @@ import {
   buildServiceRuntimeQuery,
   buildServiceSignalPath,
   buildResourceSamplePath,
-  buildObservedDeploymentPath
+  buildObservedDeploymentPath,
+  buildDeploymentDirectoryPath
 } from './services-navigation';
 import { parseExploreQuery, buildExplorePath } from '../../explore/model/explore-url-model';
 import { exploreHandoffState } from '../../explore/model/explore-query';
@@ -179,6 +180,27 @@ describe('service endpoint navigation', () => {
     end: source.end,
     timeZone: source.timeZone
   };
+
+  it.each(['serviceNamespace', 'environment'] as const)(
+    'opens the deployment directory for a ranking across %s',
+    key => {
+      const aggregate = { ...source, [key]: undefined };
+      expect(buildObservedDeploymentPath(aggregate)).toBeUndefined();
+      const destination = new URL(buildDeploymentDirectoryPath(aggregate)!, 'https://hertzbeat.local');
+      expect(destination.pathname).toBe('/entities');
+      expect(Object.fromEntries(destination.searchParams)).toMatchObject({
+        type: 'service',
+        search: 'checkout',
+        start: String(source.start),
+        end: String(source.end),
+        timeZone: 'UTC'
+      });
+      expect(destination.searchParams.get('environment')).toBe(aggregate.environment ?? null);
+      expect(destination.searchParams.has('entityId')).toBe(false);
+      expect(destination.searchParams.get('pageIndex')).toBe('0');
+      expect(buildDeploymentDirectoryPath(source)).toBeUndefined();
+    }
+  );
 
   it('links only the selected exact deployment without leaking catalog filters', () => {
     expect(buildObservedDeploymentPath(source)).toBe(buildServicesPath(observed));

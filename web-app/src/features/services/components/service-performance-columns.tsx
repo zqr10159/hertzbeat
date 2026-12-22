@@ -20,9 +20,22 @@ import { ServiceHealthCell } from './service-health-cell';
 import type { ServicesQuery } from '@/shared/navigation/services-path';
 import type { ServiceColumn } from './service-directory-table';
 import type { TFunction } from 'i18next';
-import type { ServicePerformanceRow } from '../model/service-performance-model';
-import type { ServicesActions } from '../model/services-model';
+import { serviceSortKeys, type ServicePerformanceRow } from '../model/service-performance-model';
+import { registeredEnvironment, type ServicesActions } from '../model/services-model';
 import styles from './services-view.module.css';
+
+const sortColumns = {
+  name: 'service',
+  errorCount: 'errors',
+  errorRate: 'rate',
+  requestCount: 'requests',
+  latencyP95Ms: 'latency'
+} satisfies Record<(typeof serviceSortKeys)[number], string>;
+
+export function performanceSortKey(columnKey: unknown) {
+  return serviceSortKeys.find(sort => sortColumns[sort] === columnKey);
+}
+
 export function performanceColumns(
   t: TFunction,
   actions: ServicesActions,
@@ -40,7 +53,7 @@ export function performanceColumns(
       title: t('services.environment'),
       key: 'env',
       width: 126,
-      render: (_, row) => row.identity?.deploymentEnvironment ?? row.entity.environment ?? t('services.unknown')
+      render: (_, row) => registeredEnvironment(t, row.identity, row.entity.environment)
     },
     ...metricColumns(t),
     {
@@ -56,8 +69,15 @@ export function performanceColumns(
       render: (_, row) => t(`services.observation.${row.state}`)
     }
   ];
-  if (!compact) return columns;
-  return compactRanking(columns, query.sort ?? 'errorCount');
+  const sort = query.sort ?? 'errorCount';
+  for (const column of columns) {
+    const key = performanceSortKey(column.key);
+    if (!key) continue;
+    column.sorter = true;
+    column.sortDirections = ['descend', 'ascend', 'descend'];
+    column.sortOrder = sort === key ? (query.order === 'asc' ? 'ascend' : 'descend') : null;
+  }
+  return compact ? compactRanking(columns, sort) : columns;
 }
 
 function metricColumns(t: TFunction): ServiceColumn<ServicePerformanceRow>[] {
@@ -97,10 +117,8 @@ function compactRanking(
   columns: ServiceColumn<ServicePerformanceRow>[],
   sort: string
 ): ServiceColumn<ServicePerformanceRow>[] {
-  const selected =
-    { errorCount: 'errors', errorRate: 'rate', requestCount: 'requests', latencyP95Ms: 'latency', name: 'errors' }[
-      sort
-    ] ?? 'errors';
+  const metric = serviceSortKeys.find(key => key === sort && key !== 'name');
+  const selected = sortColumns[metric ?? 'errorCount'];
   return columns
     .filter(column => column.key === 'service' || column.key === selected)
     .map(column => (column.key === 'service' ? column : { ...column, width: '38%' }));
@@ -128,11 +146,14 @@ function performanceIdentity(row: ServicePerformanceRow, t: TFunction, actions: 
         {name}
       </Button>
       {alias !== name && <span className={styles.serviceAlias}>{alias}</span>}
+      {row.identity?.serviceNamespace && (
+        <span className={styles.serviceAlias} title={t('services.namespace')}>
+          {row.identity.serviceNamespace}
+        </span>
+      )}
       {compact && (
         <>
-          <span className={styles.serviceAlias}>
-            {row.identity?.deploymentEnvironment ?? row.entity.environment ?? t('services.unknown')}
-          </span>
+          <span className={styles.serviceAlias}>{registeredEnvironment(t, row.identity, row.entity.environment)}</span>
           <span className={styles.serviceAlias}>{t(`services.observation.${row.state}`)}</span>
         </>
       )}

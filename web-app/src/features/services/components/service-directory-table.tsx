@@ -78,9 +78,9 @@ export function ServiceDirectoryTable<Row extends object>({ columns, layout, com
       }
     ];
   });
-  const tableWidth = resizedTableWidth(configured, fields);
+  const { viewport, tableWidth } = resizedTableWidth(configured, fields);
   return (
-    <div ref={container} className={styles.table}>
+    <div ref={container} className={styles.table} style={{ width: viewport }}>
       <Table<Row>
         {...table}
         components={headerComponents}
@@ -98,8 +98,12 @@ function resizedTableWidth(configured: { width: number }[], fields: { width?: nu
   const minimumIdentityWidth = 172;
   const fieldWidth = configured.reduce((total, field) => total + field.width, 0);
   const defaultFieldWidth = fields.reduce((total, field) => total + Number(field.width), 0);
-  const growth = Math.max(0, fieldWidth - defaultFieldWidth);
-  return `max(${minimumIdentityWidth + fieldWidth}px, calc(100% + ${growth}px))`;
+  const minimum = minimumIdentityWidth + fieldWidth;
+  const growth = fieldWidth - defaultFieldWidth;
+  // Ant scroll tables fill their viewport. Shrink the viewport too, or released space widens the pinned column.
+  return growth < 0
+    ? { viewport: `min(100%, max(${minimum}px, calc(100% - ${-growth}px)))`, tableWidth: minimum }
+    : { viewport: undefined, tableWidth: `max(${minimum}px, calc(100% + ${growth}px))` };
 }
 
 function useHeaderDrag(move: (source: string, target: string, after: boolean) => void) {

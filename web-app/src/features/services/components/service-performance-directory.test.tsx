@@ -265,29 +265,102 @@ it('opens the reported monitor status with its evaluation time and never infers 
   fireEvent.click(status);
   expect(await screen.findByRole('tooltip')).toHaveTextContent('20:59:37');
 });
-it('opens the bound monitor section for the exact deployment from an unexplained health state', async () => {
-  const query = { start: 1000, end: 61000, timeZone: 'UTC' };
-  const open = vi.fn<(path: string) => void>();
-  render(
+it.each([null, 'store'])(
+  'opens monitor bindings without inventing a missing deployment when the registered namespace is %s',
+  async serviceNamespace => {
+    const rankedPage = { ...page, content: [{ ...page.content[0]!, identity: { ...identity, serviceNamespace } }] };
+    const query = { start: 1000, end: 61000, timeZone: 'UTC' };
+    const open = vi.fn<(path: string) => void>();
+    render(
+      <ServicePerformanceDirectory
+        {...props}
+        state={{
+          ...props.state,
+          query,
+          performance: { kind: 'ready', data: rankedPage }
+        }}
+        actions={{ ...props.actions, open }}
+      />
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: /serviceMap\.healthValues\.unknown.*services\.noHealthEvidence/u })
+    );
+    const hint = await screen.findByRole('tooltip');
+    fireEvent.click(within(hint).getByRole('button', { name: 'entity.sections.monitors' }));
+    const target = new URL(open.mock.calls[0]![0], 'https://hertzbeat.local');
+    expect(target.pathname).toBe('/entities/7');
+    expect(target.hash).toBe('#entity-monitors');
+    expect(target.searchParams.get('start')).toBe('1000');
+    expect(target.searchParams.get('deployment')).toBe(serviceNamespace ? 'observed' : null);
+    expect(target.searchParams.get('serviceName')).toBe(serviceNamespace ? 'checkout' : null);
+    expect(target.searchParams.get('serviceNamespace')).toBe(serviceNamespace);
+    expect(target.searchParams.get('environment')).toBe(serviceNamespace ? 'prod' : null);
+    expect(target.searchParams.get('returnTo')).toContain('/observability/services?');
+  }
+);
+
+it.each([
+  ['services.service', 'name'],
+  ['services.requests', 'requestCount'],
+  ['services.errorRequests', 'errorCount'],
+  ['services.errorRate', 'errorRate'],
+  ['services.latencyP95', 'latencyP95Ms']
+])('sorts %s on the server and reverses it without a third unsorted state', (title, sort) => {
+  const directoryQuery = vi.fn();
+  const renderSort = (order?: string) => (
     <ServicePerformanceDirectory
-      {...props}
-      state={{
-        ...props.state,
-        query,
-        performance: { kind: 'ready', data: page }
-      }}
-      actions={{ ...props.actions, open }}
+      actions={{ ...props.actions, directoryQuery }}
+      state={{ ...props.state, query: order ? { sort, order } : { sort: sort === 'name' ? 'requestCount' : 'name' } }}
     />
   );
-  fireEvent.click(
-    screen.getByRole('button', { name: /serviceMap\.healthValues\.unknown.*services\.noHealthEvidence/u })
+  const heading = () => screen.getByRole('columnheader', { name: title });
+  const { rerender } = render(renderSort());
+  fireEvent.click(heading());
+  expect(directoryQuery).toHaveBeenLastCalledWith({ sort, order: 'desc' });
+  rerender(renderSort('desc'));
+  expect(heading()).toHaveAttribute('aria-sort', 'descending');
+  fireEvent.keyDown(heading(), { key: 'Enter', keyCode: 13 });
+  expect(directoryQuery).toHaveBeenLastCalledWith({ sort, order: 'asc' });
+  rerender(renderSort('asc'));
+  expect(heading()).toHaveAttribute('aria-sort', 'ascending');
+  fireEvent.click(heading());
+  expect(directoryQuery).toHaveBeenLastCalledWith({ sort, order: 'desc' });
+  expect(directoryQuery).toHaveBeenCalledTimes(3);
+});
+it.each([false, true])('keeps observed namespaces and missing environments distinct (compact %s)', compact => {
+  vi.mocked(Grid.useBreakpoint).mockReturnValue({ sm: !compact });
+  const content = ['stage', null].map((deploymentEnvironment, i) => ({
+    ...page.content[0]!,
+    entity: { ...page.content[0]!.entity, id: i + 7, environment: 'catalog-default' },
+    identity: { ...identity, entityId: String(i + 7), serviceNamespace: 'shop-' + i, deploymentEnvironment }
+  }));
+  const select = vi.fn();
+  render(
+    <ServicePerformanceDirectory
+      actions={{ ...props.actions, select }}
+      state={{ ...props.state, performance: { kind: 'ready', data: { ...page, content, totalElements: 2 } } }}
+    />
   );
-  const hint = await screen.findByRole('tooltip');
-  fireEvent.click(within(hint).getByRole('button', { name: 'entity.sections.monitors' }));
-  const target = new URL(open.mock.calls[0]![0], 'https://hertzbeat.local');
-  expect(target.pathname).toBe('/entities/7');
-  expect(target.hash).toBe('#entity-monitors');
-  expect(target.searchParams.get('serviceName')).toBe('checkout');
-  expect(target.searchParams.get('environment')).toBe('prod');
-  expect(target.searchParams.get('returnTo')).toContain('/observability/services?');
+  for (const [i, link] of screen.getAllByRole('button', { name: 'checkout' }).entries()) {
+    const cell = within(link.closest('td')!);
+    expect(cell.getByTitle('services.namespace')).toHaveTextContent('shop-' + i);
+    expect(within(link.closest('tr')!).getByText(i === 0 ? 'stage' : 'services.allEnvironments')).toBeInTheDocument();
+    fireEvent.click(link);
+    expect(select).toHaveBeenLastCalledWith(i + 7, content[i]!.identity);
+  }
+  expect(screen.queryByText('catalog-default')).toBeNull();
+});
+it('keeps keyboard and pointer column operations independent of server sorting', async () => {
+  const directoryQuery = vi.fn();
+  render(<ServicePerformanceDirectory {...props} actions={{ ...props.actions, directoryQuery }} />);
+  const heading = () => screen.getByRole('columnheader', { name: 'services.requests' });
+  const grip = () => within(heading()).getByRole('button');
+  const edge = within(heading()).getByRole('separator');
+  fireEvent.keyDown(grip(), { key: 'Enter', keyCode: 13 });
+  fireEvent.keyDown(edge, { key: 'Enter', keyCode: 13 });
+  fireEvent.keyDown(edge, { key: 'ArrowLeft' });
+  fireEvent.click(grip());
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'common.columns.moveRight' }));
+  expect(screen.getAllByRole('columnheader')[3]).toBe(heading());
+  expect(directoryQuery).not.toHaveBeenCalled();
 });

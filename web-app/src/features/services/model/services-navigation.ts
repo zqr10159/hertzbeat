@@ -18,7 +18,7 @@
 import type { ServiceIdentity } from './service-observation';
 import { isLogRecordUid } from '@/shared/query-context/log-record-uid';
 import { safeEntityListPath } from '@/features/entity/navigation';
-import { applicationRoutePaths } from '@/shared/navigation/app-paths';
+import { applicationRoutePaths, buildEntityDetailPath, entityRoutePaths } from '@/shared/navigation/app-paths';
 import { safeTopologyContext, sampleWindow } from '@/features/topology/navigation';
 import type { ServiceResourcePage } from '@/shared/service-catalog/service-resource-api';
 import {
@@ -59,7 +59,32 @@ export function buildServiceSignalPath(source: ServicesQuery, signal: SignalKind
   return `${url.pathname}?${url.searchParams}`;
 }
 
+// An omitted registered dimension aggregates every value. In observed URLs omission selects only missing values.
+export function buildDeploymentDirectoryPath(query: ServicesQuery) {
+  const window = servicesExactWindow(query);
+  if (!query.entityId || !query.serviceName?.trim() || !window || (query.serviceNamespace && query.environment)) return;
+  const params = new URLSearchParams({
+    type: 'service',
+    search: query.serviceName,
+    start: String(window.from),
+    end: String(window.to),
+    timeZone: query.timeZone ?? 'UTC'
+  });
+  if (query.environment) params.set('environment', query.environment);
+  return safeEntityListPath(entityRoutePaths.list + '?' + params.toString());
+}
+
+export function serviceRecordPath(id: number, query: ServicesQuery) {
+  const timeZone = query.timeZone ?? 'UTC';
+  const record = buildEntityDetailPath(id, buildServicesPath({ ...query, timeZone }));
+  const window = servicesExactWindow(query);
+  if (!window) return record;
+  const scope = new URLSearchParams({ start: String(window.from), end: String(window.to), timeZone });
+  return record + '&' + scope.toString();
+}
+
 export function buildObservedDeploymentPath(query: ServicesQuery) {
+  if (query.entityId && (!query.serviceNamespace || !query.environment)) return;
   const window = servicesExactWindow(query);
   if (!query.serviceName?.trim() || !window) return;
   return buildServicesPath({

@@ -19,7 +19,7 @@ import { Button, Segmented, Space } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { OperationalPage, OperationalPageHeader } from '@/shared/operational-page';
 import { useServiceTableLayout } from './use-service-table-layout';
-import type { ServicesViewProps } from '../model/services-model';
+import { registeredEnvironment, type ServicesViewProps } from '../model/services-model';
 import { ServiceOverview } from './service-overview';
 import { ServicePerformanceDirectory } from './service-performance-directory';
 import { ServiceDirectory } from './service-directory';
@@ -85,6 +85,9 @@ function ServiceSignalActions({ state, actions }: ServicesViewProps) {
   return (
     <div className={styles.signalActions}>
       <Space wrap>
+        {state.paths.deployments && (
+          <Button onClick={() => actions.open(state.paths.deployments!)}>{t('entity.catalog.observed')}</Button>
+        )}
         {state.paths.endpoints && (
           <Button onClick={() => actions.open(state.paths.endpoints!)}>{t('services.endpoints')}</Button>
         )}
@@ -111,7 +114,7 @@ function serviceHeading(
   const entity = state.detail.kind === 'ready' ? state.detail.data.entity : undefined;
   return {
     title: identity?.serviceName ?? state.query.serviceName ?? entity?.name ?? t('services.title'),
-    description: `${t('services.environment')}: ${identity?.deploymentEnvironment ?? entity?.environment ?? state.query.environment ?? t('services.unknown')}`
+    description: `${t('services.environment')}: ${registeredEnvironment(t, identity, entity?.environment ?? state.query.environment)}`
   };
 }
 

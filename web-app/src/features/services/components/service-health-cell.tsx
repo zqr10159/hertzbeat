@@ -17,7 +17,7 @@
 
 import { Button } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { buildEntityDetailPath } from '@/shared/navigation/app-paths';
+import { serviceRecordPath } from '../model/services-navigation';
 import { buildObservedRecordPath } from '@/shared/navigation/catalog-deployment';
 import { buildServicesPath, servicesExactWindow, type ServicesQuery } from '@/shared/navigation/services-path';
 import { ServiceHealthStatus } from '@/shared/service-catalog/service-health-status';
@@ -27,7 +27,7 @@ function monitorBindingsPath({ entity, identity, state }: ServicePerformanceRow,
   const returnTo = buildServicesPath(query);
   const window = servicesExactWindow(query);
   const path =
-    state === 'ready' && identity && window
+    state === 'ready' && identity?.serviceNamespace && identity.deploymentEnvironment && window
       ? buildObservedRecordPath(
           entity.id,
           {
@@ -40,7 +40,7 @@ function monitorBindingsPath({ entity, identity, state }: ServicePerformanceRow,
           },
           returnTo
         )
-      : buildEntityDetailPath(entity.id, returnTo);
+      : serviceRecordPath(entity.id, query);
   return path + '#entity-monitors';
 }
 
