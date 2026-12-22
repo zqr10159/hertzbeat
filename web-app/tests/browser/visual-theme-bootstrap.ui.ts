@@ -18,6 +18,7 @@
 import { expect, test } from '@playwright/test';
 import { installVisualFixtures } from './visual-fixtures';
 import { responseGate } from './visual-interactions';
+import { openVisualPage } from './visual-page';
 
 for (const saved of [null, 'unsupported', 'blocked', 'default', 'dark', 'compact'] as const) {
   test('pre-paint theme agrees with runtime for ' + String(saved), async ({ page }) => {
@@ -57,5 +58,42 @@ for (const saved of [null, 'unsupported', 'blocked', 'default', 'dark', 'compact
     }
     await expect(page.getByRole('search')).toBeVisible();
     await check();
+  });
+}
+
+for (const theme of ['default', 'dark', 'compact'] as const) {
+  test('native span page size stays legible in the ' + theme + ' theme', async ({ page }) => {
+    await openVisualPage(page, 'explore-spans', 'en-US', theme);
+    const size = page.getByRole('combobox', { name: 'Rows per page', exact: true });
+    await expect(size).toHaveValue('20');
+    // WebKit may report the authored dark background while painting a light native
+    // widget. Sample the digits and their background, excluding the border and arrow.
+    const png = await size.screenshot({ scale: 'css', animations: 'disabled' });
+    const contrast = await page.evaluate(
+      async src => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext('2d')!;
+        context.drawImage(image, 0, 0);
+        const { data } = context.getImageData(4, 4, Math.floor(image.width / 2), image.height - 8);
+        function linear(value: number) {
+          const x = value / 255;
+          return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+        }
+        const luminance = [];
+        for (let i = 0; i < data.length; i += 4) {
+          luminance.push(0.2126 * linear(data[i]) + 0.7152 * linear(data[i + 1]) + 0.0722 * linear(data[i + 2]));
+        }
+        luminance.sort((a, b) => a - b);
+        const edge = Math.floor(luminance.length * 0.01);
+        return (luminance.at(-edge - 1)! + 0.05) / (luminance[edge] + 0.05);
+      },
+      'data:image/png;base64,' + png.toString('base64')
+    );
+    expect(contrast).toBeGreaterThanOrEqual(4.5);
   });
 }

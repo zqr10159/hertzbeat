@@ -91,9 +91,11 @@ function useMetricFilterPopup(activeRef: string, rowRef: string) {
   const open = popup.open && popup.owner === activeRef && activeRef === rowRef;
   useEffect(() => {
     if (!open) return;
-    const frame = requestAnimationFrame(() =>
-      content.current?.querySelector<HTMLInputElement>('input:not([disabled])')?.focus()
-    );
+    const frame = requestAnimationFrame(() => {
+      // The operator may have already tabbed into help or moved on to another field.
+      if (document.activeElement !== trigger.current && document.activeElement !== document.body) return;
+      content.current?.querySelector<HTMLInputElement>('input:not([disabled])')?.focus();
+    });
     return () => cancelAnimationFrame(frame);
   }, [open]);
   return {

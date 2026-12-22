@@ -42,7 +42,15 @@ export async function loadAuthorizedEvidence<T>(
     for (const query of affected) {
       // Keep observers attached. A response started before the denial must not repopulate their cache.
       if (query !== current && query.state.fetchStatus !== 'idle') void query.cancel({ silent: true });
-      query.setState({ data: undefined, dataUpdatedAt: 0, status: 'error', error, fetchStatus: 'idle' });
+      // The history request owns its denial. Clear dependent panels immediately
+      // without announcing the same error in each one before they unmount.
+      const dependent = historySignal === 'traces' && query.queryKey[0] === exploreQueryKeys.traceAnalyticsRoot[0];
+      query.setState({
+        data: undefined,
+        dataUpdatedAt: 0,
+        ...(dependent ? { status: 'pending', error: null } : { status: 'error', error }),
+        fetchStatus: 'idle'
+      });
     }
     throw error;
   }

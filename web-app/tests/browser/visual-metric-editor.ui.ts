@@ -146,3 +146,34 @@ test('advanced errors expose their field and context help follows the active agg
   expect(new URL(reads.at(0) ?? '').searchParams.get('step')).toBe('60');
   expect([...missing]).toEqual([]);
 });
+
+test('entering filter help before the next frame keeps focus on the chosen control', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 901 });
+  await page.clock.install({ time: new Date('2026-12-07T10:29:00Z') });
+  await prepareVisualPage(page, 'explore-metrics', 'en-US', 'default', { nativeDate: true });
+  await routeMetricInventory(page, ['system_load']);
+  await routeMetricLabels(page);
+  await page.goto('/explore?signal=metrics&timeRange=last-30m&serviceName=shop');
+  const row = page.locator('[data-metric-query-row="a"]');
+  await row.getByRole('textbox', { name: 'Metric a', exact: true }).fill('system_load');
+  const opener = row.getByRole('button', { name: 'Labels for query a' });
+  const key = page.getByRole('combobox', { name: 'Label key', exact: true });
+  const help = page.getByText('Filter syntax', { exact: true });
+  await expect(opener).toBeVisible();
+  await page.clock.pauseAt(new Date('2026-12-07T10:30:00Z'));
+  await opener.press('Enter');
+  await expect(opener).toHaveAttribute('aria-expanded', 'true');
+  await help.focus();
+  await expect(help).toBeFocused();
+  await page.clock.runFor(80);
+  await page.clock.resume();
+  await expect(help).toBeVisible();
+  await expect(help).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/tier NOT EXISTS/u)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(opener).toBeFocused();
+  await expect(help).toBeHidden();
+  await opener.press('Enter');
+  await expect(key).toBeFocused();
+});

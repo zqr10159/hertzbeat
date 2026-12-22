@@ -16,6 +16,7 @@
  */
 
 import type { Page } from '@playwright/test';
+import type { RuntimeTheme } from '../../src/core/runtime-preferences';
 import { configureJavaService } from './production-operational-fixtures';
 import { installVisualFixtures } from './visual-fixtures';
 import { visualRoutes } from './visual-routes';
@@ -24,7 +25,7 @@ export async function prepareVisualPage(
   page: Page,
   id: string,
   locale: string,
-  theme: 'default' | 'dark' = 'default',
+  theme: RuntimeTheme = 'default',
   { preserveStorage = false, nativeDate = false } = {}
 ) {
   // Playwright's replacement Date cannot preserve date-fns TZDate during axis formatting.
@@ -59,7 +60,10 @@ export async function prepareVisualPage(
   return missing;
 }
 
+const ruleField = '[role=dialog][aria-modal=true] input[aria-label][required]';
 const renderedContent: Record<string, string> = {
+  'alert-rule-new': ruleField,
+  'alert-rule-edit': ruleField,
   'explore-logs': '[data-explore-region=results] [data-log-index]',
   'explore-metrics': '[data-metric-query-row] input[data-metric-plan-ref]',
   'explore-spans': '[data-trace-results] table tbody tr',
@@ -142,7 +146,13 @@ export async function settleVisualPage(page: Page, result?: string) {
       const current = [root.innerText, root.scrollWidth, root.scrollHeight, root.childElementCount, ...bounds].join(
         '|'
       );
-      stable = !moving && previous === current ? stable + 1 : 0;
+      // WebKit can report a finished Ant transition while the modal is still
+      // transparent to checkVisibility, which the control measurements use.
+      const modal = Array.from(document.querySelectorAll('[aria-modal=true]')).findLast(
+        el => el.getBoundingClientRect().height > 1 && getComputedStyle(el).visibility === 'visible'
+      );
+      const opaque = !modal || modal.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+      stable = !moving && opaque && previous === current ? stable + 1 : 0;
       previous = current;
     }
     if (stable < 4) throw new Error('Page did not settle after rendering');
@@ -153,7 +163,7 @@ export async function openVisualPage(
   page: Page,
   id: string,
   locale: string,
-  theme: 'default' | 'dark' = 'default',
+  theme: RuntimeTheme = 'default',
   beforeNavigation?: () => Promise<unknown>
 ) {
   const route = (await visualRoutes()).find(candidate => candidate.id === id);

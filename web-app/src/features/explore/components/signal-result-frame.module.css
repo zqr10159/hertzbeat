@@ -154,10 +154,10 @@
   display: none;
 }
 
-@container signal-results (width >= 620px) {
-  .header:has([data-facet-toggle-label]) .headerTools {
-    flex: 0 1 auto;
-  }
+/* The summary owns leftover width. Keep actions at intrinsic width even
+   while the results container is crossing the wrapping breakpoint. */
+.header:has([data-facet-toggle-label]) .headerTools {
+  flex: 0 1 auto;
 }
 
 @container signal-results (width < 620px) {

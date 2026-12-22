@@ -16,6 +16,7 @@
  */
 
 import { expect, test, type Page } from '@playwright/test';
+import { responseGate } from './visual-interactions';
 import { prepareVisualPage, settleVisualPage } from './visual-page';
 
 async function newDashboard(page: Page, width: number) {
@@ -25,24 +26,26 @@ async function newDashboard(page: Page, width: number) {
   await page.route('**/api/signal/dashboard-monitors?*', route =>
     route.fulfill({ json: { code: 0, data: [{ id: 11, app: 'linux', name: 'Host', instance: null }] } })
   );
-  await page.route('**/api/signal/dashboard-monitors/11/catalog', route =>
-    route.fulfill({
+  const catalog = responseGate();
+  await page.route('**/api/signal/dashboard-monitors/11/catalog', async route => {
+    await catalog.pending;
+    await route.fulfill({
       json: {
         code: 0,
         data: [{ key: 'cpu', names: {}, fields: [{ key: 'usage', names: {}, unit: '%' }], dimensions: [] }]
       }
-    })
-  );
+    });
+  });
   await page.goto('/observability/dashboards');
   const main = page.getByRole('main');
   await expect(main.getByText('No shared dashboards have been saved.')).toBeVisible();
   await main.getByRole('button', { name: 'New dashboard', exact: true }).press('Enter');
-  return main;
+  return { main, catalog };
 }
 
 for (const width of [1331, 390]) {
   test(`native and telemetry dashboard shortcuts select the right metric source at ${width}px`, async ({ page }) => {
-    const main = await newDashboard(page, width);
+    const { main, catalog } = await newDashboard(page, width);
     const types = main.getByRole('button', { name: 'Add a metric panel' });
     const add = async (name: string) => {
       await types.press('Enter');
@@ -53,10 +56,22 @@ for (const width of [1331, 390]) {
     await expect(panels).toHaveCount(1);
     await expect(panels.getByRole('status')).toContainText('Choose a monitor');
     const pick = async (field: string, value: string) => {
-      await main.getByRole('combobox', { name: field, exact: true }).press('Enter');
+      const input = main.getByRole('combobox', { name: field, exact: true });
+      // Enter on a disabled combobox can go to the previously focused field.
+      await expect(input).toBeEnabled();
+      await input.press('Enter');
+      await expect(input).toHaveAttribute('aria-expanded', 'true');
       await page.getByText(value, { exact: true }).filter({ visible: true }).click();
     };
-    await pick('Monitor', 'Host · linux (#11)');
+    try {
+      await Promise.all([
+        page.waitForRequest('**/api/signal/dashboard-monitors/11/catalog'),
+        pick('Monitor', 'Host · linux (#11)')
+      ]);
+      await expect(main.getByRole('combobox', { name: 'Metric group', exact: true })).toBeDisabled();
+    } finally {
+      catalog.release();
+    }
     await pick('Metric group', 'cpu');
     await pick('Metric field', 'usage (%)');
     await expect(panels.getByRole('heading', { name: 'cpu / usage' })).toBeVisible();
