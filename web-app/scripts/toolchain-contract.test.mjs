@@ -104,7 +104,7 @@ test('frontend CI tracks the shared dashboard panel definition in both build inp
   const comparison = readFileSync(new URL('browser/compare-ui-builds.sh', import.meta.url), 'utf8');
   const triggers = workflow.split('\njobs:')[0];
   for (const event of ['push', 'pull_request']) {
-    const config = triggers.split('\n  ' + event + ':')[1]?.split(/\n  \S/)[0];
+    const config = triggers.split('\n  ' + event + ':')[1]?.split(/\n {2}\S/)[0];
     assert.ok(config?.includes(panel), event + ' should run for panel definition changes');
   }
   assert.ok(comparison.includes(panel), 'extract the shared definition from the independent baseline');
