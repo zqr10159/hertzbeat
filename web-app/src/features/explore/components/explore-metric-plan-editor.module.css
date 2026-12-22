@@ -38,10 +38,7 @@
   font-weight: 600;
   min-width: var(--hb-control-height);
   padding-inline: 0;
-  align-self: center;
-}
-.row > .reference {
-  align-self: start;
+  align-self: auto;
 }
 .row > .reference[aria-pressed='true'] {
   color: var(--ant-color-primary-text);
@@ -77,6 +74,11 @@
 }
 .advanced[hidden] {
   display: none;
+}
+@container (width < 440px) {
+  .queryFields > .advancedToggle {
+    justify-self: start;
+  }
 }
 .advancedToggle {
   padding-inline: var(--hb-space-1);
@@ -146,9 +148,6 @@
   color: var(--hb-text-secondary);
   font-size: var(--ant-font-size);
 }
-.from > :global(.ant-input) {
-  min-width: 0;
-}
 .from > :global(.ant-btn) {
   flex: none;
 }
@@ -169,9 +168,6 @@
 }
 .aggregation {
   composes: aggregation from './metric-query-row-layout.module.css';
-}
-.groupBy {
-  composes: groupBy from './metric-query-row-layout.module.css';
 }
 @media (max-width: 575px) {
   .from {

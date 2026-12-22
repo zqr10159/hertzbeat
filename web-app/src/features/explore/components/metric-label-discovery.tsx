@@ -80,6 +80,12 @@ export function MetricLabelDiscovery({
         lockedLabels={lockedLabels}
       />
       <MetricMatcherRows filter={filter} locked={lockedLabels} onFilter={onFilter} />
+      <details className={styles.syntaxHelp}>
+        <summary>{t('explore.metricComposition.filterSyntax')}</summary>
+        <p>{t('explore.metricComposition.filterSets')}</p>
+        <p>{t('explore.metricComposition.filterPatterns')}</p>
+        <p>{t('explore.metricComposition.filterAbsent')}</p>
+      </details>
     </div>
   );
 }

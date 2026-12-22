@@ -205,6 +205,7 @@ it('keeps metric, from filters and aggregation/grouping together without opening
       initial={{ version: 1, queries: [{ refId: 'a', metric: 'cpu', metricFilter: 'host="one"' }], formulas: [] }}
     />
   );
+  fireEvent.click(screen.getByRole('button', { name: 'Edit host=one' }));
   const filter = screen.getByRole('textbox', { name: `a ${i18n.t('exploreMetric.filter')}` });
   expect(filter.closest('details')).toBeNull();
   const row = screen.getByRole('group', { name: 'Query a' });
@@ -215,6 +216,76 @@ it('keeps metric, from filters and aggregation/grouping together without opening
   fireEvent.change(filter, { target: { value: 'host="two"' } });
   expect(filter).toHaveValue('host="two"');
 });
+it('clears only the selected grouping and returns focus to its tag input', () => {
+  const initial: MetricPlan = {
+    version: 1,
+    queries: [{ refId: 'a', metric: 'cpu', groupBy: 'region', metricFilter: 'host="one"' }],
+    formulas: []
+  };
+  render(<Harness initial={initial} />);
+  const grouping = screen.getByRole('combobox', { name: `a ${i18n.t('exploreMetric.groupBy')}` });
+  expect(grouping).toHaveValue('region');
+  fireEvent.click(screen.getByRole('button', { name: 'Remove grouping by region' }));
+  expect(grouping).toHaveFocus();
+  expect(grouping).toHaveValue('');
+  expect(screen.getByRole('button', { name: 'Edit host=one' })).toBeVisible();
+  expect(screen.getByLabelText('Metric a')).toHaveValue('cpu');
+});
+it('removes one inline matcher, preserves the remaining value and returns focus within its row', () => {
+  const raw = 'host="one",region!="us-west"';
+  render(
+    <Harness initial={{ version: 1, queries: [{ refId: 'a', metric: 'cpu', metricFilter: raw }], formulas: [] }} />
+  );
+  const row = within(screen.getByRole('group', { name: 'Query a' }));
+  fireEvent.click(row.getByRole('button', { name: 'Remove host' }));
+  const edit = row.getByRole('button', { name: 'Edit region!=us-west' });
+  expect(edit).toHaveFocus();
+  fireEvent.click(edit);
+  const field = row.getByRole('textbox', { name: `a ${i18n.t('exploreMetric.filter')}` });
+  expect(field).toHaveValue('region != "us-west"');
+  expect(field).toHaveFocus();
+  fireEvent.keyDown(field, { key: 'Escape' });
+  expect(row.getByRole('button', { name: 'Edit region!=us-west' })).toHaveFocus();
+  fireEvent.click(row.getByRole('button', { name: 'Remove region' }));
+  expect(row.getByRole('textbox', { name: `a ${i18n.t('exploreMetric.filter')}` })).toHaveFocus();
+});
+
+it('keeps unrecognized metric expressions available verbatim', () => {
+  const raw = 'region=~"us-.*"';
+  render(
+    <Harness initial={{ version: 1, queries: [{ refId: 'a', metric: 'cpu', metricFilter: raw }], formulas: [] }} />
+  );
+  expect(screen.getByRole('textbox', { name: `a ${i18n.t('exploreMetric.filter')}` })).toHaveValue(raw);
+  expect(screen.queryByRole('button', { name: 'Remove region' })).not.toBeInTheDocument();
+});
+
+it('protects scope-owned matchers when removing individual conditions', () => {
+  const onChange = vi.fn();
+  render(
+    <I18nextProvider i18n={i18n}>
+      <ExploreMetricPlanEditor
+        plan={{
+          version: 1,
+          queries: [{ refId: 'a', metric: 'cpu', metricFilter: 'service_name="api",region="west"' }],
+          formulas: []
+        }}
+        onChange={onChange}
+        activeRef="a"
+        onActiveRefChange={() => {}}
+        lockedLabels={['service_name']}
+      />
+    </I18nextProvider>
+  );
+  const locked = screen.getByRole('button', { name: 'Remove service_name' });
+  expect(locked).toBeDisabled();
+  fireEvent.click(locked);
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove region' }));
+  expect(onChange).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ queries: [expect.objectContaining({ metricFilter: 'service_name = "api"' })] })
+  );
+});
+
 it('summarizes enabled advanced values while retaining exact editable values and formulas', () => {
   render(
     <Harness
