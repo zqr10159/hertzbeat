@@ -348,7 +348,10 @@ describe('Log evidence components', () => {
     expect(within(trend).getByRole('list', { name: i18n.t('exploreLog.statisticsScope') })).toBeInTheDocument();
   });
 
-  it('plots the single observed bucket while retaining the insufficient trend disclosure', () => {
+  it.each([
+    ['Asia/Shanghai', '16:00:00'],
+    ['UTC', '08:00:00']
+  ])('keeps single-bucket time, count and severity when collapsing the chart in %s', (timeZone, clock) => {
     render(
       <I18nextProvider i18n={i18n}>
         <ExploreLogStatistics
@@ -377,7 +380,7 @@ describe('Log evidence components', () => {
           }}
           timeWindow={{ from: 1_754_467_200_000, to: 1_754_470_800_000 }}
           runtimeIdentity="logs-trend:revision-single"
-          timeZone="Asia/Shanghai"
+          timeZone={timeZone}
           t={i18n.t}
         />
       </I18nextProvider>
@@ -390,10 +393,16 @@ describe('Log evidence components', () => {
     expect(trend).toHaveAttribute('data-trend-density', 'visualization');
     const time = trend.querySelector('time');
     expect(time).toHaveAttribute('dateTime', new Date(1_754_467_200_000).toISOString());
-    expect(time).toHaveTextContent(/16:00:00/);
+    expect(time).toHaveTextContent(clock);
+    if (timeZone === 'UTC') expect(time).toHaveTextContent('UTC');
     expect(within(trend).getByText(i18n.t('exploreLog.trendInsufficient', { count: 6 }))).toBeInTheDocument();
     expect(trend.querySelector('[data-visualization-runtime="perses"]')).toBeInTheDocument();
-    expect(within(trend).getByRole('button', { name: i18n.t('explore.perses.collapseTrend') })).toBeInTheDocument();
+    fireEvent.click(within(trend).getByRole('button', { name: i18n.t('explore.perses.collapseTrend') }));
+    expect(trend).toHaveAttribute('data-trend-density', 'compact');
+    expect(trend.querySelector('[data-visualization-runtime="perses"]')).toBeNull();
+    expect(trend.querySelector('time')).toHaveTextContent(clock);
+    expect(trend).toHaveTextContent(i18n.t('exploreLog.trendInsufficient', { count: 6 }));
+    expect(trend.querySelector('[data-severity="INFO"]')).toHaveTextContent('6');
   });
 
   it.each([

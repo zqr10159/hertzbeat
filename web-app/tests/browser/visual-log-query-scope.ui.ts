@@ -89,3 +89,47 @@ for (const locale of ['en-US', 'zh-CN']) {
     expect(reads).toHaveLength(1);
   });
 }
+
+test('clicking Query after a complete search submits one request in the original window', async ({ page }) => {
+  await openVisualPage(page, 'explore-logs', 'en-US');
+  const form = page.locator('form[data-explore-query-form]');
+  const command = form.locator('[data-log-command-fields]');
+  const run = command.getByRole('button', { name: 'Query', exact: true });
+  const input = command.locator('[contenteditable=true]').first();
+  await expect(page.getByRole('button', { name: 'Query', exact: true })).toHaveCount(1);
+  await expect(form).toHaveCount(1);
+  await expect(run).toHaveAttribute('type', 'submit');
+  const before = new URL(page.url());
+  const reads: URL[] = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.pathname === '/api/logs/list' && url.searchParams.get('pageSize') !== '1000') reads.push(url);
+  });
+  await page.evaluate(() => {
+    document.addEventListener(
+      'submit',
+      event => {
+        if (event.target instanceof HTMLFormElement && event.target.matches('[data-explore-query-form]')) {
+          const root = document.documentElement;
+          root.dataset.submits = String(Number(root.dataset.submits ?? 0) + 1);
+        }
+      },
+      true
+    );
+  });
+  await input.click();
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.insertText('service:checkout');
+  await expect(input).toHaveText('service:checkout');
+  await expect(input).toBeFocused();
+  expect(reads).toEqual([]);
+  await run.click();
+  await expect.poll(() => new URL(page.url()).searchParams.get('query')).toBe('service:checkout');
+  await expect.poll(() => reads.length).toBe(1);
+  await expect(page.locator('html')).toHaveAttribute('data-submits', '1');
+  expect(reads[0].searchParams.get('search')).toBe('service:checkout');
+  for (const key of ['start', 'end']) {
+    expect(before.searchParams.get(key)).not.toBeNull();
+    expect(reads[0].searchParams.get(key)).toBe(before.searchParams.get(key));
+  }
+});
