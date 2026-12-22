@@ -75,3 +75,13 @@ it.each([
 it('bounds the directory page to the server integer range', () => {
   expect(parseServicesQuery(new URLSearchParams('pageIndex=2147483648')).pageIndex).toBeUndefined();
 });
+
+it('keeps the directory usable when a deployment link has a blank service name', () => {
+  const parsed = parseServicesQuery(
+    new URLSearchParams('view=registered&search=shop&observed=true&serviceName=+&resourcePage=3&runtimeMetric=test')
+  );
+  expect(parsed).toEqual({ view: 'registered', search: 'shop' });
+  expect(buildServicesPath({ ...parsed, observed: true, serviceName: '  ', resourcePage: 3 })).toBe(
+    buildServicesPath(parsed)
+  );
+});
