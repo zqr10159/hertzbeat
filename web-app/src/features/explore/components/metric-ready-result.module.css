@@ -32,6 +32,16 @@
 .disclosure {
   flex: none;
 }
+.chartLayer {
+  flex: none;
+  min-width: 0;
+}
+/* Keep the renderer sized across tabs, without contributing any layout or scroll area. */
+.chartLayer[inert] {
+  height: 0;
+  overflow: clip;
+  visibility: hidden;
+}
 .chart[data-variant='fill'] {
   min-height: 300px;
   height: 300px;
