@@ -141,6 +141,7 @@ function performanceIdentity(row: ServicePerformanceRow, t: TFunction, actions: 
       <Button
         type="link"
         className={styles.serviceLink ?? ''}
+        data-service-id={row.entity.id}
         onClick={() => actions.select(row.entity.id, row.identity ?? undefined)}
       >
         {name}

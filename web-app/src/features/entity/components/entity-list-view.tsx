@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Button, Space, Table, Tag } from 'antd';
+import { Badge, Button, Space, Table, Tag, theme } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useTranslation } from 'react-i18next';
 
@@ -27,6 +27,7 @@ import {
   OperationalStatePanel
 } from '@/shared/operational-page';
 
+import { isRuntimeHealth, runtimeHealthLabel, runtimeHealthToken } from '@/shared/service-catalog/runtime-health';
 import { buildCatalogIntakePath } from '@/shared/navigation/catalog-intake';
 import { entityPageSizes, type EntitySummary } from '../model/entity-contract';
 import { localizeEntityCode } from '../model/entity-display';
@@ -155,7 +156,7 @@ function columns(t: (key: string) => string, open: (id: number) => void): Column
     {
       title: t('entity.fields.status'),
       dataIndex: 'status',
-      render: (value?: string) => <Tag>{localizeEntityCode(t, 'status', value)}</Tag>
+      render: (_, row) => <InventoryStatus row={row} />
     },
     { title: t('entity.fields.environment'), dataIndex: 'environment', render: (value?: string) => value || '—' },
     { title: t('entity.fields.owner'), dataIndex: 'owner', render: (value?: string) => value || '—' },
@@ -163,4 +164,18 @@ function columns(t: (key: string) => string, open: (id: number) => void): Column
     { title: t('entity.fields.relations'), dataIndex: 'relationCount', align: 'right' },
     { title: t('entity.fields.alerts'), dataIndex: 'activeAlertCount', align: 'right' }
   ];
+}
+
+function InventoryStatus({ row }: { row: EntitySummary }) {
+  const { t } = useTranslation();
+  const { token } = theme.useToken();
+  // The entity's stored status is not an evaluation. Preserve extension codes verbatim.
+  const stored = row.status?.trim();
+  const extension = stored && !isRuntimeHealth(stored) ? stored : undefined;
+  const value = (row.statusEvidence ? row.statusEvidence.status?.trim() : extension) || 'unknown';
+  return (
+    <span data-health={isRuntimeHealth(value) ? value : 'unknown'}>
+      <Badge color={token[runtimeHealthToken(value)]} text={runtimeHealthLabel(t, value)} />
+    </span>
+  );
 }

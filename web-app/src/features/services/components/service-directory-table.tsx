@@ -16,10 +16,10 @@
  */
 
 import { FieldHeader } from './service-field-header';
-import { Grid, Table, type TableProps } from 'antd';
+import { Table, type TableProps } from 'antd';
 import type { ColumnType } from 'antd/es/table';
 import { useLayoutEffect, useRef, useState, type ThHTMLAttributes, type DragEvent } from 'react';
-import type { ServiceTableLayout } from './use-service-table-layout';
+import { useNarrowServiceTable, type ServiceTableLayout } from './use-service-table-layout';
 import styles from './service-directory-table.module.css';
 
 export type ServiceColumn<Row> = ColumnType<Row> & { key: string; title: string };
@@ -37,7 +37,7 @@ function dropAfter(event: DragEvent<HTMLTableCellElement>) {
 }
 
 export function ServiceDirectoryTable<Row extends object>({ columns, layout, compact, ...table }: TableSetup<Row>) {
-  const narrow = Grid.useBreakpoint().sm === false;
+  const narrow = useNarrowServiceTable();
   const container = useRef<HTMLDivElement>(null);
   const focusAfterMoveRef = useRef<string>();
   const [identity, ...fields] = columns;

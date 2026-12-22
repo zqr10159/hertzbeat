@@ -40,6 +40,7 @@ export function ServiceQueryControls({ state, actions }: ServicesViewProps) {
           {!state.query.entityId && (
             <>
               <Input
+                data-service-search
                 aria-label={t('services.search')}
                 placeholder={t('services.search')}
                 value={state.draft.search}

@@ -253,3 +253,34 @@ for (const width of [1331, 390]) {
     await expect.poll(() => reads.at(-1)).toBe('errorCount:desc:0');
   });
 }
+
+for (const [view, width] of [
+  ['performance', 1331],
+  ['performance', 390],
+  ['registered', 1331],
+  ['registered', 390]
+] as const) {
+  test('returns focus from the selected service to its ' + view + ' row at ' + width, async ({ page }) => {
+    await directoryFixture(page);
+    await page.setViewportSize({ width, height: 901 });
+    await page.goto(directory + '&view=' + view);
+    const main = page.getByRole('main');
+    const row = main.locator('tr[data-row-key="7"]').getByRole('button', { name: 'checkout', exact: true });
+    await row.press('Enter');
+    const back = main.getByRole('button', { name: 'Back to service directory' });
+    await expect(back).toBeFocused();
+    await expect(main.getByRole('button', { name: 'Open metrics' })).toBeEnabled();
+    await page.keyboard.press('Escape');
+    await expect(row).toBeFocused();
+    if (view === 'performance' && width === 390)
+      await main.getByRole('button', { name: 'All columns', exact: true }).click();
+    await row.press('Enter');
+    await expect(back).toBeFocused();
+    await back.press('Enter');
+    await expect(row).toBeFocused();
+    if (view === 'performance' && width === 390)
+      await expect(main.getByRole('button', { name: 'Compact columns', exact: true })).toBeVisible();
+    expect(new URL(page.url()).searchParams.get('view')).toBe(view);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  });
+}

@@ -83,15 +83,6 @@ export function EvidenceRail({ state }: { state: ReadyState }) {
   );
 }
 
-export function SummaryValue({ label, value }: { label: string; value: string }) {
-  return (
-    <div className={styles.summaryValue}>
-      <span>{label}</span>
-      <strong>{value}</strong>
-    </div>
-  );
-}
-
 function capabilityColor(state: ReadyState['capabilities'][SignalKey]) {
   if (state === 'available') return 'green';
   if (state === 'unavailable') return 'red';

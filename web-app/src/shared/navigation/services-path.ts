@@ -70,7 +70,8 @@ function readRuntimeMetric(params: URLSearchParams) {
 }
 
 function parseObservedResources(
-  params: URLSearchParams
+  params: URLSearchParams,
+  serviceName: string | undefined
 ): Pick<
   ServicesQuery,
   | 'observed'
@@ -81,7 +82,7 @@ function parseObservedResources(
   | 'frontendActivity'
   | 'insightSource'
 > {
-  if (params.get('observed') !== 'true' || !params.get('serviceName')) return {};
+  if (params.get('observed') !== 'true' || !serviceName) return {};
   const resourcePage = params.get('resourcePage');
   const database = params.get('resourceView') === 'database';
   const frontendActivity = readFrontendActivity(params);
@@ -132,9 +133,10 @@ function serviceRouteWindow(params: URLSearchParams): Pick<ServicesQuery, 'pageI
 }
 
 export function parseServicesQuery(params: URLSearchParams): ServicesQuery {
+  const context = parseQueryContext(params);
   const query: ServicesQuery = {
-    ...parseQueryContext(params),
-    ...parseObservedResources(params),
+    ...context,
+    ...parseObservedResources(params, context.serviceName),
     ...Object.fromEntries(textFields.flatMap(key => (params.get(key)?.trim() ? [[key, params.get(key)!.trim()]] : []))),
     ...(params.get('errorsOnly') === 'true' ? { errorsOnly: true } : {}),
     ...serviceRouteWindow(params)
@@ -164,7 +166,7 @@ export function buildServicesPath(query: ServicesQuery = {}) {
 }
 
 function writeObservedResources(params: URLSearchParams, query: ServicesQuery) {
-  if (query.observed && query.serviceName) {
+  if (query.observed && params.has('serviceName')) {
     params.set('observed', 'true');
     if (query.runtimeMetric && runtimeMetricName.test(query.runtimeMetric))
       params.set('runtimeMetric', query.runtimeMetric);
