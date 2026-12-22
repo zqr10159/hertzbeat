@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { AutoComplete, Button, Select } from 'antd';
+import { Button, Select } from 'antd';
 import { DeleteOutlined } from '@ant-design/icons';
 import { MetricRowFilter } from './metric-row-filter';
 import type { ReactNode } from 'react';
@@ -25,7 +25,7 @@ import type { MetricQueryRow } from '@/platform/perses';
 import { EXPLORE_METRIC_AGGREGATIONS } from '../model/explore-submission-model';
 
 import type { MetricPlanEditorProps } from './explore-metric-plan-editor-props';
-import { MetricPlanMetricInput } from './metric-plan-metric-input';
+import { MetricPlanGroupInput, MetricPlanMetricInput } from './metric-plan-metric-input';
 import styles from './explore-metric-plan-editor.module.css';
 type Props = MetricPlanEditorProps & { row: MetricQueryRow; discoveryControls?: ReactNode };
 export function MetricPlanSourceRow(props: Props) {
@@ -77,7 +77,11 @@ function MetricSourceFields(props: Props & { update: (patch: Partial<MetricQuery
         <MetricPlanMetricInput row={row} onChange={metric => update({ metric })} />
         {props.ask?.(row)}
       </div>
-      <MetricRowFilter {...{ row, update, activeRef }} discoveryControls={props.discoveryControls} />
+      <MetricRowFilter
+        {...{ row, update, activeRef }}
+        lockedLabels={props.lockedLabels}
+        discoveryControls={props.discoveryControls}
+      />
       <label className={styles.aggregation}>
         <Select
           aria-label={`${row.refId} ${t('exploreMetric.aggregation')}`}
@@ -92,16 +96,11 @@ function MetricSourceFields(props: Props & { update: (patch: Partial<MetricQuery
           onChange={aggregation => update({ aggregation })}
         />
       </label>
-      <label className={styles.groupBy} title={row.groupBy}>
-        <span>{t('explore.metricComposition.byLabel')}</span>
-        <AutoComplete
-          aria-label={`${row.refId} ${t('exploreMetric.groupBy')}`}
-          value={row.groupBy ?? ''}
-          placeholder={t('explore.metricComposition.groupPlaceholder')}
-          options={activeRef === row.refId ? (props.labelKeys?.items.map(value => ({ value })) ?? []) : []}
-          onChange={groupBy => update({ groupBy })}
-        />
-      </label>
+      <MetricPlanGroupInput
+        row={row}
+        keys={activeRef === row.refId && props.labelKeys?.state === 'ready' ? props.labelKeys.items : undefined}
+        onChange={groupBy => update({ groupBy: groupBy || undefined })}
+      />
       <MetricRowAdvanced row={row} update={update} referenceDialog={props.referenceDialog} />
     </div>
   );
