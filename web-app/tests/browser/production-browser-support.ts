@@ -37,6 +37,13 @@ export async function installBackendContract(page: Page, backend: BrowserBackend
   await page.route('**/api/**', route => respond(route, backend));
 }
 
+export function topologyNodeRow(page: Page, name: string) {
+  return page
+    .locator('#topology-evidence-table')
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell', { name, exact: true }) });
+}
+
 function liveStreamPath({ pathname, search }: URL, backend: BrowserBackend) {
   if (
     backend.idleNotifications &&
