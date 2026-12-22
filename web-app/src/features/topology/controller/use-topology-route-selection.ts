@@ -39,8 +39,12 @@ export function useRouteSelection(params: URLSearchParams, setParams: ReturnType
     (selection: TopologyInteraction['selected'], origin: 'gesture' | 'reconcile') => {
       try {
         const queryParams = writeTopologyQuery(parseTopologyQuery(params));
-        // A second gesture can follow the link back to the directory before a deferred render.
-        setParams(writeTopologySelection(queryParams, selection), { replace: true, flushSync: origin === 'gesture' });
+        const next = writeTopologySelection(queryParams, selection);
+        // Keep the rendered controls and the router on the same history entry. A deferred
+        // replacement can otherwise discard the next click as belonging to an old page.
+        const replace = () => setParams(next, { replace: true, flushSync: true });
+        if (origin === 'gesture') replace();
+        else queueMicrotask(replace); // Finish the effect before requesting a synchronous render.
       } catch {
         // Invalid query evidence stays visible; selection cannot repair its request scope.
       }
