@@ -66,6 +66,48 @@ describe('focused Explore investigation presentation', () => {
     vi.restoreAllMocks();
   });
 
+  it('clears only the missing span when looking up its trace from the waterfall', () => {
+    const ready = traceReady();
+    const select = vi.fn();
+    renderTrace(
+      {
+        ...ready,
+        route: { ...ready.route, spanId: '1122334455667788' },
+        snapshot: {
+          ...ready.snapshot,
+          gantt: { ...ready.snapshot.gantt, state: 'empty', reason: 'not_found', detail: null }
+        },
+        perses: { ...ready.perses, gantt: undefined }
+      },
+      { onSelectSpan: select }
+    );
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('exploreInvestigation.actions.openTraceById') }));
+    expect(select).toHaveBeenCalledWith(undefined);
+  });
+
+  it('can look up the trace by ID when the selected log span is missing', () => {
+    const ready = logReady();
+    const focus = vi.fn();
+    ready.snapshot.trace = { ...ready.snapshot.trace, state: 'empty', reason: 'not_found', detail: null };
+    renderLog({ ...ready, perses: { ...ready.perses, gantt: undefined } }, { onFocusTrace: focus });
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('exploreInvestigation.actions.openTraceById') }));
+    expect(focus).toHaveBeenCalledWith('trace');
+  });
+
+  it.each(['outside_retention', 'no_data'] as const)('does not offer a missing span retry for %s', reason => {
+    const ready = logReady();
+    ready.snapshot.trace = { ...ready.snapshot.trace, state: 'empty', reason, detail: null };
+    renderLog({ ...ready, perses: { ...ready.perses, gantt: undefined } });
+    expect(screen.queryByRole('button', { name: i18n.t('exploreInvestigation.actions.openTraceById') })).toBeNull();
+  });
+
+  it('keeps the missing span action disabled while the log evidence is stale', () => {
+    const ready = logReady();
+    ready.snapshot.trace = { ...ready.snapshot.trace, state: 'empty', reason: 'not_found', detail: null };
+    renderLog({ ...ready, perses: { ...ready.perses, gantt: undefined } }, { evidenceCurrent: false });
+    expect(screen.getByRole('button', { name: i18n.t('exploreInvestigation.actions.openTraceById') })).toBeDisabled();
+  });
+
   it('offers waterfall, span attributes and related logs as one trace evidence tab set', () => {
     renderTrace(traceReady());
     expect(screen.getByRole('tab', { name: i18n.t('exploreInvestigation.trace.tabs.waterfall') })).toHaveAttribute(

@@ -137,7 +137,7 @@ export function ExploreFocusedLogPage({
                   evidenceCurrent={investigation.evidenceCurrent}
                   onBack={() => common.openPath(backToResultsPath(query))}
                   onRefresh={() => void investigation.refetch()}
-                  onFocusTrace={() => common.openPath(logTracePath(query, state.snapshot.selectedLog.log))}
+                  onFocusTrace={target => common.openPath(logTracePath(query, state.snapshot.selectedLog.log, target))}
                   {...(metricsPath ? { onOpenMetrics: () => common.openPath(metricsPath) } : {})}
                   {...(topologyPath ? { onOpenTopology: () => common.openPath(topologyPath) } : {})}
                 />
@@ -165,12 +165,12 @@ function backToResultsPath(query: TraceExploreQuery | LogExploreQuery) {
   );
 }
 
-function logTracePath(query: LogExploreQuery, log: InvestigationLogRecord | null) {
+function logTracePath(query: LogExploreQuery, log: InvestigationLogRecord | null, target: 'span' | 'trace') {
   return buildExplorePath(
     mergeExploreQuery(query, {
       ...signalSelectionPatch('traces'),
       traceId: log?.traceId ?? undefined,
-      spanId: log?.spanId ?? undefined,
+      spanId: target === 'span' ? (log?.spanId ?? undefined) : undefined,
       returnTo: backToResultsPath(query)
     })
   );
