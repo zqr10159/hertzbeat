@@ -28,6 +28,7 @@ const stateKeys = {
 };
 function analyticsStateKey(load: TraceLoad<{ state: string }>) {
   if (load.state === 'idle' || (load.state === 'ready' && load.data?.state === 'ready')) return null;
+  if (load.state === 'error' && load.incompatible) return 'exploreTrace.operation.incompatible';
   const retained = load.data?.state === 'ready' && ['loading', 'error'].includes(load.state);
   return retained
     ? load.state === 'loading'

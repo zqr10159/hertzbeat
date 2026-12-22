@@ -25,6 +25,9 @@ import type { TraceExploreQuery } from '../model/explore-query';
 import type { ExplorePageResultState } from '../model/explore-result-model';
 import { DEFAULT_TRACE_VIEW, encodeTraceView } from '../model/explore-trace-view';
 import { buildSignalApiPath } from '../api/explore-api';
+import { TRACE_OPERATION_EMPTY } from '../model/explore-trace-operation';
+import { TraceOperationIncompatibleError } from '../model/explore-trace-operation-error';
+import { visibleTraceTable } from '../model/explore-result-model';
 import { useTraceAnalytics } from './use-trace-analytics';
 vi.mock('../api/explore-trace-analytics-api', async original => ({
   ...(await original<typeof import('../api/explore-trace-analytics-api')>()),
@@ -364,3 +367,54 @@ function analyticsFixture(path: string, kind: 'histogram' | 'facets', value = 'c
     }
   };
 }
+
+it('keeps exact operation analytics bound to the verified list revision and rejects an unverified refresh', async () => {
+  const typed = { ...query, traceOperation: TRACE_OPERATION_EMPTY };
+  const current = {
+    kind: 'empty',
+    signal: 'traces',
+    data: { content: [], totalElements: 0, totalPages: 0, number: 0, size: 20 },
+    window: { from: 100000, to: 200000 },
+    revision: 1
+  } satisfies ExplorePageResultState;
+  const load = vi.mocked(loadTraceAnalytics);
+  load.mockResolvedValue(response);
+  const hook = renderHook(({ state }) => useTraceAnalytics(typed, state, vi.fn()), {
+    initialProps: { state: { kind: 'loading' } as ExplorePageResultState },
+    wrapper: wrapper()
+  });
+  expect(hook.result.current.facets.state).toBe('idle');
+  expect(load).not.toHaveBeenCalled();
+  hook.rerender({ state: current });
+  await waitFor(() => expect(hook.result.current.facets.data).toEqual(response));
+  load.mockReset().mockRejectedValue(new TraceOperationIncompatibleError());
+  hook.rerender({ state: { ...current, revision: 2 } });
+  await waitFor(() => expect(hook.result.current.facets.state).toBe('error'));
+  expect(hook.result.current.facets).toMatchObject({ incompatible: true });
+  expect(hook.result.current.facets.data).toBeUndefined();
+  load.mockReset().mockResolvedValue(response);
+  act(() => hook.result.current.facets.retry());
+  await waitFor(() => expect(hook.result.current.facets.data).toEqual(response));
+  load.mockRejectedValue(new TraceOperationIncompatibleError());
+  act(() => hook.result.current.facets.retry());
+  await waitFor(() => expect(hook.result.current.facets.state).toBe('error'));
+  expect(hook.result.current.facets.data).toBeUndefined();
+  const stale = {
+    kind: 'stale_error',
+    errorKind: 'contract_error',
+    evidence: current
+  } satisfies ExplorePageResultState;
+  hook.rerender({ state: stale });
+  const { groups, spans, facets } = hook.result.current;
+  expect(facets.state).toBe('idle');
+  expect(visibleTraceTable(stale, 'list', groups, spans)).toBeUndefined();
+  load.mockResolvedValue(response);
+  hook.rerender({ state: { ...current, revision: 2 } });
+  await waitFor(() => expect(hook.result.current.facets.data).toEqual(response));
+  load.mockClear();
+  hook.rerender({ state: { kind: 'refreshing', evidence: current } });
+  expect(hook.result.current.facets.state).toBe('idle');
+  hook.rerender({ state: { ...current, revision: 2 } });
+  await waitFor(() => expect(load).toHaveBeenCalled());
+  await waitFor(() => expect(hook.result.current.facets.data).toEqual(response));
+});

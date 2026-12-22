@@ -1,5 +1,11 @@
 {
   "exploreTrace": {
+    "operation": {
+      "identity": "Operation names match span_name exactly. Results must also match any separate span.name attribute filters.",
+      "activate": "Run Query to activate exact operation matching on span_name. Current selections use the span.name attribute.",
+      "incompatible": "The server could not confirm the operation filters. Try again.",
+      "invalid": "Invalid operation filter. Clear it and select an operation again."
+    },
     "resultTools": {
       "httpStatus": "HTTP status",
       "httpMethod": "HTTP method",

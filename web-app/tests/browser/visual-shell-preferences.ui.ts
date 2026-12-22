@@ -126,3 +126,48 @@ for (const reducedMotion of ['reduce', 'no-preference'] as const) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   });
 }
+
+for (const id of ['explore-logs', 'monitors', 'entity-detail', 'entity-window']) {
+  test('shows complete header actions before focus or horizontal scrolling on ' + id, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    if (id === 'entity-window') {
+      await prepareVisualPage(page, 'entity-detail', 'en-US');
+      await page.goto('/entities/7?start=1750000020000&end=1750000080000&timeZone=Asia%2FSeoul');
+      await readyVisualPage(page, 'entity-detail');
+      await expect(page.getByTestId('shell-time-policy')).toContainText('Asia/Seoul');
+    } else await openVisualPage(page, id, 'en-US');
+    const header = page.getByRole('banner').first();
+    const account = header.locator('button').filter({ has: page.locator('.ant-avatar') });
+    for (const width of [320, 390, 440, 520, 700, 701, 768, 900, 961, 1024, 1181, 1331]) {
+      await resize(page, width);
+      const geometry = await header.evaluate(node => {
+        const bounds = node.getBoundingClientRect();
+        const spine = node.querySelector<HTMLElement>('[class*="headerSpine"]')!;
+        const logo = node.querySelector('img')!.getBoundingClientRect();
+        const controls = Array.from(node.querySelectorAll('button,[data-testid=shell-time-policy]'));
+        const clipped = controls.filter(item => {
+          const rect = item.getBoundingClientRect();
+          if (!rect.width) return false;
+          const hit = document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+          return (
+            rect.left < bounds.left - 1 ||
+            rect.right > bounds.right + 1 ||
+            rect.top < bounds.top - 1 ||
+            rect.bottom > bounds.bottom + 1 ||
+            (item.scrollWidth > item.clientWidth + 1 && item.matches('[data-testid=shell-time-policy]')) ||
+            !item.contains(hit) ||
+            (rect.top < logo.bottom && rect.left < logo.right)
+          );
+        });
+        return {
+          overflow: spine.scrollWidth - spine.clientWidth,
+          clipped: clipped.map(b => b.getAttribute('aria-label') ?? b.tagName),
+          brand: logo.width
+        };
+      });
+      expect(geometry, String(width)).toEqual({ overflow: 0, clipped: [], brand: 144 });
+      await expect(account.locator('.ant-avatar-string')).toBeVisible();
+      await expect(account.locator('.ant-avatar-string')).toHaveText('O');
+    }
+  });
+}

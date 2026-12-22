@@ -76,7 +76,8 @@ export function useExplorePageController() {
     historical,
     investigationRoute.kind === 'trace'
   );
-  const updateSearch = (path: string) => updateExploreSearch(path, query.signal, location, navigate, setSearchParams);
+  const updateSearch = (path: string, immediate?: boolean) =>
+    updateExploreSearch(path, query.signal, location, navigate, setSearchParams, immediate);
   const { updateQuery, updateManualQuery } = exploreQueryNavigation(query, context, evidence?.window, updateSearch);
   const time = useExploreRouteTime(query, sharedTime, updateQuery);
   const submission = useWindowedSubmission(query, fixedWindow, sharedWindow, updateManualQuery);

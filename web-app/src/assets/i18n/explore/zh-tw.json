@@ -1,5 +1,11 @@
 {
   "exploreTrace": {
+    "operation": {
+      "identity": "操作名稱依 span_name 完全比對。原有的 span.name 屬性篩選會保留，結果必須同時滿足兩項條件。",
+      "activate": "執行查詢後可依 span_name 精確篩選操作名稱。目前選取的值會以 span.name 屬性條件送出。",
+      "incompatible": "伺服器未能確認操作名稱篩選條件，請重試。",
+      "invalid": "操作名稱篩選無效，請清除後重新選取。"
+    },
     "resultTools": {
       "httpStatus": "HTTP 狀態碼",
       "httpMethod": "HTTP 方法",

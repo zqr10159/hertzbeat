@@ -1,5 +1,11 @@
 {
   "exploreTrace": {
+    "operation": {
+      "identity": "操作名按 span_name 精确匹配。原有 span.name 属性筛选会保留，结果须同时满足两种条件。",
+      "activate": "执行查询后可按 span_name 精确筛选操作名。当前选择会作为 span.name 属性条件提交。",
+      "incompatible": "服务端未能确认操作名筛选条件，请重试。",
+      "invalid": "操作名筛选无效，请清除后重新选择。"
+    },
     "resultTools": {
       "httpStatus": "HTTP 状态码",
       "httpMethod": "HTTP 方法",

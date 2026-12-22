@@ -158,6 +158,9 @@ it('clears the exact operation set without rewriting quoted names or the indepen
     </I18nextProvider>
   );
   expect(screen.getByRole('combobox', { name: 'Facet match mode' })).toBeEnabled();
+  fireEvent.click(screen.getByText('Filter semantics'));
+  expect(screen.getByText(/span_name.*span\.name/)).toBeVisible();
+  expect(screen.queryByText(/Run Query to activate/)).not.toBeInTheDocument();
   expect(screen.getByTitle(value, { normalizer: text => text })).toHaveAttribute('title', value);
   fireEvent.click(screen.getByRole('button', { name: 'Clear Operation group' }));
   expect(onChange).toHaveBeenCalledExactlyOnceWith({ field: 'traceOperation', value: TRACE_OPERATION_EMPTY });
@@ -182,6 +185,9 @@ it('lets an editable operation group switch from inclusion to exclusion without 
       />
     </I18nextProvider>
   );
+  fireEvent.click(screen.getByText('Filter semantics'));
+  expect(screen.getByText(/Run Query to activate/)).toBeVisible();
+  expect(screen.queryByText(/Operation names match/)).not.toBeInTheDocument();
   const mode = screen.getByRole('combobox', { name: 'Facet match mode' });
   expect(mode).toBeEnabled();
   fireEvent.mouseDown(mode);
