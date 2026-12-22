@@ -41,12 +41,10 @@ import styles from './monitor-detail-view.module.css';
 export function MonitorDetailView({
   state,
   actions,
-  metricWorkbench,
   signalView
 }: {
   state: MonitorDetailViewState;
   actions: MonitorDetailViewActions;
-  metricWorkbench?: ReactNode;
   signalView?: ReactNode;
 }) {
   if (state.detail.kind !== 'ready') {
@@ -58,7 +56,6 @@ export function MonitorDetailView({
       detail={state.detail.detail}
       state={state}
       actions={actions}
-      metricWorkbench={metricWorkbench}
       signalView={signalView}
     />
   );
@@ -68,13 +65,11 @@ function MonitorReadyDetailView({
   detail,
   state,
   actions,
-  metricWorkbench,
   signalView
 }: {
   detail: Extract<MonitorDetailEvidence, { kind: 'ready' }>['detail'];
   state: MonitorDetailViewState;
   actions: MonitorDetailViewActions;
-  metricWorkbench?: ReactNode;
   signalView?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -104,7 +99,6 @@ function MonitorReadyDetailView({
           </>
         }
       />
-      {metricWorkbench}
       {signalView}
       <MonitorDetailConfigurationDrawer
         open={configurationOpen}

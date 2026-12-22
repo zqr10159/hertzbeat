@@ -2744,6 +2744,11 @@
     "saveImage": "保存图表图片",
     "saveImageError": "无法保存图表图片，请重试。",
     "favorites": "收藏",
+    "catalogError": "指标目录加载失败",
+    "favoritesError": "收藏列表加载失败",
+    "realtimeError": "实时指标查询失败",
+    "historyError": "历史指标查询失败",
+    "historyEmpty": "所选时段没有历史样本。",
     "favoriteEmpty": "尚未收藏指标。",
     "favoriteSelect": "选择一个收藏指标以查看数据。",
     "favoriteUnavailable": "当前监控定义中不可用",
@@ -2839,6 +2844,8 @@
     }
   },
   "monitorSignals": {
+    "queryError": "告警与关联信号查询失败",
+    "partial": "部分关联信号加载失败。",
     "title": "监控信号证据",
     "availability": "信号可用性",
     "window": "调查窗口：{{start}} – {{end}} · {{timeZone}}",

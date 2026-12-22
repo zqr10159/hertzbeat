@@ -2744,6 +2744,11 @@
     "saveImage": "Save chart image",
     "saveImageError": "Unable to save the chart image. Please try again.",
     "favorites": "Favorites",
+    "catalogError": "Metric catalog failed to load",
+    "favoritesError": "Favorites failed to load",
+    "realtimeError": "Live metric query failed",
+    "historyError": "Metric history query failed",
+    "historyEmpty": "No samples in this time range.",
     "favoriteEmpty": "No favorite metrics have been saved.",
     "favoriteSelect": "Select a favorite metric to inspect its data.",
     "favoriteUnavailable": "Unavailable in the current monitor definition",
@@ -2839,6 +2844,8 @@
     }
   },
   "monitorSignals": {
+    "queryError": "Could not load alerts and related signals",
+    "partial": "Some related signals could not be loaded.",
     "title": "Monitor signal evidence",
     "availability": "Signal availability",
     "window": "Investigation window: {{start}} – {{end}} · {{timeZone}}",

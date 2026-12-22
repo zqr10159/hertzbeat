@@ -48,6 +48,8 @@ for (const width of [1331, 390]) {
     const other = page.locator('[data-monitor-group=network]');
     const button = failed.getByRole('button', { name: 'Retry', exact: true });
     await expect(button).toBeVisible();
+    await expect(failed.locator('[data-state]')).toHaveCSS('border-top-width', '0px');
+    await expect(failed.locator('[data-state]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(other).toContainText('27');
     expect([summary, network, catalog]).toEqual([1, 1, 2]);
     await button.scrollIntoViewIfNeeded();
@@ -104,3 +106,135 @@ test('a non-admin session cannot open monitoring details or reach metric operati
   await expect(page.locator('[data-monitor-group]')).toHaveCount(0);
   expect(requests).toEqual([]);
 });
+
+for (const width of [1331, 390]) {
+  test('favorite and history failures retry only their own query at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 901 });
+    await prepareVisualPage(page, 'monitor-detail', 'en-US');
+    const reads: string[] = [];
+    page.on('request', request => {
+      const path = new URL(request.url()).pathname;
+      if (/^\/api\/(?:monitor\/7(?:\/metrics\/[^/]+)?|apps\/website\/define)$/u.test(path)) reads.push(path);
+    });
+    let favorites = 0,
+      history = 0;
+    const failure = { status: 400, json: { code: 10, data: null } };
+    await page.route('**/api/metrics/favorite/7', route =>
+      route.fulfill(++favorites === 1 ? failure : { json: { code: 0, data: ['summary'], msg: null } })
+    );
+    await page.route('**/api/monitor/example/metric?*', route =>
+      ++history === 1 ? route.fulfill(failure) : route.fallback()
+    );
+    await page.goto('/monitors/7?metric=summary.responseTime&history=30m');
+    const main = page.getByRole('main');
+    const tray = main.locator('[data-monitor-history-tray]');
+    const group = main.locator('[data-monitor-group=summary]');
+    const other = main.locator('[data-monitor-group=network]');
+    await expect(tray).toContainText('Metric history query failed');
+    await expect(tray.locator('[data-state]')).toHaveCSS('border-top-width', '0px');
+    await expect(tray.locator('[data-state]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(group).toContainText('27');
+    await expect(other).toContainText('27');
+    const saved = [...reads];
+    expect(saved).toHaveLength(4);
+    const search = main.getByRole('searchbox', { name: 'Search metrics' });
+    await search.fill('summary');
+    await main.getByRole('radio', { name: 'Favorites', exact: true }).press('Space');
+    const notice = main.getByRole('alert').filter({ hasText: 'Favorites failed to load' });
+    await expect(notice).toHaveCount(1);
+    await expect(main.getByText('No favorite metrics have been saved.')).toHaveCount(0);
+    await notice.getByRole('button', { name: 'Retry' }).press('Enter');
+    await expect(group).toContainText('27');
+    await expect(main.getByRole('radio', { name: 'Favorites 1' })).toBeChecked();
+    await expect(search).toHaveValue('summary');
+    await expect(notice).toHaveCount(0);
+    expect([favorites, history]).toEqual([2, 1]);
+    expect(reads).toEqual(saved);
+    await tray.getByRole('button', { name: 'Retry' }).press('Enter');
+    await expect(tray.getByRole('button', { name: 'Refresh history' })).toBeVisible();
+    await expect(tray).not.toContainText('Metric history query failed');
+    await expect(tray.getByRole('img', { name: /Response Time/ })).toBeVisible();
+    expect([favorites, history]).toEqual([2, 2]);
+    expect(reads).toEqual(saved);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  });
+}
+
+for (const width of [1331, 390]) {
+  test(
+    'retry preserves native metrics across unavailable and partial signal evidence at ' + width,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 901 });
+      await prepareVisualPage(page, 'monitor-detail', 'en-US');
+      const windows: string[] = [];
+      const groups: string[] = [];
+      page.on('request', request => {
+        const path = new URL(request.url()).pathname;
+        if (path.startsWith('/api/monitor/7/metrics/')) groups.push(path);
+      });
+      await page.route('**/api/monitor/7/investigation?*', route => {
+        const { search, searchParams } = new URL(route.request().url());
+        windows.push(search);
+        if (windows.length === 1) return route.fulfill({ status: 503, json: { code: 15, data: null } });
+        return route.fulfill({
+          json: {
+            code: 0,
+            data: {
+              monitorId: 7,
+              window: { start: Number(searchParams.get('start')), end: Number(searchParams.get('end')) },
+              collection: { state: 'empty', source: 'greptime_collection_events', event: null },
+              alerts: {
+                state: 'ready',
+                source: 'current_alerts',
+                scope: 'current',
+                activeCount: 1,
+                previews: [
+                  {
+                    id: 9,
+                    status: 'firing',
+                    severity: null,
+                    summary: 'Connection failed on upstream ' + 'checkout-'.repeat(10),
+                    activeAt: null
+                  }
+                ]
+              },
+              binding: { state: windows.length === 2 ? 'unavailable' : 'empty', identity: null }
+            },
+            msg: null
+          }
+        });
+      });
+      await page.goto('/monitors/7?metric=summary.responseTime&history=30m');
+      const main = page.getByRole('main');
+      const group = main.locator('[data-monitor-group=summary]');
+      const other = main.locator('[data-monitor-group=network]');
+      await expect(group).toContainText('27');
+      await expect(other).toContainText('27');
+      const search = main.getByRole('searchbox', { name: 'Search metrics' });
+      await search.fill('summary');
+      const missing = main.getByText('This monitor is not bound to an Entity.');
+      const retry = main.getByRole('button', { name: 'Retry', exact: true });
+      await expect(main.getByText('Could not load alerts and related signals')).toBeVisible();
+      await expect(missing).toHaveCount(0);
+      await retry.press('Enter');
+      const alert = main.getByRole('region', { name: 'Current Alerts' });
+      await expect(alert).toContainText('Connection failed');
+      await expect(main.getByText('Some related signals could not be loaded.')).toBeVisible();
+      await expect(missing).toHaveCount(0);
+      await expect(search).toHaveValue('summary');
+      await retry.press('Enter');
+      await expect(missing).toBeVisible();
+      await expect(retry).toHaveCount(0);
+      await expect(search).toHaveValue('summary');
+      await expect(group).toContainText('27');
+      await expect(other).toHaveCount(0);
+      const alertBox = await alert.boundingBox(),
+        searchBox = await search.boundingBox();
+      expect(alertBox!.y + alertBox!.height).toBeLessThanOrEqual(searchBox!.y);
+      expect(windows).toHaveLength(3);
+      expect(new Set(windows).size).toBe(1);
+      expect(groups).toHaveLength(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    }
+  );
+}

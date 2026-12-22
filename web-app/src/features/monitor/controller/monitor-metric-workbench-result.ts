@@ -57,9 +57,11 @@ type MonitorMetricWorkbenchResultInput = {
   setHistoryChartRange: MonitorMetricWorkbenchController['actions']['setHistoryChartRange'];
   setHistoryChartMode: MonitorMetricWorkbenchController['actions']['setHistoryChartMode'];
   retryRealtime: MonitorMetricWorkbenchController['actions']['retryRealtime'];
+  retryFavorites: MonitorMetricWorkbenchController['actions']['retryFavorites'];
   retryCatalog: MonitorMetricWorkbenchController['actions']['retryCatalog'];
   refreshHistoryChart: MonitorMetricWorkbenchController['actions']['refreshHistoryChart'];
   loadMoreHistoryCharts: MonitorMetricWorkbenchController['actions']['loadMoreHistoryCharts'];
+  retryInvestigation: MonitorMetricWorkbenchController['actions']['retryInvestigation'];
   openInvestigationSignal: MonitorMetricWorkbenchController['actions']['openInvestigationSignal'];
   refresh: () => void;
 };
@@ -110,8 +112,10 @@ function buildWorkbenchActions(input: MonitorMetricWorkbenchResultInput): Monito
     setHistoryChartMode: input.setHistoryChartMode,
     retryRealtime: input.retryRealtime,
     retryCatalog: input.retryCatalog,
+    retryFavorites: input.retryFavorites,
     refreshHistoryChart: input.refreshHistoryChart,
     loadMoreHistoryCharts: input.loadMoreHistoryCharts,
+    retryInvestigation: input.retryInvestigation,
     openInvestigationSignal: input.openInvestigationSignal,
     refresh: input.refresh,
     layout: input.layoutActions

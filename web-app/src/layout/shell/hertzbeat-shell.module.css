@@ -400,6 +400,7 @@
 }
 
 /* Keep these sticky controls anchored to the document scrollport. */
+.content:has([data-hb-operational-page][data-mode='form'] [data-hb-operational-form-actions]),
 .content:has([data-monitor-sticky-toolbar]),
 .content:has([data-entity-detail-navigation]) {
   overflow-x: clip;

@@ -2744,6 +2744,11 @@
     "saveImage": "チャート画像を保存",
     "saveImageError": "チャート画像を保存できませんでした。もう一度お試しください。",
     "favorites": "お気に入り",
+    "catalogError": "指標一覧を読み込めません",
+    "favoritesError": "お気に入りを読み込めません",
+    "realtimeError": "リアルタイム指標の取得に失敗しました",
+    "historyError": "履歴の取得に失敗しました",
+    "historyEmpty": "この期間にサンプルはありません。",
     "favoriteEmpty": "お気に入りのメトリクスはありません。",
     "favoriteSelect": "確認するお気に入りメトリクスを選択してください。",
     "favoriteUnavailable": "現在の監視定義では利用できません",
@@ -2839,6 +2844,8 @@
     }
   },
   "monitorSignals": {
+    "queryError": "アラートと関連シグナルの取得に失敗しました",
+    "partial": "関連シグナルの一部を読み込めませんでした。",
     "title": "モニターシグナルの証拠",
     "availability": "シグナルの可用性",
     "window": "調査ウィンドウ：{{start}} – {{end}} · {{timeZone}}",

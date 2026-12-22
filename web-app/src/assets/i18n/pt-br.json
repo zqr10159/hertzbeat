@@ -2744,6 +2744,11 @@
     "saveImage": "Salvar imagem do gráfico",
     "saveImageError": "Não foi possível salvar a imagem do gráfico. Tente novamente.",
     "favorites": "Favoritos",
+    "catalogError": "Falha ao carregar o catálogo de métricas",
+    "favoritesError": "Falha ao carregar favoritos",
+    "realtimeError": "Falha na consulta em tempo real",
+    "historyError": "Falha na consulta do histórico",
+    "historyEmpty": "Sem amostras neste período.",
     "favoriteEmpty": "Nenhuma métrica favorita foi salva.",
     "favoriteSelect": "Selecione uma métrica favorita para consultar os dados.",
     "favoriteUnavailable": "Indisponível na definição atual do monitor",
@@ -2839,6 +2844,8 @@
     }
   },
   "monitorSignals": {
+    "queryError": "Falha ao consultar alertas e sinais relacionados",
+    "partial": "Não foi possível carregar todos os sinais relacionados.",
     "title": "Evidências de sinais do monitor",
     "availability": "Disponibilidade dos sinais",
     "window": "Janela da investigação: {{start}} – {{end}} · {{timeZone}}",
