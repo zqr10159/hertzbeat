@@ -73,8 +73,8 @@ it.each(['group', 'measure', 'graph'] as const)('focuses the intended Ant field 
   expect(screen.queryByRole('dialog')).toBeNull();
   fireEvent.click(settings);
   const name = intent === 'group' ? 'explore.logAnalysis.by' : 'explore.logAnalysis.measureField';
-  await waitFor(() => expect(screen.getByRole('combobox', { name })).toHaveFocus());
-  expect(onFocused).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(onFocused).toHaveBeenCalledTimes(1));
+  expect(screen.getByRole('combobox', { name })).toHaveFocus();
 });
 
 it('keeps a pending analysis draft out of the inline authoring area', () => {

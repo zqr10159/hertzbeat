@@ -67,8 +67,14 @@ function isEmptyDirectory(state: DashboardViewProps['state']) {
   return state.listState === 'ready' && !state.selectedKey && !state.records.length && !state.incoming;
 }
 
+// Opening the default dashboard changes the editor's source and would discard a draft started mid-transition.
+function isSelectingHome(state: DashboardViewProps['state']) {
+  return !state.selectedKey && state.listState === 'loading';
+}
+
 function DashboardActions({ state, actions, openImport }: DashboardViewProps & { openImport: () => void }) {
   const { t } = useTranslation();
+  const selectingHome = isSelectingHome(state);
   if (state.editor)
     return (
       <Space wrap>
@@ -76,6 +82,7 @@ function DashboardActions({ state, actions, openImport }: DashboardViewProps & {
           {t('common.cancel')}
         </Button>
         <Button
+          key="save"
           disabled={state.busy || state.validationError || !state.canWrite}
           loading={state.busy}
           onClick={() => void actions.save()}
@@ -90,10 +97,16 @@ function DashboardActions({ state, actions, openImport }: DashboardViewProps & {
       {state.selectedKey && <Button onClick={() => actions.open()}>{t('signalDashboard.directory')}</Button>}
       {state.canWrite && (
         <>
-          <Button type={isEmptyDirectory(state) ? 'primary' : 'default'} onClick={() => actions.begin('new')}>
+          <Button
+            type={isEmptyDirectory(state) ? 'primary' : 'default'}
+            disabled={selectingHome}
+            onClick={() => actions.begin('new')}
+          >
             {t('signalDashboard.new')}
           </Button>
-          <Button onClick={openImport}>{t('signalDashboard.import')}</Button>
+          <Button disabled={selectingHome} onClick={openImport}>
+            {t('signalDashboard.import')}
+          </Button>
         </>
       )}
       {state.document && (

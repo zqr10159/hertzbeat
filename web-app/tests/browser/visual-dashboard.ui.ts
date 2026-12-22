@@ -18,7 +18,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import dashboard from '../../src/platform/perses/model/fixtures/supported-dashboard.json' with { type: 'json' };
 import { prepareVisualPage, settleVisualPage } from './visual-page';
-import { rect, resize } from './visual-interactions';
+import { rect, resize, responseGate } from './visual-interactions';
 
 const url = 'https://example.invalid/receipt';
 const end = Date.parse('2026-12-07T10:30:00Z');
@@ -169,6 +169,7 @@ for (const width of [1331, 390]) {
     const dialog = page.getByRole('dialog', { name: 'Import dashboard' });
     const text = dialog.getByRole('textbox', { name: 'Dashboard document JSON' });
     const copy = dialog.getByRole('checkbox', { name: 'Import as a copy with a new ID' });
+    await expect(trigger).toBeEnabled();
     await trigger.focus();
     await page.keyboard.press('Enter');
     await copy.press('Space');
@@ -299,7 +300,9 @@ test('Moving and undoing a copied panel reveals its tab, keeps selection and pre
   await expect(copy).toHaveAttribute('aria-pressed', 'true');
   const group = main.getByRole('combobox', { name: 'Panel group' });
   await group.press('Enter');
-  await page.locator('.ant-select-item-option-content').filter({ hasText: 'Storage' }).click();
+  await expect(group).toHaveAttribute('aria-expanded', 'true');
+  await group.press('ArrowDown');
+  await group.press('Enter');
   const tab = (name: string) => table.getByRole('tab', { name });
   await expect(tab('Storage')).toHaveAttribute('aria-selected', 'true');
   await expect(copy).toHaveAttribute('aria-pressed', 'true');
@@ -308,6 +311,7 @@ test('Moving and undoing a copied panel reveals its tab, keeps selection and pre
   await tab('Nodes').press('Enter');
   await expect(tab('Nodes')).toHaveAttribute('aria-selected', 'true');
   await expect(title).toHaveValue('JVM memory');
+  await settleVisualPage(page);
   await title.fill('Changed while removed');
   await expect(title).toHaveValue('Changed while removed');
   await expect(table.getByRole('button', { name: 'Changed while removed', exact: true })).toHaveAttribute(
@@ -388,6 +392,40 @@ test('a time preset sends one query, Back restores the fixed range and All dashb
   await expect(table.getByText('west', { exact: true })).toBeVisible();
 });
 
+test('a pending home selection cannot replace a new dashboard or an import', async ({ page }) => {
+  await prepareVisualPage(page, 'dashboards', 'en-US');
+  const gate = responseGate();
+  const row = {
+    version: 'hertzbeat-perses-v1',
+    dashboardKey: dashboard.metadata.name,
+    title: dashboard.spec.display.name,
+    document: dashboard,
+    revision: 0
+  };
+  await page.route('**/api/signal/dashboard', async route => {
+    await gate.pending;
+    await route.fulfill({ json: { code: 0, data: [row] } });
+  });
+  const main = page.getByRole('main');
+  const create = main.getByRole('button', { name: 'New dashboard', exact: true });
+  const upload = main.getByRole('button', { name: 'Import dashboard', exact: true });
+  try {
+    await page.goto('/observability/dashboards');
+    await expect(create).toBeDisabled();
+    await expect(upload).toBeDisabled();
+  } finally {
+    gate.release();
+  }
+  await expect(create).toBeEnabled();
+  await expect(upload).toBeEnabled();
+  await create.press('Enter');
+  const name = main.getByRole('textbox', { name: 'Dashboard name', exact: true });
+  await name.fill('New checkout');
+  await expect(page).toHaveURL(url => url.searchParams.get('dashboard') === row.dashboardKey);
+  await expect(name).toHaveValue('New checkout');
+  await expect(main.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
+});
+
 test('saving a new dashboard never exposes the previous board for the next Edit', async ({ page }) => {
   const { main, dashboardKey } = await openTable(page);
   const previous = tableDashboard();
@@ -412,9 +450,15 @@ test('saving a new dashboard never exposes the previous board for the next Edit'
   await title.fill('Checkout response');
   await main.evaluate(root => {
     const observer = new MutationObserver(() => {
-      const edit = Array.from(root.querySelectorAll('button')).find(b => b.textContent?.trim() === 'Edit dashboard');
+      const buttons = Array.from(root.querySelectorAll('button'));
+      const edit = buttons.find(b => b.textContent?.trim() === 'Edit dashboard');
       if (!edit) return;
       observer.disconnect();
+      const directory = buttons.find(b => b.textContent?.trim() === 'All dashboards');
+      root.setAttribute(
+        'data-directory-ready',
+        String(!!directory && !directory.querySelector('[aria-label="loading"]'))
+      );
       root.setAttribute('data-first-edit-key', new URL(location.href).searchParams.get('dashboard') ?? '');
       root.setAttribute('data-first-edit-title', String(root.textContent?.includes('Checkout response')));
     });
@@ -425,6 +469,8 @@ test('saving a new dashboard never exposes the previous board for the next Edit'
   expect(writes).toHaveLength(1);
   expect(writes[0]).not.toBe(dashboardKey);
   await expect(main).toHaveAttribute('data-first-edit-key', writes[0]);
+  await expect(main).toHaveAttribute('data-directory-ready', 'true');
+  await expect(button('All dashboards')).toBeEnabled();
   await expect(main).toHaveAttribute('data-first-edit-title', 'true', { timeout: 1500 });
   await button('Edit dashboard').press('Enter');
   await expect(title).toHaveValue('Checkout response');
