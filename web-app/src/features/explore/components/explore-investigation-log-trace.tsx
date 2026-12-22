@@ -26,6 +26,7 @@ import type {
   LogInvestigationViewState
 } from '../model/explore-investigation-contract';
 import traceStyles from './explore-investigation-trace.module.css';
+import { LogEvidencePreview } from './explore-log-related-evidence';
 import { InvestigationTraceState } from './explore-investigation-trace-state';
 import { InvestigationSection } from './explore-investigation-view-primitives';
 
@@ -43,12 +44,7 @@ export function InvestigationLogTrace(props: Props) {
   const panel = readyGantt(trace.state, props.state.perses.gantt);
   const log = props.state.snapshot.selectedLog.log;
   return (
-    <InvestigationSection
-      title={t('exploreInvestigation.sections.traces')}
-      action={panel ? () => props.onFocusTrace('span') : undefined}
-      actionLabel={t('exploreInvestigation.actions.focusTrace')}
-      evidenceCurrent={props.evidenceCurrent}
-    >
+    <InvestigationSection title={t('exploreInvestigation.sections.traces')} evidenceCurrent={props.evidenceCurrent}>
       {panel ? (
         <>
           {panel.outcome.truncated === true ? (
@@ -56,14 +52,16 @@ export function InvestigationLogTrace(props: Props) {
               {t('exploreInvestigation.trace.loadedSpanLimitNotice')}
             </Typography.Text>
           ) : null}
-          <HertzBeatTracingGanttChartResult
-            className={traceStyles.ganttRuntime}
-            title={t('exploreInvestigation.logs.exactTrace')}
-            ariaLabel={t('exploreInvestigation.logs.exactTrace')}
-            messages={props.messages}
-            query={panel.query}
-            outcome={panel.outcome}
-          />
+          <LogEvidencePreview label={t('exploreInvestigation.logs.tracePreview')}>
+            <HertzBeatTracingGanttChartResult
+              className={traceStyles.ganttRuntime}
+              title={t('exploreInvestigation.logs.exactTrace')}
+              ariaLabel={t('exploreInvestigation.logs.exactTrace')}
+              messages={props.messages}
+              query={panel.query}
+              outcome={panel.outcome}
+            />
+          </LogEvidencePreview>
         </>
       ) : (
         <InvestigationTraceState

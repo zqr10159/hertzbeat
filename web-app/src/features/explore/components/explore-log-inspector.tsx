@@ -21,7 +21,8 @@ import type { LogColumnControls } from '../model/explore-log-columns';
 import type { LogInspectorAnalysisControls } from '../model/explore-log-inspector-analysis';
 import type { LogInspectorFilterControls } from '../model/explore-log-inspector-filter';
 import type { LogRow } from '../model/explore-signal-contract';
-import { useEvidenceCopy } from './explore-evidence-copy';
+import { useLogRecordCopy } from './explore-evidence-copy';
+import { LogCopyStatus } from './explore-log-record-copy';
 import { InspectorContent, type InspectorMode } from './explore-log-inspector-content';
 import { prettyJsonSource } from '@/core/json-source';
 import { InspectorRecordSummary } from './explore-log-record-summary';
@@ -29,11 +30,6 @@ import { InspectorHeader } from './explore-log-inspector-header';
 import { logInspectorFields } from './explore-log-inspector-model';
 import styles from './explore-log-inspector.module.css';
 import { traceActionReason } from './log-trace-action';
-
-const copyStatusKeys = {
-  copied: 'explore.perses.logCopied',
-  failed: 'explore.perses.logCopyFailed'
-} as const;
 
 type Props = LogInspectorFilterControls &
   LogInspectorAnalysisControls & {
@@ -69,7 +65,7 @@ export function ExploreLogInspector(props: Props) {
     [props.row, props.recordSource]
   );
   const fields = useMemo(() => logInspectorFields(props.row), [props.row]);
-  const { copy, status, sequence } = useEvidenceCopy(json);
+  const { copy, status, sequence, onCopyKey } = useLogRecordCopy(json, props.evidenceCurrent);
   return (
     <aside
       ref={inspectorRef}
@@ -81,7 +77,10 @@ export function ExploreLogInspector(props: Props) {
       aria-label={t('explore.perses.logInspector')}
       aria-busy={props.pending || undefined}
       data-card-depth="1"
-      onKeyDown={event => handleInspectorKeyDown(event, props, copy)}
+      onKeyDown={event => {
+        onCopyKey(event);
+        handleInspectorKeyDown(event, props);
+      }}
     >
       <InspectorHeader
         {...props}
@@ -98,16 +97,7 @@ export function ExploreLogInspector(props: Props) {
       {props.scopeHint && <p className={styles.scopeHint}>{props.scopeHint}</p>}
       <CalculatedInspectorValues values={props.calculatedValues} />
       <InspectorEvidenceContent {...{ props, activeMode, setMode, json, fields }} />
-      <span
-        key={sequence}
-        className={styles.liveStatus}
-        role="status"
-        aria-label={t('explore.perses.copyStatus')}
-        aria-live="polite"
-        aria-atomic="true"
-      >
-        {status === 'idle' ? '' : t(copyStatusKeys[status])}
-      </span>
+      <LogCopyStatus status={status} sequence={sequence} />
     </aside>
   );
 }
@@ -126,28 +116,13 @@ function CalculatedInspectorValues({ values }: { values: Props['calculatedValues
   );
 }
 
-function isRecordCopy(event: React.KeyboardEvent<HTMLElement>) {
-  if (event.key.toLowerCase() !== 'c' || event.ctrlKey === event.metaKey) return false;
-  if (event.shiftKey || event.altKey || window.getSelection()?.isCollapsed === false) return false;
-  const target = event.target;
-  return (
-    target instanceof Element &&
-    !target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
-  );
-}
-
-function handleInspectorKeyDown(event: React.KeyboardEvent<HTMLElement>, props: Props, copy: () => Promise<void>) {
+function handleInspectorKeyDown(event: React.KeyboardEvent<HTMLElement>, props: Props) {
   // A modal or menu rendered through a portal owns Escape, even inside a transaction drawer.
   if (!(event.target instanceof Node && event.currentTarget.contains(event.target))) {
     if (event.key === 'Escape') event.stopPropagation();
     return;
   }
   if (event.defaultPrevented || event.nativeEvent.isComposing) return;
-  if (props.evidenceCurrent && isRecordCopy(event)) {
-    event.preventDefault();
-    void copy();
-    return;
-  }
   if (event.key === 'Escape') {
     event.preventDefault();
     event.stopPropagation();

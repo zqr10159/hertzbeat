@@ -481,6 +481,45 @@ describe('focused Explore investigation presentation', () => {
     expect(runtime.metric).not.toHaveBeenCalled();
   });
 
+  it('shows the same source fields in the deep link field tree and JSON', () => {
+    const ready = logReady();
+    renderLog(ready);
+    const inspector = screen.getByRole('region', { name: i18n.t('explore.perses.logInspector') });
+    expect(inspector.querySelector('[data-field="resourceAttributes.service.name"]')).toHaveTextContent('checkout');
+    expect(inspector.querySelector('[data-field="identity.entityId"]')).toHaveTextContent('10');
+    expect(inspector.querySelector('[data-field="traceFlags"]')).toBeNull();
+    fireEvent.click(within(inspector).getByRole('tab', { name: 'JSON' }));
+    expect(JSON.parse(inspector.querySelector('pre')!.textContent)).toEqual(ready.snapshot.selectedLog.log);
+  });
+
+  it('copies only the selected investigation payload with its original field names', async () => {
+    const ready = logReady();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      renderLog(ready);
+      const inspector = screen.getByRole('region', { name: i18n.t('explore.perses.logInspector') });
+      fireEvent.click(within(inspector).getByRole('button', { name: 'Copy log' }));
+      expect(JSON.parse(writeText.mock.calls[0]![0] as string)).toEqual(ready.snapshot.selectedLog.log);
+      await within(inspector).findByText(i18n.t('explore.perses.logCopied'));
+      fireEvent.keyDown(within(inspector).getByRole('tab', { name: 'Fields' }), { key: 'c', metaKey: true });
+      expect(writeText).toHaveBeenCalledTimes(2);
+    } finally {
+      if (original) Object.defineProperty(navigator, 'clipboard', original);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
+  it('prevents copying stale evidence and keeps the message in the selected log', () => {
+    renderLog(logReady(), { evidenceCurrent: false });
+    const inspector = screen.getByRole('region', { name: i18n.t('explore.perses.logInspector') });
+    expect(within(inspector).getByRole('region', { name: 'Message' })).toHaveTextContent('payment timeout');
+    expect(within(inspector).getByRole('button', { name: 'Copy log' })).toBeDisabled();
+    expect(within(inspector).getByRole('button', { name: 'Focus trace' })).toBeDisabled();
+    expect(within(inspector).getByRole('button', { name: 'View full message' })).toBeDisabled();
+  });
+
   it('keeps selected Log and nearby Logs together while using the controller callback for Trace focus', () => {
     const focusTrace = vi.fn();
     const openTopology = vi.fn();
@@ -504,13 +543,16 @@ describe('focused Explore investigation presentation', () => {
     expect(openTopology).toHaveBeenCalledOnce();
   });
 
-  it('shows partial completeness for the Log-first embedded Trace', () => {
+  it('shows partial completeness before mounting a Log-first trace preview', async () => {
     const ready = logReady();
     ready.snapshot.trace.detail!.partial = true;
     const gantt = ready.perses.gantt;
     if (gantt?.outcome.state === 'ready') gantt.outcome.truncated = true;
     renderLog(ready);
     expect(screen.getByText(i18n.t('exploreInvestigation.trace.loadedSpanLimitNotice'))).toBeVisible();
+    expect(runtime.gantt).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText(i18n.t('exploreInvestigation.logs.tracePreview')));
+    expect(await screen.findByTestId('perses-gantt')).toBeVisible();
   });
 
   it('shows preview metadata for selected and nearby Log attributes', () => {
@@ -524,9 +566,14 @@ describe('focused Explore investigation presentation', () => {
       }
     ];
     renderLog(ready);
-    expect(screen.getByText(/Attribute values for/)).toHaveTextContent('attributes.arguments');
-    expect(screen.getByText(/Attribute values for/)).toHaveTextContent('resourceAttributes.process.command_args');
-    expect(screen.getByText(/Attribute values for/)).toHaveTextContent('2');
+    const selected = screen.getByRole('complementary', { name: i18n.t('exploreInvestigation.sections.selectedLog') });
+    const nearby = screen.getByRole('region', { name: i18n.t('exploreInvestigation.sections.nearbyLogs') });
+    expect(within(selected).getByText(/Attribute values for/)).toHaveTextContent('attributes.arguments');
+    expect(within(nearby).getByText(/Attribute values for/)).toHaveTextContent(
+      'resourceAttributes.process.command_args'
+    );
+    expect(within(selected).getByText(/Attribute values for/)).not.toHaveTextContent('process.command_args');
+    expect(within(nearby).getByText(/Attribute values for/)).not.toHaveTextContent('attributes.arguments');
   });
 
   it('keeps Log Topology visible but honestly unavailable without a safe authoritative identity', () => {
