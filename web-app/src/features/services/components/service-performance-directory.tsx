@@ -87,7 +87,7 @@ function PerformanceResults({
         layout={layout}
         compact={compact}
         rowKey={row => row.entity.id}
-        columns={performanceColumns(t, actions, compact, state.query.sort)}
+        columns={performanceColumns(t, actions, compact, state.query)}
         dataSource={page.content}
         pagination={{
           current: page.pageIndex + 1,

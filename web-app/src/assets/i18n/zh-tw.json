@@ -64,6 +64,10 @@
     "status": "狀態頁"
   },
   "serviceMap": {
+    "health": "健康",
+    "monitor": "目前監控",
+    "alert": "目前告警",
+    "incident": "關聯的狀態頁事件",
     "openDeployment": "查看服務詳情",
     "relationBatch": "此時段還有呼叫關係可載入。",
     "missingProfiles": "部分服務資料暫時無法取得，地圖顯示已查到的呼叫。",
@@ -6039,6 +6043,8 @@
     }
   },
   "services": {
+    "noHealthEvidence": "尚無可用的健康評估。已關聯的監控、作用中的警報或服務事件可提供依據。",
+    "viewRegistration": "查看服務登記",
     "showAllColumns": "全部欄位",
     "compactColumns": "精簡欄位",
     "title": "服務",

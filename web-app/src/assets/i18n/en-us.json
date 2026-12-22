@@ -64,6 +64,10 @@
     "status": "Status"
   },
   "serviceMap": {
+    "health": "Health",
+    "monitor": "Current monitors",
+    "alert": "Current alerts",
+    "incident": "Linked status incident",
     "openDeployment": "Open service details",
     "relationBatch": "More relationships are available in this window.",
     "missingProfiles": "Some service details could not be loaded. The map shows observed calls.",
@@ -6039,6 +6043,8 @@
     }
   },
   "services": {
+    "noHealthEvidence": "No health evaluation is available. A linked monitor, an active alert, or a service incident can provide evidence.",
+    "viewRegistration": "View service registration",
     "showAllColumns": "All columns",
     "compactColumns": "Compact columns",
     "title": "Services",

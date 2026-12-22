@@ -74,6 +74,8 @@ export function catalogObservationRow(row: ServiceDirectoryPage['content'][numbe
     serviceNamespace,
     environment,
     status,
+    profile: row.profile,
+    timeZone: plan.timeZone,
     signals: row.signals ?? []
   } as const;
 }

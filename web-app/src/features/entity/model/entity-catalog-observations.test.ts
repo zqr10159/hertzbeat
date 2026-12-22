@@ -69,7 +69,16 @@ describe('catalog observations', () => {
     const row = { identity, state: 'empty' as const, summary: null, entity: null };
     const plan = catalogObservationPlan(defaultEntityQuery, url, time);
     if (plan.kind !== 'ready') throw Error('Missing scope');
-    const result = catalogObservationRow({ ...row, registrationDetached: true }, plan, '/entities');
+    const profile = {
+      technology: null,
+      application: null,
+      team: null,
+      health: 'degraded',
+      healthSource: 'alert' as const,
+      evaluatedAt: 2200
+    };
+    const result = catalogObservationRow({ ...row, profile, registrationDetached: true }, plan, '/entities');
+    expect(result).toMatchObject({ profile, timeZone: 'Asia/Seoul' });
     expect(result.status).toBe('detached');
     expect(Object.fromEntries(new URL(result.path, 'https://example.test').searchParams)).toMatchObject({
       serviceName: 'checkout',

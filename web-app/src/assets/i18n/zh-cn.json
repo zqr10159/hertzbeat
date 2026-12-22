@@ -64,6 +64,10 @@
     "status": "状态页"
   },
   "serviceMap": {
+    "health": "健康",
+    "monitor": "当前监控",
+    "alert": "当前告警",
+    "incident": "关联的状态页事件",
     "openDeployment": "查看服务详情",
     "relationBatch": "该时段还有调用关系可加载。",
     "missingProfiles": "部分服务资料暂不可用，地图展示已查到的调用。",
@@ -6039,6 +6043,8 @@
     }
   },
   "services": {
+    "noHealthEvidence": "尚无可用的健康评估。已关联的监控、活动告警或服务事件可提供依据。",
+    "viewRegistration": "查看服务登记",
     "showAllColumns": "全部列",
     "compactColumns": "精简列",
     "title": "服务",

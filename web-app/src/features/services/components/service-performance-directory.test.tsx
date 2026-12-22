@@ -239,7 +239,55 @@ it('offers all fields on demand without losing the compact ranking', () => {
   render(<ServicePerformanceDirectory {...props} />);
   expect(screen.getAllByRole('columnheader')).toHaveLength(2);
   fireEvent.click(screen.getByRole('button', { name: 'services.showAllColumns' }));
-  expect(screen.getAllByRole('columnheader')).toHaveLength(7);
+  expect(screen.getAllByRole('columnheader')).toHaveLength(8);
+  expect(screen.getByRole('columnheader', { name: 'serviceMap.health' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'services.compactColumns' }));
   expect(screen.getAllByRole('columnheader')).toHaveLength(2);
+});
+
+it('opens the reported monitor status with its evaluation time and never infers it from RED', async () => {
+  const row = page.content[0]!;
+  const entity = {
+    ...row.entity,
+    statusEvidence: { status: 'healthy', monitorTotal: 1, evaluatedAt: '2026-12-04T20:59:37Z' }
+  };
+  render(
+    <ServicePerformanceDirectory
+      {...props}
+      state={{
+        ...props.state,
+        query: { timeZone: 'UTC' },
+        performance: { kind: 'ready', data: { ...page, content: [{ ...row, entity }] } }
+      }}
+    />
+  );
+  const status = screen.getByRole('button', { name: /serviceMap\.healthValues\.healthy.*serviceMap\.monitor.*UTC/u });
+  fireEvent.click(status);
+  expect(await screen.findByRole('tooltip')).toHaveTextContent('20:59:37');
+});
+it('opens the bound monitor section for the exact deployment from an unexplained health state', async () => {
+  const query = { start: 1000, end: 61000, timeZone: 'UTC' };
+  const open = vi.fn<(path: string) => void>();
+  render(
+    <ServicePerformanceDirectory
+      {...props}
+      state={{
+        ...props.state,
+        query,
+        performance: { kind: 'ready', data: page }
+      }}
+      actions={{ ...props.actions, open }}
+    />
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: /serviceMap\.healthValues\.unknown.*services\.noHealthEvidence/u })
+  );
+  const hint = await screen.findByRole('tooltip');
+  fireEvent.click(within(hint).getByRole('button', { name: 'entity.sections.monitors' }));
+  const target = new URL(open.mock.calls[0]![0], 'https://hertzbeat.local');
+  expect(target.pathname).toBe('/entities/7');
+  expect(target.hash).toBe('#entity-monitors');
+  expect(target.searchParams.get('serviceName')).toBe('checkout');
+  expect(target.searchParams.get('environment')).toBe('prod');
+  expect(target.searchParams.get('returnTo')).toContain('/observability/services?');
 });

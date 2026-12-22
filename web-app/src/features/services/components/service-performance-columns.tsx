@@ -16,6 +16,8 @@
  */
 
 import { Button } from 'antd';
+import { ServiceHealthCell } from './service-health-cell';
+import type { ServicesQuery } from '@/shared/navigation/services-path';
 import type { ServiceColumn } from './service-directory-table';
 import type { TFunction } from 'i18next';
 import type { ServicePerformanceRow } from '../model/service-performance-model';
@@ -24,8 +26,8 @@ import styles from './services-view.module.css';
 export function performanceColumns(
   t: TFunction,
   actions: ServicesActions,
-  compact = false,
-  sort = 'errorCount'
+  compact: boolean,
+  query: ServicesQuery
 ): ServiceColumn<ServicePerformanceRow>[] {
   const columns: ServiceColumn<ServicePerformanceRow>[] = [
     {
@@ -40,6 +42,26 @@ export function performanceColumns(
       width: 126,
       render: (_, row) => row.identity?.deploymentEnvironment ?? row.entity.environment ?? t('services.unknown')
     },
+    ...metricColumns(t),
+    {
+      title: t('serviceMap.health'),
+      key: 'health',
+      width: 144,
+      render: (_, row) => <ServiceHealthCell row={row} query={query} open={actions.open} />
+    },
+    {
+      title: t('services.dataState'),
+      key: 'state',
+      width: 166,
+      render: (_, row) => t(`services.observation.${row.state}`)
+    }
+  ];
+  if (!compact) return columns;
+  return compactRanking(columns, query.sort ?? 'errorCount');
+}
+
+function metricColumns(t: TFunction): ServiceColumn<ServicePerformanceRow>[] {
+  return [
     {
       title: t('services.requests'),
       key: 'requests',
@@ -67,16 +89,8 @@ export function performanceColumns(
       width: 112,
       align: 'right',
       render: (_, row) => performanceValue(row.summary?.latencyP95Ms, t, ' ms')
-    },
-    {
-      title: t('services.dataState'),
-      key: 'state',
-      width: 166,
-      render: (_, row) => t(`services.observation.${row.state}`)
     }
   ];
-  if (!compact) return columns;
-  return compactRanking(columns, sort);
 }
 
 function compactRanking(

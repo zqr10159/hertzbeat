@@ -22,6 +22,7 @@ import { Link } from 'react-router-dom';
 import { readServiceMapHandoffPath, serviceCallSource, serviceMapPath } from '@/features/topology/navigation';
 import { servicesExactWindow, type ServicesQuery } from '@/shared/navigation/services-path';
 import type { ServiceObservationRow } from '../model/service-observation';
+import { ServiceHealthStatus } from '@/shared/service-catalog/service-health-status';
 import { buildServiceSignalPath } from '../model/services-navigation';
 import { performanceValue } from './service-performance-columns';
 
@@ -85,7 +86,8 @@ export function ObservedServiceOverview({ row, query }: Props) {
           </Descriptions.Item>
         </Descriptions>
       )}
-      <Flex wrap gap="middle">
+      <Flex wrap gap="middle" align="center">
+        <ServiceHealthStatus evidence={row.profile} timeZone={query.timeZone} />
         {signals?.map(signal => (
           <Link key={signal} to={buildServiceSignalPath(query, signal)}>
             {t(signalLabels[signal])}

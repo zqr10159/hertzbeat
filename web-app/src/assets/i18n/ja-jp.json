@@ -64,6 +64,10 @@
     "status": "ステータス"
   },
   "serviceMap": {
+    "health": "健全性",
+    "monitor": "現在の監視",
+    "alert": "現在のアラート",
+    "incident": "関連するインシデント",
     "openDeployment": "サービスの詳細を開く",
     "relationBatch": "この期間にはさらに呼び出し関係があります。",
     "missingProfiles": "一部のサービス情報を取得できません。マップには観測された呼び出しを表示しています。",
@@ -6039,6 +6043,8 @@
     }
   },
   "services": {
+    "noHealthEvidence": "ヘルス評価はまだありません。関連付けた監視、発生中のアラート、またはサービスのインシデントが評価の根拠になります。",
+    "viewRegistration": "サービスの登録状況",
     "showAllColumns": "すべての列",
     "compactColumns": "列を絞る",
     "title": "サービス",

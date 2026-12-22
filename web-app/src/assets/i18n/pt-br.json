@@ -64,6 +64,10 @@
     "status": "Status"
   },
   "serviceMap": {
+    "health": "Saúde",
+    "monitor": "Monitores atuais",
+    "alert": "Alertas atuais",
+    "incident": "Incidente vinculado",
     "openDeployment": "Abrir detalhes do serviço",
     "relationBatch": "Há mais relações de chamada neste período.",
     "missingProfiles": "Alguns detalhes dos serviços estão indisponíveis. O mapa exibe as chamadas observadas.",
@@ -6039,6 +6043,8 @@
     }
   },
   "services": {
+    "noHealthEvidence": "Ainda não há uma avaliação de saúde. Um monitor vinculado, um alerta ativo ou um incidente do serviço pode fornecer evidências.",
+    "viewRegistration": "Ver cadastro do serviço",
     "showAllColumns": "Todas as colunas",
     "compactColumns": "Colunas compactas",
     "title": "Serviços",

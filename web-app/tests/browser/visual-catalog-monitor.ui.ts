@@ -109,3 +109,106 @@ test('a filtered catalog round trip retains its page, service identity and time 
   expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject(Object.fromEntries(search));
   expect(writes).toEqual([]);
 });
+
+for (const width of [1331, 390]) {
+  test(
+    'service health opens the measured source and the exact monitor bindings at ' + width + 'px',
+    async ({ page }) => {
+      await prepareVisualPage(page, 'entities', 'en-US');
+      await page.setViewportSize({ width, height: 901 });
+      const { writes, entity } = await installServiceRecord(page);
+      const window = { start: 1796637600000, end: 1796639400000 };
+      const scope = { serviceName: 'checkout', serviceNamespace: 'store', environment: 'prod' };
+      const row = { entity, identityCount: 1, monitorCount: 1, relationCount: 0, activeAlertCount: 0 };
+      await page.route('**/api/entities/services/observations/directory?*', route =>
+        route.fulfill({
+          json: {
+            code: 0,
+            data: {
+              state: 'ready',
+              totalElements: 2,
+              pageIndex: 0,
+              pageSize: 10,
+              candidateLimit: null,
+              sort: 'name',
+              order: 'asc',
+              window,
+              population: 'observed_server_spans',
+              source: 'greptime_native_otlp',
+              resolutionSeconds: 0,
+              content: ['store', 'payments'].map((namespace, index) => ({
+                identity: {
+                  workspaceId: 'default',
+                  entityId: index ? null : '7',
+                  entityType: 'service',
+                  serviceName: scope.serviceName,
+                  serviceNamespace: namespace,
+                  deploymentEnvironment: scope.environment
+                },
+                entity: index ? null : row,
+                state: 'empty',
+                signals: ['logs'],
+                summary: null,
+                profile: {
+                  technology: null,
+                  team: null,
+                  application: null,
+                  health: 'healthy',
+                  healthSource: index ? null : 'monitor',
+                  evaluatedAt: index ? null : window.end
+                }
+              }))
+            }
+          }
+        })
+      );
+      const search = new URLSearchParams({
+        start: String(window.start),
+        end: String(window.end),
+        timeZone: 'Asia/Seoul',
+        type: 'service',
+        search: 'checkout',
+        environment: 'prod'
+      });
+      await page.goto('/entities?' + search.toString());
+      const other = page.getByRole('row').filter({ hasText: 'payments' });
+      const unknown = other.getByRole('button', { name: /Unknown.*No health evaluation/u });
+      await unknown.press('Enter');
+      const detail = page.getByRole('tooltip');
+      await expect(detail.getByRole('link', { name: 'Monitor bindings' })).toHaveCount(0);
+      const registration = detail.getByRole('link', { name: 'View service registration' });
+      await expect(registration).toBeFocused();
+      expect(new URL((await registration.getAttribute('href'))!, page.url()).searchParams.get('serviceNamespace')).toBe(
+        'payments'
+      );
+      await page.keyboard.press('Escape');
+      await expect(unknown).toBeFocused();
+      await expect(detail).toBeHidden();
+      const target = page
+        .getByRole('row')
+        .filter({ hasText: 'store' })
+        .getByRole('button', { name: /Healthy.*Current monitors/u });
+      await target.press('Enter');
+      const link = detail.getByRole('link', { name: 'Monitor bindings' });
+      await expect(link).toBeFocused();
+      await expect(detail).toContainText('GMT+9');
+      await link.press('Enter');
+      await expect(page).toHaveURL(target => target.pathname === '/entities/7' && target.hash === '#entity-monitors');
+      const url = new URL(page.url());
+      expect(url.pathname + url.hash).toBe('/entities/7#entity-monitors');
+      expect(Object.fromEntries(url.searchParams)).toMatchObject({
+        ...scope,
+        deployment: 'observed',
+        start: String(window.start),
+        end: String(window.end),
+        timeZone: 'Asia/Seoul'
+      });
+      await expect(page.locator('#entity-monitors')).toBeFocused();
+      await page.getByRole('main').getByRole('button', { name: 'Back', exact: true }).press('Enter');
+      await expect(target).toBeVisible();
+      expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject(Object.fromEntries(search));
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+      expect(writes).toEqual([]);
+    }
+  );
+}
