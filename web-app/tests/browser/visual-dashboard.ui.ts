@@ -18,7 +18,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import dashboard from '../../src/platform/perses/model/fixtures/supported-dashboard.json' with { type: 'json' };
 import { prepareVisualPage, settleVisualPage } from './visual-page';
-import { rect, resize } from './visual-interactions';
+import { rect, resize, responseGate } from './visual-interactions';
 
 const url = 'https://example.invalid/receipt';
 const end = Date.parse('2026-12-07T10:30:00Z');
@@ -169,6 +169,7 @@ for (const width of [1331, 390]) {
     const dialog = page.getByRole('dialog', { name: 'Import dashboard' });
     const text = dialog.getByRole('textbox', { name: 'Dashboard document JSON' });
     const copy = dialog.getByRole('checkbox', { name: 'Import as a copy with a new ID' });
+    await expect(trigger).toBeEnabled();
     await trigger.focus();
     await page.keyboard.press('Enter');
     await copy.press('Space');
@@ -386,6 +387,40 @@ test('a time preset sends one query, Back restores the fixed range and All dashb
   await page.goBack();
   await expect(page).toHaveURL(url => url.searchParams.get('dashboard') === dashboardKey);
   await expect(table.getByText('west', { exact: true })).toBeVisible();
+});
+
+test('a pending home selection cannot replace a new dashboard or an import', async ({ page }) => {
+  await prepareVisualPage(page, 'dashboards', 'en-US');
+  const gate = responseGate();
+  const row = {
+    version: 'hertzbeat-perses-v1',
+    dashboardKey: dashboard.metadata.name,
+    title: dashboard.spec.display.name,
+    document: dashboard,
+    revision: 0
+  };
+  await page.route('**/api/signal/dashboard', async route => {
+    await gate.pending;
+    await route.fulfill({ json: { code: 0, data: [row] } });
+  });
+  const main = page.getByRole('main');
+  const create = main.getByRole('button', { name: 'New dashboard', exact: true });
+  const upload = main.getByRole('button', { name: 'Import dashboard', exact: true });
+  try {
+    await page.goto('/observability/dashboards');
+    await expect(create).toBeDisabled();
+    await expect(upload).toBeDisabled();
+  } finally {
+    gate.release();
+  }
+  await expect(create).toBeEnabled();
+  await expect(upload).toBeEnabled();
+  await create.press('Enter');
+  const name = main.getByRole('textbox', { name: 'Dashboard name', exact: true });
+  await name.fill('New checkout');
+  await expect(page).toHaveURL(url => url.searchParams.get('dashboard') === row.dashboardKey);
+  await expect(name).toHaveValue('New checkout');
+  await expect(main.getByRole('button', { name: 'Save', exact: true })).toBeEnabled();
 });
 
 test('saving a new dashboard never exposes the previous board for the next Edit', async ({ page }) => {
