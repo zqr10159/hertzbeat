@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { placeDashboardPanel } from './signal-dashboard-authoring';
 import { dashboardGrids, dashboardPanelQueryPairs } from '@/platform/perses';
 import type { HertzBeatDashboardDocument } from '@/platform/perses';
 
@@ -111,26 +112,49 @@ function newPanelPlugin(kind: DashboardPanelKind): Panel['spec']['plugin'] {
   return { kind, spec: {} };
 }
 
+export type DashboardMetricSource = 'telemetry' | 'monitor';
+export type DashboardMetricPreset =
+  | { kind: 'TimeSeriesChart' | 'StatChart' | 'GaugeChart'; source: 'monitor' }
+  | { kind: 'TimeSeriesChart'; source: 'telemetry' };
+
+function variableContext(document: HertzBeatDashboardDocument) {
+  const context = Object.fromEntries(
+    document.spec.variables.map(variable => [variable.spec.name, '${' + variable.spec.name + '}'])
+  );
+  return Object.keys(context).length ? context : undefined;
+}
+
+export function emptyDashboardMetricQuery(
+  document: HertzBeatDashboardDocument,
+  source: DashboardMetricSource
+): Panel['spec']['queries'][number]['spec']['plugin']['spec']['query'] {
+  if (source === 'monitor')
+    return {
+      signal: 'metrics',
+      queryKind: 'time-series',
+      metric: { name: '', monitor: { mode: 'fixed', ids: [], app: '', group: '' } }
+    };
+  const context = variableContext(document);
+  return { signal: 'metrics', queryKind: 'time-series', metric: { name: '' }, ...(context && { context }) };
+}
+
 export function addEmptyDashboardPanel(
   document: HertzBeatDashboardDocument,
   id: string,
   title: string,
-  group = 0
+  group = 0,
+  preset?: DashboardMetricPreset
 ): HertzBeatDashboardDocument {
   const next = structuredClone(document);
-  const panel = newDashboardPanel('LogsTable', title);
-  const context = Object.fromEntries(
-    next.spec.variables.map(variable => [variable.spec.name, '${' + variable.spec.name + '}'])
-  );
-  if (Object.keys(context).length) Object.assign(panel.spec.queries[0].spec.plugin.spec.query, { context });
+  const panel = preset
+    ? newDashboardPanel(preset.kind, title)
+    : newDashboardPanel('LogsTable', title, variableContext(document));
+  if (preset) panel.spec.queries[0].spec.plugin.spec.query = emptyDashboardMetricQuery(document, preset.source);
   next.spec.panels[id] = panel;
   const items = dashboardGrids(next.spec.layouts)[group]!.items;
-  items.push({
-    x: 0,
-    y: Math.max(0, ...items.map(item => item.y + item.height)),
-    width: 24,
-    height: 8,
-    content: { $ref: '#/spec/panels/' + id }
-  });
+  const trend = preset?.kind === 'TimeSeriesChart';
+  const width = !preset ? 24 : trend ? 12 : 8;
+  const height = !preset ? 8 : trend ? 6 : 4;
+  items.push(placeDashboardPanel(items, id, width, height));
   return next;
 }

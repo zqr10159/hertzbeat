@@ -20,7 +20,7 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { PanelEditorProps } from '../model/signal-dashboard-view-model';
 
-type DashboardMetricSource = 'telemetry' | 'monitor';
+import { emptyDashboardMetricQuery, type DashboardMetricSource } from '../model/signal-dashboard-panels';
 
 function MetricSourceChoice({
   source,
@@ -64,21 +64,7 @@ export function PanelMetricSourceChoice({
   const choose = (target: DashboardMetricSource) => {
     const next = structuredClone(document);
     const definition = next.spec.panels[panelId]!.spec.queries[queryIndex]!.spec.plugin.spec;
-    const context = Object.fromEntries(document.spec.variables.map(v => [v.spec.name, '${' + v.spec.name + '}']));
-    definition.query =
-      drafts.current[target] ??
-      (target === 'monitor'
-        ? {
-            signal: 'metrics',
-            queryKind: 'time-series',
-            metric: { name: '', monitor: { mode: 'fixed', ids: [], app: '', group: '' } }
-          }
-        : {
-            signal: 'metrics',
-            queryKind: 'time-series',
-            metric: { name: '' },
-            ...(Object.keys(context).length && { context })
-          });
+    definition.query = drafts.current[target] ?? emptyDashboardMetricQuery(document, target);
     drafts.current[source] = query;
     update(next);
   };
