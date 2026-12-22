@@ -69,7 +69,7 @@ export function ExploreLogsQueryForm({
   if (query.signal !== 'logs' || submission.draft.signal !== 'logs') return null;
   return (
     <>
-      <form tabIndex={-1} aria-label={t('explore.queryToolbar')} onSubmit={submit}>
+      <form data-explore-query-form tabIndex={-1} aria-label={t('explore.queryToolbar')} onSubmit={submit}>
         <ExploreLogsSearchControls
           draft={submission.draft}
           queryError={submission.errors.query}

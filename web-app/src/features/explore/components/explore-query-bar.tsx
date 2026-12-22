@@ -65,25 +65,21 @@ export function ExploreQueryBar(props: Props) {
     history
   });
   const activeFilters = activeFiltersForQuery(props);
+  const recent = submission.draft.signal === 'logs' && <ExploreRecentLogSearches {...{ history, t, restore }} />;
   return (
     <div
       ref={queryRef}
       className={[styles.form, results && layout.queryWorkspace].filter(Boolean).join(' ')}
       data-explore-query-layout={results ? 'split' : 'stack'}
     >
-      <form tabIndex={-1} className={layout.commandForm} aria-label={t('explore.queryToolbar')} onSubmit={submit}>
-        <ExploreQueryCommand
-          {...props}
-          restore={restore}
-          recent={
-            submission.draft.signal === 'logs' ? (
-              <ExploreRecentLogSearches history={history} t={t} restore={restore} />
-            ) : undefined
-          }
-          mode={mode}
-          lossless={lossless}
-          changeMode={changeMode}
-        />
+      <form
+        data-explore-query-form
+        tabIndex={-1}
+        className={layout.commandForm}
+        aria-label={t('explore.queryToolbar')}
+        onSubmit={submit}
+      >
+        <ExploreQueryCommand {...props} {...{ recent, restore, mode, lossless, changeMode }} />
       </form>
       <ExploreLogOrderRecovery query={query} submission={submission} t={t} />
       {query.signal !== 'logs' && activeFilters}
