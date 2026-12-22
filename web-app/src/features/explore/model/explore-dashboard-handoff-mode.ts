@@ -15,10 +15,16 @@
  * limitations under the License.
  */
 
-import type { ExploreQuery } from './explore-query';
-import type { LogExploreQuery } from './explore-query';
+import type { ExploreQuery, LogExploreQuery, TraceExploreQuery } from './explore-query';
+import { parseTraceOperation } from './explore-trace-operation';
 import { validLogCalculatedV2Query } from './explore-log-calculated-v2';
 import { readLogSort } from './explore-log-order';
+
+// Dashboard lists and groups cannot represent a Trace ID filter or an exact operation set.
+export function validTraceListPanelQuery(query: TraceExploreQuery) {
+  if (query.spanId || query.traceSearchId !== undefined) return false;
+  return query.traceOperation === undefined || parseTraceOperation(query.traceOperation)?.operationSet === null;
+}
 
 export function validLogPanelQuery(query: LogExploreQuery, analytical: boolean) {
   return !(

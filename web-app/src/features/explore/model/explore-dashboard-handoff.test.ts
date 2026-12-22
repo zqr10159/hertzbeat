@@ -21,6 +21,7 @@ import { parseHertzBeatDashboardDocument } from '@/platform/perses';
 import { safeDashboardExploreReturnPath } from '@/shared/navigation/signal-dashboard-paths';
 import { buildExploreDashboardHandoff } from './explore-dashboard-handoff';
 import type { ExploreQuery } from './explore-query';
+import { TRACE_OPERATION_CONTRACT, TRACE_OPERATION_EMPTY } from './explore-trace-operation';
 import { DEFAULT_TRACE_VIEW, encodeTraceView } from './explore-trace-view';
 import { parseExploreQuery } from './explore-url-model';
 
@@ -323,6 +324,21 @@ describe('Explore Dashboard handoff', () => {
     });
   });
 
+  it('keeps simple operation searches eligible after clearing an operation set', () => {
+    const result = ready({
+      signal: 'traces',
+      timeRange: 'last-30m',
+      query: 'GET',
+      traceOperation: TRACE_OPERATION_EMPTY
+    });
+    expect(result.query).toMatchObject({ operationName: 'GET' });
+  });
+  it('can pin an inspected trace from a filtered list and return to the same list', () => {
+    const query = { signal: 'traces', timeRange: 'last-30m', traceSearchId: traceId, traceId } as const;
+    const result = ready(query);
+    expect(result.query).toEqual({ signal: 'traces', queryKind: 'gantt', traceId });
+    expect(readReturnTo(result.handoff.returnTo)).toMatchObject(query);
+  });
   it('pins a selected trace without claiming its context or filters affect Gantt execution', () => {
     const query: ExploreQuery = {
       signal: 'traces',
@@ -359,7 +375,21 @@ describe('Explore Dashboard handoff', () => {
   it.each([
     ['logs', { logRecordUid: 'selected-record' }],
     ['logs', { live: true }],
-    ['traces', { spanId }]
+    ['traces', { spanId }],
+    ['traces', { traceSearchId: traceId }],
+    ...['include', 'exclude'].map(
+      match =>
+        [
+          'traces',
+          {
+            query: 'GET',
+            traceOperation: JSON.stringify({
+              contract: TRACE_OPERATION_CONTRACT,
+              operationSet: { match, values: ['GET /failure'] }
+            })
+          }
+        ] as const
+    )
   ] as const)('rejects unsupported %s conditions %j without broadening the query', (signal, fields) => {
     const query = {
       signal,

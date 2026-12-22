@@ -119,6 +119,17 @@ async function open(page: Page, time: string) {
   return { missing, lists, row };
 }
 
+async function checkDashboardAction(page: Page, enabled: boolean) {
+  const trigger = page.getByRole('button', { name: /我的视图/u }).first();
+  await trigger.click();
+  const dialog = page.getByRole('dialog', { name: '查询操作' });
+  const add = dialog.getByRole('button', { name: '添加到仪表盘' });
+  await expect(add).toBeVisible();
+  await expect(add).toBeEnabled({ enabled });
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+}
 test.use({ locale: 'zh-CN', viewport: { width: 1331, height: 901 } });
 for (const width of [1331, 390]) {
   test('keeps pending exclusions editable after hiding the trace rail at ' + width, async ({ page }) => {
@@ -200,6 +211,7 @@ for (const time of [
     await page.getByRole('button', { name: '查询', exact: true }).first().click();
     await page.waitForURL(url => url.searchParams.get('traceSearchId') === traceId && !url.searchParams.has('traceId'));
     await expect.poll(() => lists.at(-1)?.scope.traceId).toBe(traceId);
+    if (!time) await checkDashboardAction(page, false);
     const remove = page.getByRole('button', { name: /Trace ID.*012345/u }).first();
     await expect(remove).toBeVisible();
     await expect(row).toBeVisible();
@@ -213,6 +225,7 @@ for (const time of [
     await remove.press('Enter');
     await page.waitForURL(url => !url.searchParams.has('traceSearchId') && !url.searchParams.has('traceId'));
     await expect.poll(() => lists.at(-1)?.scope.traceId).toBeUndefined();
+    if (!time) await checkDashboardAction(page, true);
     await expect(row).toBeVisible();
     expect([...missing]).toEqual([]);
   });
@@ -229,10 +242,12 @@ test('operation predicate is submitted independently of raw text and can be clea
   await submit.click();
   await expect.poll(() => lists.at(-1)?.operationSet).toEqual({ match: 'include', values: [operation] });
   await expect(row).toBeVisible();
+  await checkDashboardAction(page, false);
   const remove = page.getByRole('button', { name: /操作.*包含.*checkout\/ingress/u }).first();
   await remove.press('Enter');
   await expect.poll(() => lists.at(-1)?.operationSet).toBeUndefined();
   expect(lists.at(-1)?.scope.operationName).toBe('checkout');
+  await checkDashboardAction(page, true);
   await expect(remove).toHaveCount(0);
   await expect(row).toBeVisible();
   expect([...missing]).toEqual([]);
