@@ -17,9 +17,9 @@
 
 import { useEffect } from 'react';
 import { mapFromDirectory } from '@/features/topology/navigation';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { useOwnedSearchParams } from '@/shared/navigation/use-owned-search-params';
 import { useCatalogLocation } from '@/shared/navigation/use-catalog-location';
-import { useOwnsLocation } from '@/shared/navigation/active-location-key';
 import {
   buildServicesPath,
   parseServicesQuery,
@@ -90,18 +90,17 @@ export function useServicesController(): { state: ServicesViewModel; actions: Se
 }
 
 function useDirectoryRoute() {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useOwnedSearchParams();
   const time = useSharedTime();
   const navigate = useNavigate();
   const { state } = useCatalogLocation();
-  const ownsLocation = useOwnsLocation();
   const query = withInitialWindow(parseServicesQuery(params), time.window);
   const canonical = buildServicesPath(query);
   useEffect(() => {
-    if (!params.has('start') && !params.has('end') && time.window && ownsLocation()) {
+    if (!params.has('start') && !params.has('end') && time.window) {
       setParams(canonical.split('?')[1] ?? '', { replace: true, state });
     }
-  }, [canonical, params, setParams, state, time.window, ownsLocation]);
+  }, [canonical, params, setParams, state, time.window]);
 
   const update = (next: ServicesQuery) => {
     const changed =
