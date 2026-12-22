@@ -16,8 +16,7 @@
  */
 
 import { useMemo, useState } from 'react';
-import { Button, Checkbox, Input, Select } from 'antd';
-import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
+import { Button } from 'antd';
 import { useTranslation } from 'react-i18next';
 
 import type { SavedQueryRecord } from '../model/explore-saved-query-model';
@@ -27,9 +26,9 @@ import {
   type SavedQueryGroup
 } from '../model/explore-saved-query-view-model';
 import { SavedQueryOriginal } from './explore-saved-query-original';
-import { ViewsRailEditor } from './explore-logs-view-editor';
+import { ViewsRailHeader } from './saved-view-list-header';
 import { SavedViewRow } from './explore-logs-view-row';
-import { orderSavedViews, savedViewSortOptions } from '../model/explore-saved-view-directory';
+import { orderSavedViews } from '../model/explore-saved-view-directory';
 import styles from './explore-logs-saved-views.module.css';
 import { ExploreViewTrigger } from './explore-view-trigger';
 import { savedViewTriggerLabel } from './saved-view-trigger-label';
@@ -98,7 +97,14 @@ export function SignalViewList({ model, quick = false }: { model: SavedQueriesVi
         aria-label={t('exploreSaved.views')}
         onKeyDown={quick ? undefined : event => dismissViews(event, model)}
       >
-        <ViewsRailHeader quick={quick} model={model} search={search} setSearch={setSearch} preferences={preferences} />
+        <ViewsRailHeader
+          group={group}
+          quick={quick}
+          model={model}
+          search={search}
+          setSearch={setSearch}
+          preferences={preferences}
+        />
         <SavedViewFeedback quick={quick} model={model} />
         <div className={styles.list}>
           {!search && <DefaultViewRow showSave={!quick} model={model} pendingChanges={pendingChanges} />}
@@ -120,64 +126,6 @@ function SavedViewFeedback({ quick, model }: { quick: boolean; model: SavedQueri
         <p role="alert">{t('exploreSaved.activeUnavailable')}</p>
       )}
     </>
-  );
-}
-
-function ViewsRailHeader({
-  quick,
-  model,
-  search,
-  setSearch,
-  preferences
-}: {
-  model: SavedQueriesViewModel;
-  quick: boolean;
-  search: string;
-  setSearch: (value: string) => void;
-  preferences: NonNullable<SavedQueriesViewModel['directoryPreferences']>;
-}) {
-  const { t } = useTranslation();
-  return (
-    <div className={styles.railTop}>
-      {!quick && model.editor ? (
-        <ViewsRailEditor model={model} />
-      ) : (
-        <>
-          {!quick && (
-            <Button
-              className={styles.saveNew ?? ''}
-              type="primary"
-              icon={<PlusOutlined aria-hidden />}
-              disabled={!model.canWrite || model.saveBlocked || model.busy}
-              onClick={() => model.begin(model.active ? 'copy' : 'create')}
-            >
-              {t('exploreSaved.saveNewView')}
-            </Button>
-          )}
-          <Input
-            allowClear
-            prefix={<SearchOutlined aria-hidden />}
-            placeholder={t('exploreSaved.filterViews')}
-            aria-label={t('exploreSaved.filterViews')}
-            value={search}
-            onChange={event => setSearch(event.target.value)}
-          />
-          <Select
-            aria-label={t('exploreSaved.sort')}
-            value={preferences.sort}
-            options={savedViewSortOptions.map(value => ({ value, label: t(`exploreSaved.sortOptions.${value}`) }))}
-            onChange={value => model.setDirectorySort?.(value)}
-          />
-          <Checkbox
-            checked={preferences.onlyMine}
-            disabled={!model.username}
-            onChange={event => model.setOnlyMine?.(event.target.checked)}
-          >
-            {t('exploreSaved.onlyMine')}
-          </Checkbox>
-        </>
-      )}
-    </div>
   );
 }
 
