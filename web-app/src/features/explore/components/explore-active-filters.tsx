@@ -24,6 +24,7 @@ import { queryActiveFilters } from '../model/explore-active-filters';
 import { default as filterStyles, default as styles } from './explore-active-filters.module.css';
 
 type Props = {
+  editingScope?: Pick<ExploreQuery, 'serviceName' | 'environment'> | undefined;
   query: ExploreQuery;
   t: TFunction;
   updateQuery: (changes: ExploreQueryPatch) => void;
@@ -31,8 +32,11 @@ type Props = {
   removeFilters?: (keys: (keyof ExploreQueryPatch)[]) => void;
 };
 
-export function ExploreActiveFilters({ query, t, updateQuery, removeFilter, removeFilters }: Props) {
-  const { signalFilters, filters } = queryActiveFilters(query, t);
+export function ExploreActiveFilters({ query, t, updateQuery, removeFilter, removeFilters, editingScope }: Props) {
+  const { signalFilters, filters: applied } = queryActiveFilters(query, t);
+  const filters = applied.filter(
+    ({ key }) => !editingScope || (key !== 'serviceName' && key !== 'environment') || query[key] !== editingScope[key]
+  );
   const predicateKeys = signalFilters.filter(filter => !filter.locked).map(filter => filter.key);
   if (!filters.length) return null;
   return (

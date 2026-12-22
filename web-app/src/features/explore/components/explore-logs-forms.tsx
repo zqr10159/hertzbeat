@@ -36,6 +36,7 @@ import type { LogFacetField } from '../model/explore-log-facets';
 import { defaultLogSubquery, validLogSubqueryQuery } from '../model/explore-log-subquery';
 
 type LogsQueryFormProps = {
+  scope?: { trigger: ReactNode; fields: ReactNode } | undefined;
   askAction?: ReactNode;
   query: ExploreQuery;
   submission: ExploreSubmissionViewModel;
@@ -52,6 +53,7 @@ type LogsQueryFormProps = {
 };
 
 export function ExploreLogsQueryForm({
+  scope,
   askAction,
   query,
   submission,
@@ -71,6 +73,7 @@ export function ExploreLogsQueryForm({
     <>
       <form data-explore-query-form tabIndex={-1} aria-label={t('explore.queryToolbar')} onSubmit={submit}>
         <ExploreLogsSearchControls
+          scopeTrigger={scope?.trigger}
           draft={submission.draft}
           queryError={submission.errors.query}
           updateField={submission.updateField}
@@ -87,6 +90,7 @@ export function ExploreLogsQueryForm({
           }
           draftPending={JSON.stringify(submission.draft) !== JSON.stringify(draftFromQuery(query))}
         />
+        {scope?.fields}
       </form>
       {validateCalculated && (
         <ExploreLogCalculatedV2Chips

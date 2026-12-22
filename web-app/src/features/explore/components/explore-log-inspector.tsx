@@ -28,6 +28,7 @@ import { prettyJsonSource } from '@/core/json-source';
 import { InspectorRecordSummary } from './explore-log-record-summary';
 import { InspectorHeader } from './explore-log-inspector-header';
 import { logInspectorFields } from './explore-log-inspector-model';
+import { useLogPanelDismiss } from './use-log-panel-dismiss';
 import styles from './explore-log-inspector.module.css';
 import { traceActionReason } from './log-trace-action';
 
@@ -40,6 +41,7 @@ type Props = LogInspectorFilterControls &
     scopeHint?: string | undefined;
     logColumns?: LogColumnControls | undefined;
     id: string;
+    nested?: boolean;
     row: LogRow;
     pending?: boolean | undefined;
     calculatedValues?: Record<string, string | number | boolean | null> | undefined;
@@ -57,6 +59,7 @@ type Props = LogInspectorFilterControls &
 export function ExploreLogInspector(props: Props) {
   const { t } = useTranslation();
   const inspectorRef = useRef<HTMLElement>(null);
+  useLogPanelDismiss(inspectorRef, props.nested ? undefined : props.onClose);
   useEffect(() => inspectorRef.current?.focus(), []);
   const [mode, setMode] = useState<InspectorMode>('fields');
   const activeMode = mode === 'context' && props.context == null ? 'fields' : mode;
@@ -67,38 +70,43 @@ export function ExploreLogInspector(props: Props) {
   const fields = useMemo(() => logInspectorFields(props.row), [props.row]);
   const { copy, status, sequence, onCopyKey } = useLogRecordCopy(json, props.evidenceCurrent);
   return (
-    <aside
-      ref={inspectorRef}
-      tabIndex={-1}
-      id={props.id}
-      className={styles.inspector}
-      role="dialog"
-      aria-modal="false"
-      aria-label={t('explore.perses.logInspector')}
-      aria-busy={props.pending || undefined}
-      data-card-depth="1"
-      onKeyDown={event => {
-        onCopyKey(event);
-        handleInspectorKeyDown(event, props);
-      }}
-    >
-      <InspectorHeader
-        {...props}
-        traceReason={traceActionReason(props.row.traceId, props.evidenceCurrent, Boolean(props.onOpenTrace))}
-        onCopy={() => void copy()}
-      />
-      <InspectorRecordSummary
-        row={props.row}
-        timeZone={props.timeZone}
-        recordSource={props.recordSource}
-        evidenceCurrent={props.evidenceCurrent}
-      />
-      {props.findingActions}
-      {props.scopeHint && <p className={styles.scopeHint}>{props.scopeHint}</p>}
-      <CalculatedInspectorValues values={props.calculatedValues} />
-      <InspectorEvidenceContent {...{ props, activeMode, setMode, json, fields }} />
-      <LogCopyStatus status={status} sequence={sequence} />
-    </aside>
+    <>
+      {props.nested && (
+        <div className={styles.backdrop} data-log-inspector-backdrop aria-hidden="true" onClick={props.onClose} />
+      )}
+      <aside
+        ref={inspectorRef}
+        tabIndex={-1}
+        id={props.id}
+        className={styles.inspector}
+        role="dialog"
+        aria-modal="false"
+        aria-label={t('explore.perses.logInspector')}
+        aria-busy={props.pending || undefined}
+        data-card-depth="1"
+        onKeyDown={event => {
+          onCopyKey(event);
+          handleInspectorKeyDown(event, props);
+        }}
+      >
+        <InspectorHeader
+          {...props}
+          traceReason={traceActionReason(props.row.traceId, props.evidenceCurrent, Boolean(props.onOpenTrace))}
+          onCopy={() => void copy()}
+        />
+        <InspectorRecordSummary
+          row={props.row}
+          timeZone={props.timeZone}
+          recordSource={props.recordSource}
+          evidenceCurrent={props.evidenceCurrent}
+        />
+        {props.findingActions}
+        {props.scopeHint && <p className={styles.scopeHint}>{props.scopeHint}</p>}
+        <CalculatedInspectorValues values={props.calculatedValues} />
+        <InspectorEvidenceContent {...{ props, activeMode, setMode, json, fields }} />
+        <LogCopyStatus status={status} sequence={sequence} />
+      </aside>
+    </>
   );
 }
 

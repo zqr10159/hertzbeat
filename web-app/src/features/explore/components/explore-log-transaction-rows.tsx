@@ -67,6 +67,7 @@ export function LogTransactionRows({
         createPortal(
           <ExploreLogInspector
             id="transaction-log-inspector"
+            nested
             timeZone={timeZone}
             row={row}
             selectedIndex={index}

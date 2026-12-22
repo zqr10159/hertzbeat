@@ -62,6 +62,19 @@ describe('Explore active filters', () => {
     expect(clear).toHaveBeenCalledWith(expect.arrayContaining(['traceOperation', 'attributeFilter']));
   });
 
+  it('shows an applied log scope once and retains it when the editor contains a different draft', () => {
+    const query: ExploreQuery = { signal: 'logs', timeRange: 'last-30m', serviceName: 'checkout', environment: 'prod' };
+    const props = { query, t: i18n.t, updateQuery: vi.fn(), removeFilter: vi.fn() };
+    const label = i18n.t('explore.serviceContext', { value: query.serviceName });
+    const view = render(<ExploreActiveFilters {...props} />);
+    expect(screen.getByText(label)).toBeVisible();
+    view.rerender(<ExploreActiveFilters {...props} editingScope={query} />);
+    expect(screen.queryByText(label)).not.toBeInTheDocument();
+    view.rerender(<ExploreActiveFilters {...props} editingScope={{ ...query, serviceName: 'billing' }} />);
+    expect(screen.getByText(label)).toBeVisible();
+    expect(screen.queryByText(i18n.t('explore.environmentContext', { value: 'prod' }))).not.toBeInTheDocument();
+  });
+
   it('lets an operator clear a standalone Span ID filter', () => {
     const spanId = '0123456789abcdef';
     const updateQuery = vi.fn();

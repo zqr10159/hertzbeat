@@ -70,7 +70,10 @@ describe('Log evidence components', () => {
     fireEvent.click(screen.getByRole('button', { name: 'untimed record' }));
     const inspector = screen.getByRole('dialog', { name: i18n.t('explore.perses.logInspector') });
     expect(within(inspector).queryByRole('tab', { name: i18n.t('explore.logContext.title') })).not.toBeInTheDocument();
-    expect(within(inspector).getByText('untimed record')).toBeInTheDocument();
+    expect(within(inspector).getByRole('region', { name: i18n.t('explore.message') })).toHaveTextContent(
+      'untimed record'
+    );
+    expect(inspector.querySelector('[data-field="body"]')).toHaveTextContent('untimed record');
     if (mixed) {
       fireEvent.click(screen.getByRole('row', { name: /live payment timeout/ }));
       expect(screen.getAllByRole('dialog')).toHaveLength(1);
@@ -103,7 +106,10 @@ describe('Log evidence components', () => {
       const inspector = screen.getByRole('dialog');
       view.rerender(show(incoming));
       expect(screen.getByRole('dialog')).toBe(inspector);
-      expect(within(inspector).getByText('live payment timeout')).toBeInTheDocument();
+      expect(within(inspector).getByRole('region', { name: i18n.t('explore.message') })).toHaveTextContent(
+        'live payment timeout'
+      );
+      expect(inspector.querySelector('[data-field="body"]')).toHaveTextContent('live payment timeout');
       expect(within(inspector).getByRole('button', { name: i18n.t('explore.perses.nextLog') })).toBeDisabled();
       view.rerender(show([]));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -126,13 +132,19 @@ describe('Log evidence components', () => {
     const incoming = { ...liveLogRow, body: 'new incoming record', timeUnixNano: liveLogRow.timeUnixNano + 1e9 };
     view.rerender(show([incoming, liveLogRow]));
     expect(screen.getByRole('dialog')).toBe(inspector);
-    expect(within(inspector).getByText('live payment timeout')).toBeInTheDocument();
+    expect(within(inspector).getByRole('region', { name: i18n.t('explore.message') })).toHaveTextContent(
+      'live payment timeout'
+    );
+    expect(inspector.querySelector('[data-field="body"]')).toHaveTextContent('live payment timeout');
     expect(within(inspector).queryByText('new incoming record')).not.toBeInTheDocument();
     expect(within(inspector).getByRole('button', { name: i18n.t('explore.perses.previousLog') })).toBeEnabled();
     // Incoming batches may evict the selected record from the bounded live buffer.
     view.rerender(show([incoming]));
     expect(screen.getByRole('dialog')).toBe(inspector);
-    expect(within(inspector).getByText('live payment timeout')).toBeInTheDocument();
+    expect(within(inspector).getByRole('region', { name: i18n.t('explore.message') })).toHaveTextContent(
+      'live payment timeout'
+    );
+    expect(inspector.querySelector('[data-field="body"]')).toHaveTextContent('live payment timeout');
     expect(within(inspector).getByRole('button', { name: i18n.t('explore.perses.previousLog') })).toBeDisabled();
     expect(within(inspector).getByRole('button', { name: i18n.t('explore.perses.nextLog') })).toBeDisabled();
     view.rerender(show([incoming, liveLogRow], 'session-two'));
