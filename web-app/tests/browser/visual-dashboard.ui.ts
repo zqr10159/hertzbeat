@@ -300,7 +300,9 @@ test('Moving and undoing a copied panel reveals its tab, keeps selection and pre
   await expect(copy).toHaveAttribute('aria-pressed', 'true');
   const group = main.getByRole('combobox', { name: 'Panel group' });
   await group.press('Enter');
-  await page.locator('.ant-select-item-option-content').filter({ hasText: 'Storage' }).click();
+  await expect(group).toHaveAttribute('aria-expanded', 'true');
+  await group.press('ArrowDown');
+  await group.press('Enter');
   const tab = (name: string) => table.getByRole('tab', { name });
   await expect(tab('Storage')).toHaveAttribute('aria-selected', 'true');
   await expect(copy).toHaveAttribute('aria-pressed', 'true');
@@ -309,6 +311,7 @@ test('Moving and undoing a copied panel reveals its tab, keeps selection and pre
   await tab('Nodes').press('Enter');
   await expect(tab('Nodes')).toHaveAttribute('aria-selected', 'true');
   await expect(title).toHaveValue('JVM memory');
+  await settleVisualPage(page);
   await title.fill('Changed while removed');
   await expect(title).toHaveValue('Changed while removed');
   await expect(table.getByRole('button', { name: 'Changed while removed', exact: true })).toHaveAttribute(
