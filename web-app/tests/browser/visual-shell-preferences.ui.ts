@@ -69,3 +69,41 @@ for (const width of [320, 390, 768]) {
     await expect(page.getByTestId('shell-status-collector')).toHaveAttribute('data-status', 'degraded');
   });
 }
+
+for (const width of [320, 390, 768]) {
+  test(
+    'opens full mobile navigation, keeps the signal scope and restores keyboard focus at ' + width + 'px',
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 760 });
+      await openVisualPage(page, 'explore-logs', 'en-US');
+      const trigger = page.getByRole('button', { name: 'Primary navigation', exact: true });
+      const dialog = page.getByRole('dialog', { name: 'Primary navigation', exact: true });
+      await expectReachable(trigger);
+      const before = new URL(page.url()).searchParams;
+      await trigger.press('Enter');
+      await expect(dialog).toBeVisible();
+      expect(await dialog.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+      const current = dialog.getByRole('link', { name: 'Logs', exact: true });
+      await expect(current).toHaveAttribute('aria-current', 'page');
+      await current.focus();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+      await trigger.press('Space');
+      const metrics = dialog.getByRole('link', { name: 'Metrics', exact: true });
+      await expect(metrics).toBeVisible();
+      const destination = new URL((await metrics.getAttribute('href'))!, page.url());
+      expect(destination.searchParams.get('signal')).toBe('metrics');
+      for (const key of ['start', 'end', 'timeRange']) expect(destination.searchParams.get(key)).toBe(before.get(key));
+      await metrics.press('Enter');
+      await expect(dialog).toBeHidden();
+      await expect.poll(() => new URL(page.url()).searchParams.get('signal')).toBe('metrics');
+      await trigger.click();
+      await expect(dialog.getByRole('link', { name: 'Metrics', exact: true })).toHaveAttribute('aria-current', 'page');
+      await resize(page, 1331);
+      await expect(dialog).toHaveCount(0);
+      await expect(trigger).toHaveCount(0);
+      await expect(page.getByTestId('shell-navigation')).toHaveAttribute('data-collapsed', 'false');
+    }
+  );
+}
