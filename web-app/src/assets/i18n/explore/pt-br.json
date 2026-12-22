@@ -1942,6 +1942,9 @@
       "lastLog": "Último log"
     },
     "metricChart": {
+      "expand": "Ampliar gráfico",
+      "restore": "Restaurar tamanho do gráfico",
+      "copyLink": "Copiar link do gráfico com o intervalo de tempo",
       "dashed": "Tracejada",
       "dotted": "Pontilhada",
       "solid": "Sólida",

@@ -16,6 +16,7 @@
  */
 
 import { expect, test } from '@playwright/test';
+import { observeCanvasClock } from './visual-interactions';
 import { openVisualPage, prepareVisualPage, readyVisualPage, settleVisualPage } from './visual-page';
 
 for (const width of [1331, 900, 390]) {
@@ -61,13 +62,7 @@ for (const width of [1331, 390]) {
   test('keeps window values with their resource trends at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 901 });
     await prepareVisualPage(page, 'entity-detail', 'en-US', 'default', { nativeDate: true });
-    await page.addInitScript(() => {
-      const draw = Reflect.get(CanvasRenderingContext2D.prototype, 'fillText');
-      CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
-        if (/^\d{2}:\d{2}:\d{2}$/.test(text)) this.canvas.dataset.axisClock = text;
-        draw.call(this, text, ...args);
-      };
-    });
+    await observeCanvasClock(page);
     await page.goto('/entities/7?start=1750000020000&end=1750000080000&timeZone=Asia%2FSeoul');
     await readyVisualPage(page, 'entity-detail');
     await expect(page.getByTestId('shell-time-policy')).toContainText('Asia/Seoul');

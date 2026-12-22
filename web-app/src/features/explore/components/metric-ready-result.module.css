@@ -47,6 +47,10 @@
   height: 300px;
   flex: none;
 }
+.result[data-metric-expanded] .chart[data-variant='fill'] {
+  height: clamp(380px, 64dvh, 960px);
+}
+
 .toolbar {
   display: flex;
   flex: 1;

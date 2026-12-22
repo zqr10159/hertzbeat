@@ -115,6 +115,14 @@ it('keeps one sized chart instance through Chart/Data/Chart while only the activ
   view.rerender(subject('chart'));
   const canvas = screen.getByRole('button', { name: 'Real metric chart' });
   const identity = chart.received.mock.calls.at(-1)?.[0].runtimeIdentity;
+  const expand = screen.getByRole('button', { name: i18n.t('explore.metricChart.expand') });
+  fireEvent.click(expand);
+  expect(canvas.closest('[data-metric-expanded]')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: i18n.t('explore.metricChart.restore') })).toBe(expand);
+  fireEvent.keyDown(canvas, { key: 'Escape' });
+  expect(expand).toHaveFocus();
+  expect(canvas.closest('[data-metric-expanded]')).toBeNull();
+  expect(chart.received.mock.calls.at(-1)?.[0].runtimeIdentity).toBe(identity);
   expect(chart.mounted).toHaveBeenCalledOnce();
   expect(chart.unmounted).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('tab', { name: i18n.t('exploreMetric.data') }));

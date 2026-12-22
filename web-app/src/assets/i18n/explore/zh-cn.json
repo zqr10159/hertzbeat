@@ -1942,6 +1942,9 @@
       "lastLog": "最晚日志"
     },
     "metricChart": {
+      "expand": "放大图表",
+      "restore": "还原图表",
+      "copyLink": "复制含时间范围的图表链接",
       "dashed": "虚线",
       "dotted": "点线",
       "solid": "实线",

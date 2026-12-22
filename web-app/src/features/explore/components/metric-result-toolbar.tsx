@@ -16,11 +16,24 @@
  */
 
 import { CopyOutlined } from '@ant-design/icons';
-import { Button } from 'antd';
+import { Button, Flex } from 'antd';
+import type { ReactNode } from 'react';
+import type { ExactTimeWindow } from '@/shared/query-context';
+import { MetricViewSelector } from './metric-composition-result';
+import { MetricChartActions } from './metric-chart-actions';
+import type { MetricExploreQuery } from '../model/explore-query';
+import type { MetricConsole } from '../model/explore-signal-contract';
+import { MetricResultExport } from './metric-result-export';
 import type { TFunction } from 'i18next';
-import type { MetricSourceResult } from '@/platform/perses';
+import {
+  type MetricView,
+  type MetricSeries,
+  metricPoints,
+  metricAxisDataExtent,
+  type MetricSourceResult
+} from '@/platform/perses';
 
-import type { MetricResultDisplay } from './metric-result-display';
+import type { MetricResultDisplay, useMetricResultDisplay } from './metric-result-display';
 import { useEvidenceCopy } from './explore-evidence-copy';
 import styles from './metric-ready-result.module.css';
 
@@ -116,5 +129,70 @@ function ExecutedSource({ source, t }: { source: MetricSourceResult; t: TFunctio
         </>
       )}
     </dl>
+  );
+}
+
+export type MetricActionContext = {
+  onViewChange?: ((view: MetricView) => void) | undefined;
+  data: MetricConsole;
+  query: MetricExploreQuery;
+  timeWindow: ExactTimeWindow;
+  revision: number;
+  t: TFunction;
+  openIncident?: (() => void) | undefined;
+};
+
+function metricSeriesExtent(series: MetricSeries[]) {
+  return metricAxisDataExtent(series.flatMap(item => metricPoints(item).map(point => point.value)));
+}
+
+export function MetricResultActions({
+  plotActions,
+  props,
+  view,
+  series,
+  panelId,
+  openAlert,
+  preference,
+  received
+}: {
+  props: MetricActionContext;
+  view: MetricView;
+  series: MetricSeries[];
+  panelId: string;
+  openAlert: (() => void) | undefined;
+  preference: ReturnType<typeof useMetricResultDisplay>;
+  received: number;
+  plotActions: ReactNode;
+}) {
+  const { onViewChange, openIncident, revision, query, timeWindow, t, data } = props;
+  const [legacyDisplay, setDisplay] = preference;
+  const actions = (
+    <Flex wrap align="center" gap="var(--hb-toolbar-gap)">
+      {plotActions}
+      {(openAlert || openIncident) && <MetricChartActions onDeclare={openIncident} onAlert={openAlert} />}
+      <MetricResultExport
+        key={`${revision}:${query.metricView ?? ''}`}
+        {...{ series, timeWindow, t }}
+        received={received}
+        executedQuery={data.query}
+      />
+    </Flex>
+  );
+  return onViewChange ? (
+    <MetricViewSelector
+      panelId={panelId}
+      view={view}
+      onChange={onViewChange}
+      units={series.map(item => item.unit)}
+      dataExtent={metricSeriesExtent(series)}
+    >
+      {actions}
+    </MetricViewSelector>
+  ) : (
+    <>
+      <MetricResultToolbar received={received} display={legacyDisplay} onDisplayChange={setDisplay} t={t} />
+      {actions}
+    </>
   );
 }
