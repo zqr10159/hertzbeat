@@ -1331,6 +1331,7 @@
       "actions": "欄位操作：{{field}}",
       "copy": "複製值",
       "copyKeyValue": "複製鍵值",
+      "viewMessage": "檢視全文",
       "viewFull": "查看完整值",
       "calculateField": "計算欄位",
       "showContextFromLog": "查看目前日誌內容",

@@ -88,6 +88,10 @@ it('keeps the selected log inspector inside the native mobile modal and returns 
   const inspector = document.getElementById('transaction-log-inspector')!;
   expect(outer.contains(inspector)).toBe(true);
   await waitFor(() => expect(inspector).toBe(document.activeElement));
+  fireEvent.keyDown(inspector, { key: 'ArrowUp' });
+  expect(inspector).toHaveFocus();
+  fireEvent.keyDown(inspector, { key: 'ArrowDown' });
+  expect(inspector).toHaveFocus();
   fireEvent.keyDown(inspector, { key: 'Escape', keyCode: 27 });
   await waitFor(() => expect(original).toBe(document.activeElement));
   expect(screen.getAllByRole('dialog')).toHaveLength(1);

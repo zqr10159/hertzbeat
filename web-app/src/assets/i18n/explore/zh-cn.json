@@ -1331,6 +1331,7 @@
       "actions": "字段操作：{{field}}",
       "copy": "复制值",
       "copyKeyValue": "复制键值",
+      "viewMessage": "查看全文",
       "viewFull": "查看完整值",
       "calculateField": "计算字段",
       "showContextFromLog": "查看当前日志上下文",

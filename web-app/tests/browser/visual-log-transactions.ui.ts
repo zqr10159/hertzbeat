@@ -16,6 +16,7 @@
  */
 
 import { expect, test } from '@playwright/test';
+import { liveLogRow } from './production-browser-support';
 import { openVisualPage, prepareVisualPage, settleVisualPage } from './visual-page';
 import { rect, resize, responseGate } from './visual-interactions';
 const field = { id: 'attribute:order', source: 'attribute', key: 'order' };
@@ -71,15 +72,24 @@ for (const width of [1331, 390])
         requests.push(searchParams);
         if (pathname.endsWith('/detail')) {
           const instanceId = searchParams.get('transactionInstanceId')!;
+          const qualified = instanceId === ids[0];
+          const row = {
+            ...liveLogRow('Related INFO event'),
+            logRecordUid: 'row-1',
+            timeUnixNano: String(BigInt(window.start) * 1_000_000n + 45n),
+            attributes: { order: identity },
+            droppedAttributesCount: 0,
+            traceFlags: 0
+          };
           seen.push(instanceId);
           const data = {
             window,
             field,
             identity,
             instanceId,
-            qualified: false,
-            total: null,
-            rows: [],
+            qualified,
+            total: qualified ? 1 : null,
+            rows: qualified ? [row] : [],
             offset: 0,
             limit: 20,
             sort: searchParams.get('sort')
@@ -117,7 +127,23 @@ for (const width of [1331, 390])
       const entry = orders.nth(i);
       await entry.focus();
       await entry.press('Enter');
-      await expect(drawer.getByText(/no longer has logs matching/)).toBeVisible();
+      if (i === 0) {
+        const row = drawer.getByRole('button', { name: 'Related INFO event' });
+        await row.click();
+        const selected = page.getByRole('dialog', { name: 'Log details' });
+        const message = selected.getByRole('button', { name: 'View full message' });
+        await message.click();
+        const modal = page.getByRole('dialog', { name: 'Message', exact: true });
+        await expect(modal.locator('pre')).toHaveText('Related INFO event');
+        await page.keyboard.press('Escape');
+        await expect(modal).toBeHidden();
+        await expect(message).toBeFocused();
+        await page.keyboard.press('Escape');
+        await expect(selected).toBeHidden();
+        await expect(row).toBeFocused();
+      } else {
+        await expect(drawer.getByText(/no longer has logs matching/)).toBeVisible();
+      }
       expect(seen[i]).toBe(ids[i]);
       await page.keyboard.press('Escape');
       await expect(drawer).not.toBeVisible();
