@@ -18,7 +18,7 @@
 import { readLogNumericRange, validLogNumericRange } from '@/shared/log-numeric-range';
 import { readLogGroupSelection, validLogGroupSelection } from '@/shared/log-group-selection';
 import { readLogSort } from './explore-log-order';
-import { blockedHandoffMode, validLogPanelQuery } from './explore-dashboard-handoff-mode';
+import { blockedHandoffMode, validLogPanelQuery, validTraceListPanelQuery } from './explore-dashboard-handoff-mode';
 
 import {
   parseHertzBeatDashboardDocument,
@@ -189,7 +189,7 @@ function tracePanelQuery(query: TraceExploreQuery) {
   if (query.traceId) {
     return { signal: 'traces', queryKind: 'gantt', traceId: query.traceId, ...definedFields({ spanId: query.spanId }) };
   }
-  if (query.spanId) return undefined;
+  if (!validTraceListPanelQuery(query)) return undefined;
   const view = readTraceView(query.traceView);
   if (!view) return undefined;
   const common = {
