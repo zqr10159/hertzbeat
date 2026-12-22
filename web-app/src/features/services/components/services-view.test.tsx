@@ -23,6 +23,9 @@ import { ServiceRedTrends } from './service-red-trends';
 import type { ServicesActions, ServicesViewModel } from '../model/services-model';
 const metric = vi.hoisted(() => vi.fn());
 vi.mock('@/platform/perses', () => ({
+  HertzBeatTimeZoneProvider: ({ children, timeZone }: { children: React.ReactNode; timeZone: string }) => (
+    <div data-zone={timeZone}>{children}</div>
+  ),
   HertzBeatMetricTimeSeriesResult: (props: { ariaLabel: string }) => {
     metric(props);
     return <div role="img" aria-label={props.ariaLabel} />;
@@ -291,7 +294,7 @@ describe('services evidence states', () => {
       <ServicesView
         state={{
           ...state,
-          query: { entityId: '7' },
+          query: { entityId: '7', timeZone: 'Asia/Seoul' },
           detail: {
             kind: 'ready',
             data: {
@@ -334,6 +337,8 @@ describe('services evidence states', () => {
     expect(screen.getByText('184.03 ms')).toBeInTheDocument();
     expect(screen.getByText('services.redLimit')).toBeInTheDocument();
     expect(screen.getAllByRole('img')).toHaveLength(3);
+    for (const image of screen.getAllByRole('img'))
+      expect(image.closest('[data-zone]')).toHaveAttribute('data-zone', 'Asia/Seoul');
     expect(metric.mock.calls.every(([props]) => !props.timeSeriesCompact)).toBe(true);
     expect(metric.mock.calls.map(([props]) => props.outcome.data.series[0].points as unknown)).toEqual([
       [{ timestamp: window.from, value: 36 }],

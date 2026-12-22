@@ -68,7 +68,7 @@ export function ServiceRedEvidence({ state }: { state: ServicesViewModel }) {
               </dd>
             </div>
           </dl>
-          {red?.state === 'ready' && <ServiceRedTrends red={red} />}
+          {red?.state === 'ready' && <ServiceRedTrends red={red} timeZone={state.query.timeZone} />}
         </>
       ) : (
         <OperationalStatePanel
