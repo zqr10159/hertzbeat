@@ -17,10 +17,10 @@
 
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { useCallback } from 'react';
-import { useNavigate, useSearchParams, type SetURLSearchParams } from 'react-router-dom';
+import { useNavigate, type SetURLSearchParams } from 'react-router-dom';
+import { useOwnedSearchParams } from '@/shared/navigation/use-owned-search-params';
 import { hasFixedServiceMapWindow } from '@/shared/navigation/service-map-history';
 import { useCatalogLocation } from '@/shared/navigation/use-catalog-location';
-import { useOwnsLocation } from '@/shared/navigation/active-location-key';
 import { directoryFromMap } from '../navigation/service-directory-navigation';
 
 import { useSession } from '@/core/auth/session-context';
@@ -49,13 +49,12 @@ const invalidQueryKey = ['topology', 'invalid'] as const;
 
 function useTopologyRoute() {
   const location = useCatalogLocation();
-  const ownsLocation = useOwnsLocation();
-  const [params, writeParams] = useSearchParams();
+  const [params, writeParams] = useOwnedSearchParams();
   const setParams = useCallback<SetURLSearchParams>(
     (next, options) => {
-      if (ownsLocation()) writeParams(next, { ...options, state: location.state });
+      writeParams(next, { ...options, state: location.state });
     },
-    [writeParams, ownsLocation, location.state]
+    [writeParams, location.state]
   );
   return { location, params, setParams };
 }
@@ -120,7 +119,7 @@ export function useTopologyPageController(options: ControllerOptions = {}): Topo
 
 function updateRouteQuery(
   params: URLSearchParams,
-  setParams: ReturnType<typeof useSearchParams>[1],
+  setParams: ReturnType<typeof useOwnedSearchParams>[1],
   update: (query: TopologyQuery) => TopologyQuery,
   selection?: TopologyInteraction['selected']
 ) {

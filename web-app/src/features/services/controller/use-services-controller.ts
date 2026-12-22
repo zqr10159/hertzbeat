@@ -16,10 +16,11 @@
  */
 
 import { useEffect } from 'react';
+import { registeredMonitorService } from '@/features/entity/queries';
 import { mapFromDirectory } from '@/features/topology/navigation';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { useOwnedSearchParams } from '@/shared/navigation/use-owned-search-params';
 import { useCatalogLocation } from '@/shared/navigation/use-catalog-location';
-import { useOwnsLocation } from '@/shared/navigation/active-location-key';
 import {
   buildServicesPath,
   parseServicesQuery,
@@ -53,8 +54,8 @@ export function useServicesController(): { state: ServicesViewModel; actions: Se
     query,
     time.refreshRevision
   );
-  const signalSource = withSignalIdentity(query, red.error ? undefined : red.data?.identity);
-  const paths = { ...servicePaths(signalSource, enabled), map };
+  const signalSource = registeredSignalSource(query, { enabled, red, detail });
+  const paths = { ...servicePaths(query, signalSource, enabled), map };
   return {
     state: {
       query,
@@ -80,6 +81,7 @@ export function useServicesController(): { state: ServicesViewModel; actions: Se
       directory: () => update(selectedServiceQuery(query)),
       page: pageIndex => update({ ...query, pageIndex }),
       operation: (operation, errorsOnly) => {
+        if (!signalSource || !paths.traces) return;
         const next = { ...signalSource, operation, errorsOnly };
         void navigate(buildServiceSignalPath(next, 'traces'));
       },
@@ -90,18 +92,17 @@ export function useServicesController(): { state: ServicesViewModel; actions: Se
 }
 
 function useDirectoryRoute() {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useOwnedSearchParams();
   const time = useSharedTime();
   const navigate = useNavigate();
   const { state } = useCatalogLocation();
-  const ownsLocation = useOwnsLocation();
   const query = withInitialWindow(parseServicesQuery(params), time.window);
   const canonical = buildServicesPath(query);
   useEffect(() => {
-    if (!params.has('start') && !params.has('end') && time.window && ownsLocation()) {
+    if (!params.has('start') && !params.has('end') && time.window) {
       setParams(canonical.split('?')[1] ?? '', { replace: true, state });
     }
-  }, [canonical, params, setParams, state, time.window, ownsLocation]);
+  }, [canonical, params, setParams, state, time.window]);
 
   const update = (next: ServicesQuery) => {
     const changed =
@@ -130,17 +131,41 @@ function withInitialWindow(source: ServicesQuery, window: { from: number; to: nu
     timeZone: source.timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
   };
 }
-function servicePaths(source: ServicesQuery, selected: boolean) {
-  if (source.entityId && !selected) return { traces: '', logs: '', metrics: '' };
-  const valid = servicesExactWindow(source);
-  const query = selected ? source : { ...source, entityId: undefined };
+const serviceDimensions = ['serviceName', 'serviceNamespace', 'environment'] as const;
+
+function registeredSignalSource(
+  query: ServicesQuery,
+  { enabled, red, detail }: Pick<ReturnType<typeof useServiceQueries>, 'enabled' | 'red' | 'detail'>
+) {
+  if (!query.entityId) return query;
+  if (!enabled || !detail.data) return;
+  if (red.data && !red.error) return withSignalIdentity(query, red.data.identity);
+  if (serviceDimensions.every(key => query[key])) return query;
+  // A partial catalog identity can widen a request across deployments. Let RED resolve conflicts.
+  const identity = registeredMonitorService(detail.data.entity, detail.data.identities);
+  if (identity && serviceDimensions.every(key => identity[key] && (!query[key] || query[key] === identity[key]))) {
+    return { ...query, ...identity };
+  }
+  // An entity-scoped investigation is still available if the RED read independently failed.
+  return red.isPending ? undefined : query;
+}
+
+function servicePaths(source: ServicesQuery, query: ServicesQuery | undefined, selected: boolean) {
+  if (!query)
+    return {
+      traces: '',
+      logs: '',
+      metrics: '',
+      ...(selected && { entity: serviceRecordPath(Number(source.entityId), source) })
+    };
+  const valid = servicesExactWindow(query);
   return {
     traces: valid ? buildServiceSignalPath(query, 'traces') : '/explore?signal=traces',
     logs: valid ? buildServiceSignalPath(query, 'logs') : '/explore?signal=logs',
     metrics: valid ? buildServiceSignalPath(query, 'metrics') : '/explore?signal=metrics',
     ...(selected
       ? {
-          entity: serviceRecordPath(Number(source.entityId), source),
+          entity: serviceRecordPath(Number(query.entityId), query),
           endpoints: buildObservedDeploymentPath(query),
           deployments: buildDeploymentDirectoryPath(query)
         }
