@@ -79,12 +79,13 @@ describe('ShellHeader logout', () => {
   });
 
   it.each([
-    ['/entities/7', true],
-    ['/observability/dashboards', false],
-    ['/observability/services', false]
+    ['/entities/7', true, 'Asia/Shanghai'],
+    ['/entities/7', true, 'Invalid/Zone'],
+    ['/observability/dashboards', false, 'Asia/Shanghai'],
+    ['/observability/services', false, 'Asia/Shanghai']
   ] as const)(
     'respects the exact window owner on %s without changing the URL or preferences',
-    async (route, showsWindow) => {
+    async (route, showsWindow, routedZone) => {
       exactTime.headerMode = 'exact_window';
       exactTime.window = { from: Date.parse('2026-10-03T09:03:00Z'), to: Date.parse('2026-10-03T09:33:00Z') };
       const search =
@@ -92,7 +93,9 @@ describe('ShellHeader logout', () => {
         exactTime.window.from +
         '&end=' +
         exactTime.window.to +
-        '&timeZone=Asia%2FShanghai&varServiceName=checkout';
+        '&timeZone=' +
+        encodeURIComponent(routedZone) +
+        '&varServiceName=checkout';
       render(
         <I18nextProvider i18n={i18n}>
           <App>
@@ -126,8 +129,8 @@ describe('ShellHeader logout', () => {
         expect(screen.getByTestId('location')).toHaveTextContent(route + search);
         return;
       }
-      const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      const zoneLabel = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' })
+      const zone = routedZone === 'Invalid/Zone' ? Intl.DateTimeFormat().resolvedOptions().timeZone : routedZone;
+      const zoneLabel = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'short' })
         .formatToParts(exactTime.window.to)
         .find(part => part.type === 'timeZoneName')!.value;
       expect(await screen.findByTestId('shell-time-policy')).toHaveTextContent(zone);
