@@ -156,6 +156,49 @@ describe('ExplorePage instrumentation context boundary', () => {
     ).toBeEnabled();
   });
 
+  it('searches inventory in the current draft scope without executing the draft or changing its exact window', async () => {
+    api.loadMetricSignal.mockResolvedValue({ kind: 'selection_required' });
+    api.loadMetricInventory.mockResolvedValue({
+      context: null,
+      source: 'greptime-inventory',
+      limit: 100,
+      truncated: false,
+      items: [{ metricName: 'process_cpu_usage', family: null }]
+    });
+    renderPage('/explore?signal=metrics&serviceName=HertzBeat&start=1750000000000&end=1750001800000', true);
+    await screen.findByText(i18n.t('exploreMetric.selectMetric'));
+    const input = screen.getByRole('textbox', { name: en.explore.serviceName });
+    await waitFor(() => expect(api.loadMetricInventory).toHaveBeenCalled());
+    const initialRequests = api.loadMetricInventory.mock.calls.length;
+    fireEvent.change(input, { target: { value: 'checkout' } });
+    fireEvent.change(input, { target: { value: '  checkout-eu  ' } });
+    fireEvent.change(screen.getByRole('textbox', { name: en.explore.environment }), { target: { value: 'prod' } });
+    await waitFor(() =>
+      expect(api.loadMetricInventory.mock.calls.at(-1)?.[0]).toMatchObject({
+        serviceName: 'checkout-eu',
+        environment: 'prod',
+        start: 1750000000000,
+        end: 1750001800000
+      })
+    );
+    expect(api.loadMetricInventory).toHaveBeenCalledTimes(initialRequests + 1);
+    expect(locationParams()).toMatchObject({ serviceName: 'HertzBeat', start: '1750000000000', end: '1750001800000' });
+    expect(locationParams().query).toBeUndefined();
+    fireEvent.click(screen.getByText(i18n.t('exploreMetric.catalog')));
+    fireEvent.click(await screen.findByRole('button', { name: 'process_cpu_usage' }));
+    expect(api.loadMetricSignal).toHaveBeenCalledOnce();
+    fireEvent.click(querySubmitButton());
+    await waitFor(() =>
+      expect(locationParams()).toMatchObject({
+        query: 'process_cpu_usage',
+        serviceName: 'checkout-eu',
+        environment: 'prod',
+        start: '1750000000000',
+        end: '1750001800000'
+      })
+    );
+  });
+
   it('selects a catalog metric into the draft and commits only the explicit Query action', async () => {
     api.loadMetricSignal.mockResolvedValue({ kind: 'selection_required' });
     api.loadMetricInventory.mockResolvedValue({

@@ -16,7 +16,7 @@
  */
 
 import { expect, test } from '@playwright/test';
-import { routeMetricFrames, routeMetricLabels } from './production-metric-chart-fixture';
+import { routeMetricFrames, routeMetricInventory, routeMetricLabels } from './production-metric-chart-fixture';
 import { longMetric } from './production-workbench-layout-fixtures';
 import { prepareVisualPage } from './visual-page';
 
@@ -64,3 +64,48 @@ for (const receipt of [true, false]) {
     expect([...missing]).toEqual([]);
   });
 }
+
+test('draft scope is shared by catalog, inventory and label discovery before Query', async ({ page }) => {
+  const missing = await prepareVisualPage(page, 'explore-metrics', 'en-US');
+  const { start, end } = await routeMetricFrames(page, false, 's', undefined, 'harbor');
+  await routeMetricLabels(page);
+  await routeMetricInventory(page, [longMetric]);
+  const reads: URL[] = [];
+  page.on('request', request => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith('/api/ingestion/otlp/metrics/')) reads.push(url);
+  });
+  const requests = (name: string) => reads.filter(url => url.pathname.endsWith('/' + name));
+  const original = new URLSearchParams({
+    signal: 'metrics',
+    serviceName: 'checkout',
+    start: String(start),
+    end: String(end)
+  });
+  await page.goto('/explore?' + original.toString());
+  const catalog = page.locator('[data-metric-catalog]');
+  const selection = catalog.getByRole('button', { name: longMetric, exact: true });
+  await expect(selection).toBeVisible();
+  await page.getByRole('textbox', { name: 'Service name', exact: true }).fill('  harbor  ');
+  await expect.poll(() => requests('inventory').at(-1)?.searchParams.get('serviceName')).toBe('harbor');
+  await selection.press('Enter');
+  await expect.poll(() => requests('labels').length).toBeGreaterThan(0);
+  const count = requests('inventory').length;
+  await catalog.getByRole('button', { name: 'View metric inventory' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Metric inventory' });
+  await expect(dialog.getByRole('button', { name: longMetric, exact: true })).toBeVisible();
+  await expect.poll(() => requests('inventory').length).toBeGreaterThan(count);
+  for (const name of ['inventory', 'labels']) {
+    const params = requests(name).at(-1)!.searchParams;
+    expect(params.getAll('serviceName')).toEqual(['harbor']);
+    expect(params.get('start')).toBe(String(start));
+    expect(params.get('end')).toBe(String(end));
+  }
+  expect(requests('console').filter(url => url.searchParams.has('query'))).toHaveLength(0);
+  expect(new URL(page.url()).searchParams.get('serviceName')).toBe('checkout');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Query', exact: true }).press('Enter');
+  await expect.poll(() => requests('console').at(-1)?.searchParams.get('query')).toBe(longMetric);
+  expect(requests('console').at(-1)?.searchParams.get('serviceName')).toBe('harbor');
+  expect([...missing]).toEqual([]);
+});

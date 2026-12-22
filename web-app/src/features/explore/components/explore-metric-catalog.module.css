@@ -79,6 +79,14 @@
   overflow-wrap: anywhere;
   line-height: 18px;
 }
+@media (min-width: 768px) {
+  .metric > span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+}
 .metric:hover {
   background: var(--hb-bg-hover);
 }

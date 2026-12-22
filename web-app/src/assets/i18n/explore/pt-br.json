@@ -130,6 +130,9 @@
     "errorSpansOnly": "Somente spans com erro",
     "errorTracesOnly": "Somente traces com erro",
     "facets": {
+      "pending": "Filtros pendentes",
+      "pendingClear": "Limpar {{field}}",
+      "removePending": "Remover filtro pendente {{filter}}",
       "mode": "Modo de correspondência da faceta",
       "include": "Incluir",
       "exclude": "Excluir",

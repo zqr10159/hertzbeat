@@ -24,6 +24,7 @@ import type { LogSearchSuggestions } from '../model/explore-log-search-authoring
 import type { ExploreQuery, ExploreQueryPatch } from '../model/explore-model';
 import type { RecentLogSearchesViewModel } from '../model/explore-recent-log-searches';
 import type { ExploreSubmissionViewModel, LogExploreSubmissionDraft } from '../model/explore-submission-model';
+import { TracePendingFilters } from './trace-pending-filters';
 import { ExploreActiveFilters } from './explore-active-filters';
 import { ExploreLogOrderRecovery } from './explore-log-order-recovery';
 import { type LogQueryEditorMode } from './explore-log-query-builder';
@@ -59,7 +60,7 @@ type Props = {
 export function ExploreQueryBar(props: Props) {
   const { query, t, submission, editor, results, history } = props;
   const [logFiltersOpen, setLogFiltersOpen] = useState(false);
-  const { mode, lossless, changeMode, submit, restore, queryRef } = useExploreQueryCommand({
+  const { mode, lossless, changeMode, submit, restore, queryRef, traceRail } = useExploreQueryCommand({
     submission,
     editor,
     history
@@ -83,9 +84,11 @@ export function ExploreQueryBar(props: Props) {
       </form>
       <ExploreLogOrderRecovery query={query} submission={submission} t={t} />
       {query.signal !== 'logs' && activeFilters}
+      {!traceRail.visible && <TracePendingFilters {...{ query, submission, queryRef, t }} />}
       {props.logAuthoring}
       {props.logTrend}
       <ExploreQueryBody
+        traceRail={traceRail}
         query={query}
         draft={submission.draft}
         facets={props.facets}

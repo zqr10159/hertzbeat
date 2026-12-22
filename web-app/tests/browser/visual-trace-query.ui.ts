@@ -120,6 +120,72 @@ async function open(page: Page, time: string) {
 }
 
 test.use({ locale: 'zh-CN', viewport: { width: 1331, height: 901 } });
+for (const width of [1331, 390]) {
+  test('keeps pending exclusions editable after hiding the trace rail at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 901 });
+    const { missing, lists } = await open(page, '');
+    const rail = page.locator('[data-trace-filter-rail]');
+    await rail.getByText('更多筛选', { exact: true }).click();
+    const resource = rail.getByRole('textbox', { name: '资源属性 key=value', exact: true });
+    const base = 'cloud.region=west';
+    await resource.fill(base + ' AND service.name NOT IN ("api", "db")');
+    await page.getByRole('button', { name: '隐藏筛选', exact: true }).click();
+    const pending = page.getByRole('group', { name: '待查询条件' });
+    const remove = pending.getByRole('button', { name: /排除.*api, db/ });
+    await expect(remove).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    await remove.press('Enter');
+    await expect(remove).toHaveCount(0);
+    await expect(page.locator('[data-trace-command] input.ant-input')).toBeFocused();
+    await expect(pending).toBeVisible();
+    await page.getByRole('button', { name: '显示筛选', exact: true }).click();
+    await expect(resource).toHaveValue('cloud.region = west');
+    expect(lists).toHaveLength(0);
+    expect([...missing]).toEqual([]);
+  });
+  test('keeps long pending names bounded and independent from the HTTP status at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 901 });
+    const { lists } = await open(page, '');
+    const rail = page.locator('[data-trace-filter-rail]');
+    const longName = '跨地域订单服务'.repeat(10) + '-billing-worker-europe-west';
+    const service = rail.getByRole('textbox', { name: '服务名称', exact: true });
+    await service.fill(longName);
+    const code = rail.getByRole('combobox', { name: 'HTTP 状态码' });
+    await code.click();
+    await page.getByText('5xx', { exact: true }).filter({ visible: true }).first().click();
+    await page.getByRole('button', { name: '隐藏筛选', exact: true }).click();
+    const pending = page.getByRole('group', { name: '待查询条件' });
+    await expect(pending.getByTitle('服务名称 · ' + longName)).toBeVisible();
+    expect(await pending.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    await pending.getByRole('button', { name: /5xx/ }).press('Enter');
+    await expect(pending.getByRole('button', { name: /5xx/ })).toHaveCount(0);
+    await pending.getByRole('button', { name: /跨地域订单服务/ }).press('Enter');
+    await expect(pending).toHaveCount(0);
+    await page.getByRole('button', { name: '显示筛选', exact: true }).click();
+    await expect(service).toHaveValue('');
+    expect(lists).toHaveLength(0);
+  });
+  test('reveals hidden invalid trace filters and restores editing at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 901 });
+    const { missing, lists } = await open(page, '');
+    const rail = page.locator('[data-trace-filter-rail]');
+    await rail.getByText('更多筛选', { exact: true }).click();
+    const id = rail.getByRole('textbox', { name: 'Trace ID', exact: true });
+    await id.fill('invalid');
+    await page.getByRole('button', { name: '隐藏筛选', exact: true }).click();
+    await expect(rail).toBeHidden();
+    await page.getByRole('button', { name: '查询', exact: true }).first().press('Enter');
+    await expect(id).toHaveAttribute('aria-invalid', 'true');
+    await expect(id).toBeFocused();
+    await id.fill(traceId);
+    await expect(id).toBeFocused();
+    await expect(id).toHaveAttribute('aria-invalid', 'false');
+    expect(lists).toHaveLength(0);
+    expect([...missing]).toEqual([]);
+  });
+}
+
 for (const time of [
   '',
   '&start=1796637600000&end=1796639400000',

@@ -19,6 +19,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeAll, expect, it, vi } from 'vitest';
 import { i18n, initializeI18n, loadLocale } from '@/core/i18n/i18n';
+import { encodeTraceOperation, TRACE_OPERATION_EMPTY } from '../model/explore-trace-operation';
 import { draftFromQuery } from '../model/explore-submission-model';
 import type { TraceExploreSubmissionDraft } from '../model/explore-submission-types';
 import { TraceFacetGroups } from './explore-trace-facet-groups';
@@ -131,6 +132,35 @@ it.each([
   );
   expect(screen.getByRole('combobox', { name: 'Facet match mode' })).toBeDisabled();
   expect(onChange).not.toHaveBeenCalled();
+});
+
+it('clears the exact operation set without rewriting quoted names or the independent text filter', () => {
+  const value = ' A" ';
+  const traceOperation = encodeTraceOperation({
+    contract: 'trace-operation-set/v1',
+    operationSet: { match: 'include', values: [value] }
+  });
+  const query = { ...scope, traceOperation, query: 'GET /checkout', attributeFilter: 'http.method = GET' };
+  const draft = draftFromQuery(query);
+  if (draft.signal !== 'traces') throw new Error('Expected trace operation');
+  const onChange = vi.fn();
+  render(
+    <I18nextProvider i18n={i18n}>
+      <TraceFacetGroups
+        scope={query}
+        field="operationName"
+        enabled
+        draft={draft}
+        mode="include"
+        onModeChange={vi.fn()}
+        onChange={onChange}
+      />
+    </I18nextProvider>
+  );
+  expect(screen.getByRole('combobox', { name: 'Facet match mode' })).toBeEnabled();
+  expect(screen.getByTitle(value, { normalizer: text => text })).toHaveAttribute('title', value);
+  fireEvent.click(screen.getByRole('button', { name: 'Clear Operation group' }));
+  expect(onChange).toHaveBeenCalledExactlyOnceWith({ field: 'traceOperation', value: TRACE_OPERATION_EMPTY });
 });
 
 it('lets an editable operation group switch from inclusion to exclusion without a fixed operation', async () => {
