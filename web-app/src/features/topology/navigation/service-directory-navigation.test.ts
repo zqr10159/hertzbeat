@@ -25,7 +25,7 @@ const directory = {
   end: 1700003600000,
   timeZone: 'Asia/Seoul',
   environmentFilter: 'prod',
-  search: '支付',
+  search: 'café + payments',
   sort: 'errorCount',
   order: 'asc',
   pageIndex: 2
@@ -34,7 +34,7 @@ const scope: TopologyQuery = {
   sourceKind: 'otlp-trace-call',
   depth: 1,
   environment: 'prod',
-  search: '支付',
+  search: 'café + payments',
   window: { from: directory.start, to: directory.end },
   timeZone: directory.timeZone
 };
