@@ -6581,6 +6581,10 @@
     "updated": "Metadata updated",
     "import": "Import dashboard",
     "export": "Export document",
+    "sharing": {
+      "workspace": "Shared in this workspace",
+      "installation": "Shared across this installation"
+    },
     "exportOriginal": "Export original",
     "importOpenDraft": "Open import draft",
     "importPasteHint": "You can also paste or edit JSON. Open the draft once validation passes.",

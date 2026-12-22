@@ -6581,6 +6581,10 @@
     "updated": "メタデータ更新日時",
     "import": "ダッシュボードをインポート",
     "export": "ドキュメントをエクスポート",
+    "sharing": {
+      "workspace": "このワークスペースで共有",
+      "installation": "インストール全体で共有"
+    },
     "exportOriginal": "元のデータをエクスポート",
     "importOpenDraft": "インポートの下書きを開く",
     "importPasteHint": "JSON を貼り付けたり編集したりできます。検証後に下書きを開けます。",

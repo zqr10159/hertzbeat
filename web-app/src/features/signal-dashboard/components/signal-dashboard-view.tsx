@@ -63,6 +63,10 @@ export function SignalDashboardView({ state, actions }: DashboardViewProps) {
   );
 }
 
+function isEmptyDirectory(state: DashboardViewProps['state']) {
+  return state.listState === 'ready' && !state.selectedKey && !state.records.length && !state.incoming;
+}
+
 function DashboardActions({ state, actions, openImport }: DashboardViewProps & { openImport: () => void }) {
   const { t } = useTranslation();
   if (state.editor)
@@ -86,7 +90,9 @@ function DashboardActions({ state, actions, openImport }: DashboardViewProps & {
       {state.selectedKey && <Button onClick={() => actions.open()}>{t('signalDashboard.directory')}</Button>}
       {state.canWrite && (
         <>
-          <Button onClick={() => actions.begin('new')}>{t('signalDashboard.new')}</Button>
+          <Button type={isEmptyDirectory(state) ? 'primary' : 'default'} onClick={() => actions.begin('new')}>
+            {t('signalDashboard.new')}
+          </Button>
           <Button onClick={openImport}>{t('signalDashboard.import')}</Button>
         </>
       )}

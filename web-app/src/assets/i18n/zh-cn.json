@@ -6581,6 +6581,10 @@
     "updated": "元数据更新时间",
     "import": "导入仪表盘",
     "export": "导出文档",
+    "sharing": {
+      "workspace": "当前工作区共享",
+      "installation": "整个实例共享"
+    },
     "exportOriginal": "导出原始记录",
     "importOpenDraft": "打开导入草稿",
     "importPasteHint": "也可以直接粘贴或修改 JSON。校验通过后才能打开草稿。",

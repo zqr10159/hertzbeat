@@ -6581,6 +6581,10 @@
     "updated": "中繼資料更新時間",
     "import": "匯入儀表板",
     "export": "匯出文件",
+    "sharing": {
+      "workspace": "目前工作區共用",
+      "installation": "整個執行個體共用"
+    },
     "exportOriginal": "匯出原始記錄",
     "importOpenDraft": "開啟匯入草稿",
     "importPasteHint": "也可以直接貼上或修改 JSON。驗證通過後才能開啟草稿。",

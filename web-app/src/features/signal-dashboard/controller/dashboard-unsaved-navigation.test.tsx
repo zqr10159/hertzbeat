@@ -54,8 +54,13 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-function mount(initialEntries = ['/observability/services', path], initialIndex = 1) {
-  api.loadSignalDashboards.mockResolvedValue([record]);
+function mount(
+  initialEntries = ['/observability/services', path],
+  initialIndex = 1,
+  records = [record],
+  roles = ['ADMIN']
+) {
+  api.loadSignalDashboards.mockResolvedValue(records);
   const router = createMemoryRouter(
     [
       {
@@ -94,7 +99,7 @@ function mount(initialEntries = ['/observability/services', path], initialIndex 
                 session: {
                   authenticated: true,
                   username: 'Operator',
-                  roles: ['ADMIN'],
+                  roles,
                   workspaceId: 'default',
                   expiresAt: null
                 },
@@ -126,6 +131,28 @@ async function choose(key: 'cancel' | 'discardChanges') {
     expect([...routers.at(-1)!.state.blockers.values()].every(blocker => blocker.state !== 'blocked')).toBe(true)
   );
 }
+
+it('offers visible first actions without an empty directory or duplicate buttons', async () => {
+  mount(['/observability/dashboards'], 0, []);
+  await screen.findByText(i18n.t('signalDashboard.empty'));
+  const create = await screen.findByRole('button', { name: i18n.t('signalDashboard.new') });
+  expect(create).toHaveTextContent(i18n.t('signalDashboard.new'));
+  expect(create).toHaveClass('ant-btn-primary');
+  expect(screen.getByRole('button', { name: i18n.t('signalDashboard.import') })).toHaveTextContent(
+    i18n.t('signalDashboard.import')
+  );
+  expect(screen.queryByRole('textbox', { name: i18n.t('signalDashboard.search') })).toBeNull();
+  fireEvent.click(create);
+  expect(await screen.findByRole('button', { name: i18n.t('signalDashboard.addPanel') })).toBeVisible();
+});
+
+it('keeps refresh but not authoring in the read-only empty state', async () => {
+  mount(['/observability/dashboards'], 0, [], ['GUEST']);
+  await screen.findByText(i18n.t('signalDashboard.empty'));
+  expect(screen.getByRole('button', { name: i18n.t('common.refresh') })).toBeVisible();
+  expect(screen.queryByRole('button', { name: i18n.t('signalDashboard.new') })).toBeNull();
+  expect(screen.queryByRole('button', { name: i18n.t('signalDashboard.import') })).toBeNull();
+});
 
 it('blocks sidebar leaving, keeps the draft on Cancel, and discards once without writing', async () => {
   const router = mount();

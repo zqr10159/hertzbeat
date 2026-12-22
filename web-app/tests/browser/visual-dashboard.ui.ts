@@ -127,6 +127,39 @@ async function openTable(page: Page, withTabs = false) {
 }
 
 for (const width of [1331, 390]) {
+  test(`Dashboard names can be filtered, exported and opened by keyboard at ${width}px`, async ({ page }) => {
+    const english = width === 1331;
+    await page.setViewportSize({ width, height: 901 });
+    await prepareVisualPage(page, 'dashboards', english ? 'en-US' : 'zh-CN');
+    const row = {
+      title: dashboard.spec.display.name,
+      dashboardKey: dashboard.metadata.name,
+      version: 'hertzbeat-perses-v1',
+      document: dashboard,
+      revision: 0,
+      sharingScope: 'workspace'
+    };
+    await page.route('**/api/signal/dashboard', route => route.fulfill({ json: { code: 0, data: [row] } }));
+    await page.goto('/observability/dashboards');
+    const main = page.getByRole('main');
+    await main.getByRole('button', { name: english ? 'All dashboards' : '全部仪表盘' }).click();
+    const filter = main.getByRole('textbox', { name: english ? 'Search dashboards by name' : '按名称搜索仪表盘' });
+    const name = main.getByRole('link', { name: row.title });
+    await expect(name).toHaveAttribute('href', `/observability/dashboards?dashboard=${row.dashboardKey}`);
+    await expect(main.getByText(english ? 'Shared in this workspace' : '当前工作区共享')).toBeVisible();
+    await filter.fill('no-such-dashboard');
+    await expect(name).toHaveCount(0);
+    await filter.press('Escape');
+    await expect(filter).toHaveValue('');
+    await expect(filter).toBeFocused();
+    const download = page.waitForEvent('download');
+    await main.getByRole('button', { name: english ? 'Export original' : '导出原始记录' }).click();
+    expect((await download).suggestedFilename()).toBe(`dashboard-original-${row.dashboardKey}.json`);
+    await name.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(url => url.searchParams.get('dashboard') === row.dashboardKey);
+    await expect(main.getByRole('heading', { name: row.title })).toBeVisible();
+  });
   test(`Closing a rejected dashboard import restores keyboard focus at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 901 });
     await prepareVisualPage(page, 'dashboards', 'en-US');
