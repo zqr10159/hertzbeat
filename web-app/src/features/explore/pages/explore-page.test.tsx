@@ -1316,6 +1316,30 @@ describe('ExplorePage instrumentation context boundary', () => {
     expect(locationParams().hideInternal).toBeUndefined();
   });
 
+  it('retains resized and reordered log columns after dismissing a row from outside', async () => {
+    api.loadLogSignal.mockResolvedValue(logEvidence(logPage('editable log', 'not-a-trace-id')));
+    renderPage('/explore?signal=logs&start=1000&end=2000');
+    const row = await screen.findByRole('row', { name: /editable log/u });
+    const field = i18n.t('explore.logColumns.fields.time');
+    const header = screen.getByRole('columnheader', { name: field });
+    fireEvent.keyDown(within(header).getByRole('button', { name: i18n.t('explore.logColumns.resize', { field }) }), {
+      key: 'Home'
+    });
+    fireEvent.keyDown(
+      within(header).getByRole('button', { name: field + ': ' + i18n.t('explore.logColumns.reorderHint') }),
+      { key: 'ArrowRight' }
+    );
+    await waitFor(() => expect(JSON.parse(locationParams().logView!).columns[1]).toEqual({ kind: 'time', width: 64 }));
+    expect(header).toHaveAttribute('aria-colindex', '2');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    const preferences = locationParams().logView;
+    fireEvent.click(row);
+    expect(screen.getByRole('dialog')).toHaveFocus();
+    fireEvent.click(document.querySelector('[data-signal-result-summary]')!);
+    await waitFor(() => expect(row).toHaveFocus());
+    expect(locationParams().logView).toBe(preferences);
+  });
+
   it('keeps an initial zero-total trace result empty without a misleading native footer', async () => {
     api.loadTraceSignal.mockResolvedValueOnce({ content: [], totalElements: 0, totalPages: 0, number: 0, size: 20 });
     renderPage('/explore?signal=traces');
