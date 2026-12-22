@@ -97,3 +97,50 @@ for (const via of ['trace', 'log'] as const) {
     }
   );
 }
+
+for (const [locale, width] of [
+  ['en-US', 1331],
+  ['zh-CN', 390]
+] as const) {
+  test('keeps the selected log fields, JSON and copy consistent on a direct link in ' + locale, async ({ page }) => {
+    await page.setViewportSize({ width, height: 901 });
+    const missing = await prepareVisualPage(page, 'explore-logs', locale);
+    const response = page.waitForResponse(r => new URL(r.url()).pathname === '/api/logs/context');
+    await page.goto(
+      '/explore?signal=logs&timeRange=last-30m&searchSyntax=structured-v1&logRecordUid=controlled-log-event&start=1796637600000&end=1796639400000&timeZone=UTC'
+    );
+    const payload = (await (await response).json()) as { data: { selectedLog: { log: Record<string, unknown> } } };
+    const source = payload.data.selectedLog.log;
+    const en = locale === 'en-US';
+    const inspector = page.getByRole('region', { name: en ? 'Log details' : '日志详情', exact: true });
+    const copies: string[] = [];
+    await page.exposeFunction('storeRecordCopy', (value: string) => copies.push(value));
+    await page.evaluate(() => {
+      const writeText = (window as unknown as { storeRecordCopy: (value: string) => Promise<void> }).storeRecordCopy;
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    });
+    const field = inspector.locator('[data-field="resourceAttributes.service.name"]');
+    await expect(field).toContainText('checkout');
+    await expect(inspector.locator('[data-field="traceFlags"]')).toHaveCount(0);
+    await expect(page.locator('[data-hertzbeat-gantt]')).toHaveCount(0);
+    const search = inspector.getByRole('textbox', {
+      name: en ? 'Search fields in this log' : '搜索此日志的字段名称或值'
+    });
+    await search.fill('checkout');
+    await expect(field).toHaveAttribute('data-match', 'true');
+    await inspector.getByRole('tab', { name: 'JSON' }).click();
+    expect(JSON.parse((await inspector.locator('pre').textContent()) ?? '')).toEqual(source);
+    const copy = inspector.getByRole('button', { name: en ? 'Copy log' : '复制日志' });
+    await copy.press('Enter');
+    await expect.poll(() => copies.length).toBe(1);
+    expect(JSON.parse(copies[0])).toEqual(source);
+    await inspector.getByRole('tab', { name: en ? 'Fields' : '字段' }).click();
+    await expect(search).toHaveValue('checkout');
+    expect(await inspector.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
+    await page.getByText(en ? 'Trace preview' : '链路预览', { exact: true }).click();
+    await expect(page.locator('[data-hertzbeat-gantt]')).toBeVisible();
+    await expect(inspector.getByRole('button', { name: en ? 'Focus trace' : '聚焦链路' })).toBeEnabled();
+    expect([...missing]).toEqual([]);
+  });
+}
