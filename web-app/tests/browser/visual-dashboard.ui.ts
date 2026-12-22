@@ -332,6 +332,30 @@ test('Moving and undoing a copied panel reveals its tab, keeps selection and pre
   await expect(secondCopy).toHaveAttribute('aria-pressed', 'true');
 });
 
+test('an editor time change is marked as pending until Query and Cancel discards it', async ({ page }) => {
+  const { main, table } = await openTable(page);
+  const pending = main.getByRole('status').filter({ hasText: 'Changes pending' });
+  const pick = async () => {
+    await main.getByRole('combobox', { name: 'Time range', exact: true }).press('Enter');
+    await page.getByText('Last 15m', { exact: true }).filter({ visible: true }).click();
+  };
+  const edit = main.getByRole('button', { name: 'Edit dashboard' });
+  await edit.press('Enter');
+  await pick();
+  await expect(pending).toBeVisible();
+  await expect(page).toHaveURL(url => url.searchParams.get('start') === String(start));
+  await expect(table.getByText('west', { exact: true })).toBeVisible();
+  await main.getByRole('button', { name: 'Cancel', exact: true }).press('Enter');
+  await expect(pending).toHaveCount(0);
+  await expect(page).toHaveURL(url => url.searchParams.get('start') === String(start));
+  await edit.press('Enter');
+  await pick();
+  await main.getByRole('button', { name: 'Query', exact: true }).press('Enter');
+  await expect(table.getByText('west-15m', { exact: true })).toBeVisible();
+  await expect(pending).toHaveCount(0);
+  await expect(page).toHaveURL(url => url.searchParams.get('duration') === '15m');
+});
+
 test('a time preset sends one query, Back restores the fixed range and All dashboards stays open', async ({ page }) => {
   const requests: URLSearchParams[] = [];
   page.on('request', r => {

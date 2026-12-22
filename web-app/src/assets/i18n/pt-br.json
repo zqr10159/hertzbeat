@@ -6616,6 +6616,7 @@
     "deleteConfirm": "Excluir este painel compartilhado?",
     "unsaved": "Rascunho local não salvo. Consulte para visualizar definições; cancele para descartar. Atualizar restaura o conteúdo salvo.",
     "query": "Consultar",
+    "pendingQuery": "Há alterações pendentes. Execute a consulta para aplicá-las.",
     "applyFirst": "Execute a consulta para visualizar esta definição.",
     "panels": "Componentes do painel",
     "noPanels": "Ainda não há componentes. Adicione um ou envie uma consulta compatível do Explore.",

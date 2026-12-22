@@ -6616,6 +6616,7 @@
     "deleteConfirm": "Delete this shared dashboard?",
     "unsaved": "Unsaved local draft. Query previews applied definitions; Cancel discards changes. Refresh restores saved content.",
     "query": "Query",
+    "pendingQuery": "Changes pending. Run Query to apply them.",
     "applyFirst": "Run Query to preview this panel definition.",
     "panels": "Dashboard panels",
     "noPanels": "No panels yet. Add a panel or send a supported query from Explore.",
