@@ -202,6 +202,29 @@ test('metric row options survive submit and reload without leaking to a second r
   expect(plan).not.toHaveProperty('queries.1.semantic_mode');
   await page.reload();
   await expect(chart).toBeVisible();
+  const executed = page.locator('summary').filter({ hasText: 'Executed query' });
+  await executed.press('Enter');
+  const source = page
+    .locator('dl')
+    .filter({ has: page.getByRole('term').filter({ hasText: 'A · Combined telemetry' }) });
+  await expect(source.getByRole('definition')).toHaveText('test_water_level · test.water.level');
+  await expect(page.getByText('B · Combined telemetry', { exact: true })).toHaveCount(0);
+  await expect(page.getByLabel('Executed query', { exact: true })).toHaveText(
+    /A: test_water_level\s+B: test_water_level/u
+  );
+  const copy = page.getByRole('button', { name: 'Copy query', exact: true });
+  for (const width of [1331, 390]) {
+    await resize(page, width);
+    const summary = await rect(executed);
+    const action = await rect(copy);
+    expect(Math.abs(action.height - summary.height)).toBeLessThanOrEqual(1);
+    expect(Math.abs(action.x - summary.x)).toBeLessThanOrEqual(1);
+    expect((await rect(source)).bottom).toBeLessThanOrEqual(action.y + 1);
+    expect(await source.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  }
+  await resize(page, 1331);
+  await executed.press('Space');
   await expect(a.locator('[data-metric-advanced-summary]')).toContainText(label);
   await options.press('Enter');
   await expect(alias).toHaveValue(label);

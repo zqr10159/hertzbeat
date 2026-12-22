@@ -101,7 +101,7 @@ export function MetricReadyResult(input: Props) {
           )}
         </MetricPlotPanel>
         <BucketBoundaryHelp active={series.length > 0} query={query} t={t} />
-        <MetricExecutedQuery query={data.query} t={t} />
+        <MetricExecutedQuery query={data.query} t={t} sources={data.composition?.sources} />
       </SignalResultFrame>
       {alertGraph && <MetricGraphAlertDialog {...alertGraph} leaveGraph={props.onLeaveGraph} close={close} />}
     </div>
