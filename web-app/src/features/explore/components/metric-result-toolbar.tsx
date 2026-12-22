@@ -15,7 +15,10 @@
  * limitations under the License.
  */
 
+import { CopyOutlined } from '@ant-design/icons';
+import { Button } from 'antd';
 import type { TFunction } from 'i18next';
+import type { MetricSourceResult } from '@/platform/perses';
 
 import type { MetricResultDisplay } from './metric-result-display';
 import { useEvidenceCopy } from './explore-evidence-copy';
@@ -37,30 +40,42 @@ export function MetricResultToolbar({
       <span className={styles.count}>{t('exploreMetric.receivedSamples', { count: received })}</span>
       <div className={styles.display} role="group" aria-label={t('exploreMetric.resultDisplay')}>
         {(['chart', 'table'] as const).map(mode => (
-          <button key={mode} type="button" aria-pressed={display === mode} onClick={() => onDisplayChange(mode)}>
+          <Button
+            key={mode}
+            color={display === mode ? 'primary' : 'default'}
+            variant={display === mode ? 'filled' : 'text'}
+            aria-pressed={display === mode}
+            onClick={() => onDisplayChange(mode)}
+          >
             {t(`exploreMetric.${mode}`)}
-          </button>
+          </Button>
         ))}
       </div>
     </div>
   );
 }
 
-export function MetricExecutedQuery({ query, t }: { query: string | null; t: TFunction }) {
+type ExecutedQueryProps = { query: string | null; t: TFunction; sources?: readonly MetricSourceResult[] | undefined };
+
+export function MetricExecutedQuery({ query, t, sources }: ExecutedQueryProps) {
   const { copy, status, sequence } = useEvidenceCopy(query ?? '');
   if (!query) return null;
   return (
     <details className={styles.disclosure}>
       <summary>{t('exploreMetric.responseQuery')}</summary>
+      {sources?.map(source => (
+        <ExecutedSource key={source.refId} source={source} t={t} />
+      ))}
       <div className={styles.queryActions}>
-        <button
-          type="button"
+        <Button
+          type="text"
+          icon={<CopyOutlined aria-hidden />}
           onClick={() => {
             void copy();
           }}
         >
           {t('exploreMetric.copyQuery')}
-        </button>
+        </Button>
         <span role="status" aria-live="polite" aria-atomic="true" aria-label={t('explore.perses.copyStatus')}>
           {status !== 'idle' && (
             <span key={sequence}>
@@ -73,5 +88,33 @@ export function MetricExecutedQuery({ query, t }: { query: string | null; t: TFu
         {query}
       </pre>
     </details>
+  );
+}
+
+function ExecutedSource({ source, t }: { source: MetricSourceResult; t: TFunction }) {
+  const { equivalentMetrics, referenceTable } = source.provenance ?? {};
+  if (!equivalentMetrics?.length && !referenceTable) return null;
+  const reference = source.refId.toUpperCase();
+  return (
+    <dl className={styles.mapping}>
+      {Boolean(equivalentMetrics?.length) && (
+        <>
+          <dt>
+            {reference} · {t('explore.metricComposition.telemetryModes.combined')}
+          </dt>
+          <dd>{equivalentMetrics?.join(' · ')}</dd>
+        </>
+      )}
+      {referenceTable && (
+        <>
+          <dt>
+            {reference} · {t('explore.referenceTables.table')}
+          </dt>
+          <dd>
+            {referenceTable.name} · {referenceTable.revision}
+          </dd>
+        </>
+      )}
+    </dl>
   );
 }
