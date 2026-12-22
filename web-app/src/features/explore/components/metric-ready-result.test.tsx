@@ -232,7 +232,10 @@ describe('metric result display', () => {
   });
 });
 
-it('does not mislabel empty outputs as all hidden when only a failed source is hidden', () => {
+it.each([
+  { hidden: ['a'], message: 'noOutputs', review: true },
+  { hidden: ['a', 'b'], message: 'allHidden', review: false }
+])('reports $message and offers query recovery only for a visible source', ({ hidden, message, review }) => {
   runtime.received.mockClear();
   const composition: NonNullable<MetricConsole['composition']> = {
     plan: {
@@ -253,14 +256,17 @@ it('does not mislabel empty outputs as all hidden when only a failed source is h
     <MetricReadyResult
       data={{ ...data, composition }}
       series={[]}
-      query={{ signal: 'metrics', timeRange: 'last-30m', metricView: JSON.stringify({ mode: 'chart', hidden: ['a'] }) }}
+      query={{ signal: 'metrics', timeRange: 'last-30m', metricView: JSON.stringify({ mode: 'chart', hidden }) }}
       timeWindow={{ from: 100, to: 300 }}
       revision={1}
       t={t}
       onViewChange={vi.fn()}
     />
   );
-  expect(screen.getByText('explore.metricComposition.noOutputs')).toHaveAttribute('role', 'status');
+  expect(screen.getByText('explore.metricComposition.' + message)).toHaveAttribute('role', 'status');
+  const action = screen.queryByRole('button', { name: 'explore.recovery.reviewQuery' });
+  if (review) expect(action).toBeEnabled();
+  else expect(action).toBeNull();
   expect(runtime.received).not.toHaveBeenCalled();
 });
 it('shows invalid display recovery instead of silently drawing the default graph', () => {
