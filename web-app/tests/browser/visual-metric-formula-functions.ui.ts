@@ -59,6 +59,7 @@ for (const [locale, width] of [
     await expect(alias).toHaveValue('Level');
     if (!zh) await expect(page.locator('canvas').first()).toBeVisible();
     const title = zh ? '上游服务最近二十九个有效观测点的移动平均水位' : 'Mean water level';
+    await formula.fill('a + 3');
     await alias.fill(title);
     await page.keyboard.press('Shift+Tab');
     await expect(add).toBeFocused();
@@ -66,6 +67,9 @@ for (const [locale, width] of [
     await page.keyboard.press('Enter');
     const menu = page.getByRole('menu').filter({ has: page.getByRole('menuitem', { name: /^abs/ }) });
     await expect(menu.getByRole('menuitem')).toHaveCount(63);
+    for (const name of ['fill', 'default_zero']) {
+      await expect(menu.getByRole('menuitem', { name: new RegExp('^' + name) })).toBeDisabled();
+    }
     const first = menu.getByRole('menuitem', { name: /^abs/ });
     await expect(first).toBeFocused();
     await expect(first).toBeInViewport();
@@ -97,16 +101,18 @@ for (const [locale, width] of [
     await expect(add).toBeFocused();
     await add.press('Enter');
     await menu.getByRole('menuitem', { name: /rollingavg_29/ }).press('Enter');
-    await expect(formula).toHaveValue('rollingavg_29(a)');
+    await expect(formula).toHaveValue('rollingavg_29(a + 3)');
     await expect(formula).toBeFocused();
     await expect(alias).toHaveValue(title);
     await page.getByRole('button', { name: zh ? '查询' : 'Query', exact: true }).press('Enter');
     await expect
       .poll(() => JSON.parse(new URL(page.url()).searchParams.get('metricPlan') ?? '{}') as unknown)
-      .toMatchObject({ formulas: [{ id: 'f1', expression: 'rollingavg_29(a)', alias: title }] });
+      .toMatchObject({ formulas: [{ id: 'f1', expression: 'rollingavg_29(a + 3)', alias: title }] });
     await page.reload();
     await expect(alias).toHaveValue(title);
-    await expect(formula).toHaveValue('rollingavg_29(a)');
+    await expect(formula).toHaveValue('rollingavg_29(a + 3)');
+    const source = page.getByRole('checkbox', { name: /^a · / });
+    await expect(source.locator('xpath=ancestor::label')).toHaveText('A');
     await expect(page.getByRole('checkbox', { name: new RegExp('^f1 · ' + title + ' · ') })).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);
     expect([...missing]).toEqual([]);

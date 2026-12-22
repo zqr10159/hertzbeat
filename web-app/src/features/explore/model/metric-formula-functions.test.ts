@@ -36,3 +36,26 @@ it('disables options that would exceed the formula limit', () => {
   const full = 'a' + ' + 1'.repeat(63);
   expect(metricFormulaOptions(full).every(option => option.disabled)).toBe(true);
 });
+
+it.each([
+  ['round', 'round(a / 2, 0)'],
+  ['ceil', 'ceil(a / 2)'],
+  ['floor', 'floor(a / 2)'],
+  ['clamp_min', 'clamp_min(a / 2, 0)'],
+  ['clamp_max', 'clamp_max(a / 2, 0)'],
+  ['cutoff_min', 'cutoff_min(a / 2, 0)'],
+  ['cutoff_max', 'cutoff_max(a / 2, 0)']
+])('wraps compound operands with editable defaults for %s', (name, expression) => {
+  expect(metricFormulaOptions('a / 2').find(option => option.name === name)).toEqual({
+    name,
+    expression,
+    disabled: false
+  });
+});
+
+it('disables source-only fills on arithmetic expressions', () => {
+  const options = metricFormulaOptions('a + 3');
+  for (const name of ['fill', 'default_zero']) {
+    expect(options.find(option => option.name === name)?.disabled).toBe(true);
+  }
+});
