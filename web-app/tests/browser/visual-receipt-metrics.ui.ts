@@ -18,7 +18,28 @@
 import { expect, test } from '@playwright/test';
 import { routeMetricFrames, routeMetricInventory, routeMetricLabels } from './production-metric-chart-fixture';
 import { longMetric } from './production-workbench-layout-fixtures';
+import { checkMetricSamples } from './release/readback';
 import { prepareVisualPage } from './visual-page';
+
+test('a receipt with a metric opens raw samples without a composed query reference', async ({ page }) => {
+  const missing = await prepareVisualPage(page, 'explore-metrics', 'en-US');
+  const { start, end } = await routeMetricFrames(page, false, 's', undefined, 'harbor');
+  await routeMetricLabels(page);
+  const params = new URLSearchParams({
+    signal: 'metrics',
+    serviceName: 'checkout',
+    start: String(start),
+    end: String(end),
+    serviceNamespace: 'shop',
+    environment: 'preview',
+    metricFilter: 'hertzbeat_collector_id=~"^$"',
+    intakeProfileId: 'server-direct',
+    query: 'gen'
+  });
+  await page.goto('/explore?' + params.toString());
+  await checkMetricSamples(page, { metric: 'gen', value: 3.5 }, 'direct');
+  expect([...missing]).toEqual([]);
+});
 
 for (const receipt of [true, false]) {
   const source = receipt ? 'the telemetry receipt' : 'an ordinary time window';
@@ -59,7 +80,8 @@ for (const receipt of [true, false]) {
 
     await verifyRead(() => page.getByRole('button', { name: 'Query', exact: true }).press('Enter'));
     await verifyRead(() => page.reload());
-    await page.getByRole('tab', { name: 'Data', exact: true }).click();
+    if (receipt) await checkMetricSamples(page, { metric: longMetric, value: 3.5 }, 'catalog');
+    else await page.getByRole('tab', { name: 'Data', exact: true }).click();
     await expect(page.getByRole('table', { name: 'Samples' }).locator('tbody tr')).toHaveCount(2);
     expect([...missing]).toEqual([]);
   });

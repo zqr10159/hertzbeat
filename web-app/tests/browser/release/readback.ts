@@ -195,13 +195,19 @@ export async function checkMetricCell(cell: Locator, value: number, unit?: strin
   return { raw: await amount.getAttribute('title'), text: await cell.innerText() };
 }
 
-export async function checkMetricSamples(view: Page, sample: Pick<Sample, 'metric' | 'value'>) {
+export async function checkMetricSamples(
+  view: Page,
+  sample: Pick<Sample, 'metric' | 'value'>,
+  entry: 'direct' | 'catalog'
+) {
   expect(sample.metric).toBeTruthy();
   const tableTab = view.getByRole('tab', { name: 'Data', exact: true });
   await tableTab.click();
   await expect(tableTab).toHaveAttribute('aria-selected', 'true');
   const references = view.getByRole('region', { name: 'Series labels', exact: true });
-  const metricLabel = (id: string) => references.getByText(id + ' a · ' + sample.metric, { exact: true });
+  // Only the catalog selection builds a query plan. The direct receipt has no query reference.
+  const name = entry === 'catalog' ? 'a · ' + sample.metric : sample.metric;
+  const metricLabel = (id: string) => references.getByText(id + ' ' + name, { exact: true });
   await expect(metricLabel('#1')).toBeVisible();
   if (sample.value !== undefined) {
     const table = view.getByRole('table', { name: 'Samples', exact: true });
@@ -216,9 +222,9 @@ export async function checkMetricSamples(view: Page, sample: Pick<Sample, 'metri
   }
 }
 
-async function checkDisplay(view: Page, sample: Sample, range: Window) {
+async function checkDisplay(view: Page, sample: Sample, range: Window, href: URL) {
   if (sample.signal === 'metrics') {
-    await checkMetricSamples(view, sample);
+    await checkMetricSamples(view, sample, href.searchParams.has('query') ? 'direct' : 'catalog');
     return;
   }
   if (sample.detail && sample.traceId) {
@@ -347,7 +353,7 @@ async function explore(session: Session, id: string, d: DetectionResponse, sampl
     if (sample.traceId) expect(payload).toContain(sample.traceId);
     if (sample.marker && !sample.detail) expect(payload).toContain(sample.marker);
     if (sample.value !== undefined) expect(payload).toContain(String(sample.value));
-    await checkDisplay(view, sample, range);
+    await checkDisplay(view, sample, range, href);
     expect(await view.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await capture(view, id + '-' + sample.signal);
     evidence(id + '-' + sample.signal + '-explore', {
