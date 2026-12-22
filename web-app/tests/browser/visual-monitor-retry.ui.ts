@@ -104,3 +104,54 @@ test('a non-admin session cannot open monitoring details or reach metric operati
   await expect(page.locator('[data-monitor-group]')).toHaveCount(0);
   expect(requests).toEqual([]);
 });
+
+for (const width of [1331, 390]) {
+  test('favorite and history failures retry only their own query at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 901 });
+    await prepareVisualPage(page, 'monitor-detail', 'en-US');
+    const reads: string[] = [];
+    page.on('request', request => {
+      const path = new URL(request.url()).pathname;
+      if (/^\/api\/(?:monitor\/7(?:\/metrics\/[^/]+)?|apps\/website\/define)$/u.test(path)) reads.push(path);
+    });
+    let favorites = 0,
+      history = 0;
+    const failure = { status: 400, json: { code: 10, data: null } };
+    await page.route('**/api/metrics/favorite/7', route =>
+      route.fulfill(++favorites === 1 ? failure : { json: { code: 0, data: ['summary'], msg: null } })
+    );
+    await page.route('**/api/monitor/example/metric?*', route =>
+      ++history === 1 ? route.fulfill(failure) : route.fallback()
+    );
+    await page.goto('/monitors/7?metric=summary.responseTime&history=30m');
+    const main = page.getByRole('main');
+    const tray = main.locator('[data-monitor-history-tray]');
+    const group = main.locator('[data-monitor-group=summary]');
+    const other = main.locator('[data-monitor-group=network]');
+    await expect(tray).toContainText('Metric history query failed');
+    await expect(group).toContainText('27');
+    await expect(other).toContainText('27');
+    const saved = [...reads];
+    expect(saved).toHaveLength(4);
+    const search = main.getByRole('searchbox', { name: 'Search metrics' });
+    await search.fill('summary');
+    await main.getByRole('radio', { name: 'Favorites', exact: true }).press('Space');
+    const notice = main.getByRole('alert').filter({ hasText: 'Favorites failed to load' });
+    await expect(notice).toHaveCount(1);
+    await expect(main.getByText('No favorite metrics have been saved.')).toHaveCount(0);
+    await notice.getByRole('button', { name: 'Retry' }).press('Enter');
+    await expect(group).toContainText('27');
+    await expect(main.getByRole('radio', { name: 'Favorites 1' })).toBeChecked();
+    await expect(search).toHaveValue('summary');
+    await expect(notice).toHaveCount(0);
+    expect([favorites, history]).toEqual([2, 1]);
+    expect(reads).toEqual(saved);
+    await tray.getByRole('button', { name: 'Retry' }).press('Enter');
+    await expect(tray.getByRole('button', { name: 'Refresh history' })).toBeVisible();
+    await expect(tray).not.toContainText('Metric history query failed');
+    await expect(tray.getByRole('img', { name: /Response Time/ })).toBeVisible();
+    expect([favorites, history]).toEqual([2, 2]);
+    expect(reads).toEqual(saved);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  });
+}

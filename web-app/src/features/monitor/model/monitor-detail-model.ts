@@ -190,6 +190,7 @@ export type MonitorMetricWorkbenchController = {
     setHistoryChartMode: (metricKey: string, interval: boolean) => void;
     retryRealtime: (group: string) => void;
     retryCatalog: () => void;
+    retryFavorites: () => void;
     refreshHistoryChart: (metricKey: string) => void;
     openInvestigationSignal: (signal: SignalKind) => void;
     loadMoreHistoryCharts: () => void;

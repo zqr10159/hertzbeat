@@ -39,7 +39,7 @@ export function RealtimeEvidence({
 }) {
   const { t } = useTranslation();
   if (evidence.kind === 'unavailable' || evidence.kind === 'error') {
-    const title = t(evidence.kind === 'unavailable' ? 'common.unavailable' : 'common.routeError.description');
+    const title = t(evidence.kind === 'unavailable' ? 'common.unavailable' : 'monitorMetrics.realtimeError');
     return (
       <OperationalStatePanel
         kind={evidence.kind}
@@ -53,6 +53,9 @@ export function RealtimeEvidence({
         }
       />
     );
+  }
+  if (evidence.kind === 'loading' && evidence.rows.length === 0) {
+    return <OperationalStatePanel kind="loading" title={t('monitorMetrics.loading')} />;
   }
   if (evidence.kind === 'empty') {
     return <OperationalStatePanel kind="empty" title={t('monitorMetrics.empty')} />;

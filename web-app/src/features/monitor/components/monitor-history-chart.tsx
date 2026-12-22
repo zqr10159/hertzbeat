@@ -62,8 +62,8 @@ type HistoryChartProps = {
 export function HistoryChartEvidence({ chart, title = chart.metric.key, onImageReady }: HistoryChartProps) {
   const { t } = useTranslation();
   if (chart.result.kind === 'unavailable') return <ChartState kind="unavailable" title={t('common.unavailable')} />;
-  if (chart.result.kind === 'error') return <ChartState kind="error" title={t('common.routeError.description')} />;
-  if (chart.result.kind === 'empty') return <ChartState kind="empty" title={t('monitorMetrics.empty')} />;
+  if (chart.result.kind === 'error') return <ChartState kind="error" title={t('monitorMetrics.historyError')} />;
+  if (chart.result.kind === 'empty') return <ChartState kind="empty" title={t('monitorMetrics.historyEmpty')} />;
   if (chart.result.kind === 'unsupported')
     return <ChartState kind="empty" title={t('monitorMetrics.historyUnsupported')} />;
   if (chart.result.kind === 'loading') return <ChartState kind="loading" title={t('monitorMetrics.loading')} />;

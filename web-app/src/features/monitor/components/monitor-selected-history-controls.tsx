@@ -45,6 +45,7 @@ export function SelectedHistoryControls({
 }) {
   const { t } = useTranslation();
   const aggregated = chart.interval;
+  const retry = chart.result.kind === 'error' || chart.result.kind === 'unavailable';
   return (
     <div className={styles.selectedHistoryControls}>
       <Select
@@ -68,9 +69,11 @@ export function SelectedHistoryControls({
         type="text"
         size="small"
         icon={<ReloadOutlined />}
-        aria-label={t('monitorMetrics.refreshHistory')}
+        aria-label={t(retry ? 'common.retry' : 'monitorMetrics.refreshHistory')}
         onClick={() => actions.refreshHistoryChart(chart.metric.key)}
-      />
+      >
+        {retry ? t('common.retry') : null}
+      </Button>
       {image?.chart === chart && <MonitorHistoryLegendButton chart={chart} title={title} />}
       <MonitorHistoryImageButton chart={chart} image={image} />
       <InvestigationMenu signals={investigationSignals} actions={actions} />

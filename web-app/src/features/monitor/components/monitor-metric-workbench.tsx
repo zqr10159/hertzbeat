@@ -72,13 +72,13 @@ function monitorMetricCatalogPresentation(
     case 'fallback':
       return {
         kind: 'unavailable',
-        messageKey: 'common.unavailable',
+        messageKey: 'monitorMetrics.catalogError',
         description: catalog.references.join(', ')
       };
     case 'unavailable':
       return { kind: 'unavailable', messageKey: 'common.unavailable' };
     case 'error':
-      return { kind: 'error', messageKey: 'common.routeError.description' };
+      return { kind: 'error', messageKey: 'monitorMetrics.catalogError' };
   }
 }
 
@@ -92,8 +92,20 @@ function MonitorMetricReadyWorkbench(props: MonitorMetricWorkbenchController) {
       aria-label={t('monitorMetrics.title')}
       style={{ '--monitor-history-height': `${historyHeight}px` } as CSSProperties}
     >
-      {state.favorite.kind === 'unavailable' && <Alert type="warning" showIcon message={t('common.unavailable')} />}
-      {state.favorite.kind === 'error' && <Alert type="error" showIcon message={t('common.routeError.description')} />}
+      {(state.catalog.kind === 'fallback' ||
+        state.catalog.kind === 'unavailable' ||
+        state.catalog.kind === 'error') && (
+        <Alert
+          type="warning"
+          showIcon
+          message={t('monitorMetrics.catalogError')}
+          action={
+            <Button size="small" onClick={props.actions.retryCatalog}>
+              {t('common.retry')}
+            </Button>
+          }
+        />
+      )}
       <MonitorMetricViews {...props} />
     </section>
   );
