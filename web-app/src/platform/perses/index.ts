@@ -104,7 +104,7 @@ export { HertzBeatResponseContractError } from './datasource/hertzbeat-response-
 export { TraceSpanRows } from './runtime/trace-span-rows';
 export { TraceGroupRows } from './runtime/trace-group-rows';
 export { metricDisplayScale, metricDisplayUnits } from './metrics/metric-display-unit';
-export { readRollupControl } from './metrics/metric-rollup-plan';
+export { metricControlWindowLimit, readRollupControl } from './metrics/metric-rollup-plan';
 export { visibleMetricSeries, parseMetricView, encodeMetricView, type MetricView } from './metrics/metric-view';
 export {
   EXPLORE_METRIC_AGGREGATIONS,
@@ -127,6 +127,7 @@ export { MetricRollupFields } from './metrics/metric-rollup-fields';
 export { MetricAliasField, MetricAddRowButton } from './metrics/metric-plan-controls';
 export { parseMetricFormula, evaluateMetricFormula } from './metrics/metric-formula';
 export {
+  metricWindowLimit,
   parseMetricPlan,
   encodeMetricPlan,
   metricPlanFromQuery,

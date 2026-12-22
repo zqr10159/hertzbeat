@@ -1040,6 +1040,7 @@
     },
     "defaultSum": "sum (default)",
     "defaultRaw": "Raw samples (default)",
+    "windowLimit": "Up to {{duration}}",
     "panelWindowDays": "Choose a window of {{count}} days or less for this panel.",
     "identityGroupingHint": "Aggregation keeps service and entity identities separate; Group by adds labels.",
     "temporalWindowHint": "Rate, increase and delta use a fixed 5-minute lookback; Step changes evaluation spacing.",

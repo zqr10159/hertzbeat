@@ -1040,6 +1040,7 @@
     },
     "defaultSum": "加總（預設）",
     "defaultRaw": "原始樣本（預設）",
+    "windowLimit": "最長 {{duration}}",
     "panelWindowDays": "請選擇不超過 {{count}} 天的面板時間範圍。",
     "identityGroupingHint": "聚合保留服務與實體身分；分組可追加標籤。",
     "temporalWindowHint": "速率、增量和差值使用固定 5 分鐘回看視窗；步長控制取點間隔。",
