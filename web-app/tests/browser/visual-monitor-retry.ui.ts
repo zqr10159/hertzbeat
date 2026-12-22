@@ -48,6 +48,8 @@ for (const width of [1331, 390]) {
     const other = page.locator('[data-monitor-group=network]');
     const button = failed.getByRole('button', { name: 'Retry', exact: true });
     await expect(button).toBeVisible();
+    await expect(failed.locator('[data-state]')).toHaveCSS('border-top-width', '0px');
+    await expect(failed.locator('[data-state]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(other).toContainText('27');
     expect([summary, network, catalog]).toEqual([1, 1, 2]);
     await button.scrollIntoViewIfNeeded();
@@ -129,6 +131,8 @@ for (const width of [1331, 390]) {
     const group = main.locator('[data-monitor-group=summary]');
     const other = main.locator('[data-monitor-group=network]');
     await expect(tray).toContainText('Metric history query failed');
+    await expect(tray.locator('[data-state]')).toHaveCSS('border-top-width', '0px');
+    await expect(tray.locator('[data-state]')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(group).toContainText('27');
     await expect(other).toContainText('27');
     const saved = [...reads];

@@ -42,6 +42,7 @@ export function RealtimeEvidence({
     const title = t(evidence.kind === 'unavailable' ? 'common.unavailable' : 'monitorMetrics.realtimeError');
     return (
       <OperationalStatePanel
+        presentation="embedded"
         kind={evidence.kind}
         title={title}
         action={
@@ -55,10 +56,10 @@ export function RealtimeEvidence({
     );
   }
   if (evidence.kind === 'loading' && evidence.rows.length === 0) {
-    return <OperationalStatePanel kind="loading" title={t('monitorMetrics.loading')} />;
+    return <OperationalStatePanel presentation="embedded" kind="loading" title={t('monitorMetrics.loading')} />;
   }
   if (evidence.kind === 'empty') {
-    return <OperationalStatePanel kind="empty" title={t('monitorMetrics.empty')} />;
+    return <OperationalStatePanel presentation="embedded" kind="empty" title={t('monitorMetrics.empty')} />;
   }
   return <RealtimeTable rows={evidence.rows} pending={evidence.kind === 'loading'} {...tableProps} />;
 }

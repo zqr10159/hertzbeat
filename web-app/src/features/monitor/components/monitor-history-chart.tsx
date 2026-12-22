@@ -35,13 +35,15 @@ export function HistoryAvailabilityBoundary({
 }) {
   const { t } = useTranslation();
   if (availability.kind === 'loading')
-    return <OperationalStatePanel kind="loading" title={t('monitorMetrics.loading')} />;
+    return <OperationalStatePanel presentation="embedded" kind="loading" title={t('monitorMetrics.loading')} />;
   if (availability.kind === 'unavailable')
-    return <OperationalStatePanel kind="unavailable" title={t('common.unavailable')} />;
+    return <OperationalStatePanel presentation="embedded" kind="unavailable" title={t('common.unavailable')} />;
   if (availability.kind === 'unknown')
-    return <OperationalStatePanel kind="unavailable" title={t('monitorMetrics.storageUnknown')} />;
+    return (
+      <OperationalStatePanel presentation="embedded" kind="unavailable" title={t('monitorMetrics.storageUnknown')} />
+    );
   if (availability.kind === 'error')
-    return <OperationalStatePanel kind="error" title={t('common.routeError.description')} />;
+    return <OperationalStatePanel presentation="embedded" kind="error" title={t('common.routeError.description')} />;
   return (
     <div className={styles.historyResult}>
       {availability.kind === 'degraded' ? (
@@ -114,7 +116,7 @@ function HistoryChartCanvas({ chart, title, onImageReady }: HistoryChartProps & 
 function ChartState({ kind, title }: { kind: 'loading' | 'empty' | 'unavailable' | 'error'; title: string }) {
   return (
     <div className={styles.historyChartState}>
-      <OperationalStatePanel kind={kind} title={title} />
+      <OperationalStatePanel presentation="embedded" kind={kind} title={title} />
     </div>
   );
 }
