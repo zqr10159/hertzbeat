@@ -15,7 +15,8 @@
  * limitations under the License.
  */
 
-import { Tabs } from 'antd';
+import { ReloadOutlined } from '@ant-design/icons';
+import { Button, Tabs } from 'antd';
 import { DashboardRecentMonitors } from '../components/dashboard-recent-monitors';
 import { useTranslation } from 'react-i18next';
 import { OperationalPage } from '@/shared/operational-page';
@@ -39,6 +40,7 @@ export function DashboardPage() {
         <DashboardAttention overview={start.overview} rotation={start.attentionRotation} />
       </div>
       <section aria-label={t('dashboard.v3.signalOverview')} className={styles.signalSection}>
+        <span className={styles.signalWindow}>{t('dashboard.v2.last15m')}</span>
         <div className={styles.signalGrid}>
           <DashboardMetricPreview signals={signals} />
           <DashboardLogPreview signals={signals} />
@@ -59,6 +61,16 @@ export function DashboardPage() {
           renderTabBar={(props, DefaultTabBar) => (
             <div className={styles.bar}>
               <DefaultTabBar {...props} />
+              <Button
+                icon={<ReloadOutlined />}
+                aria-label={t('common.refresh')}
+                title={t('common.refresh')}
+                loading={start.overview.refreshing}
+                onClick={() => {
+                  void start.overview.refresh();
+                  signals.refresh();
+                }}
+              />
               <div className={styles.pageActions}>
                 <DashboardSetupActions
                   canCreateMonitor={start.canCreateMonitor}

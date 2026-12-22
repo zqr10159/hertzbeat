@@ -158,6 +158,37 @@ describe('V2 start page', () => {
     expect(within(history).queryByText(i18n.t('dashboard.v3.type'))).not.toBeInTheDocument();
   });
 
+  it('keeps a down monitor actionable without inventing a missing description', () => {
+    const start = controller();
+    hooks.useDashboardStartController.mockReturnValue({
+      ...start,
+      overview: { ...start.overview, downMonitors: [{ id: 29, name: 'Database', app: 'mysql' }] }
+    });
+    renderPage();
+    const link = screen.getByRole('link', { name: /Database/ });
+    expect(link).toHaveAttribute('href', '/monitors/29');
+    expect(link).toHaveTextContent('mysql');
+    expect(within(link).queryByTitle('—')).not.toBeInTheDocument();
+  });
+
+  it('keeps server wall time on the recent monitor link when the timestamp has no offset', () => {
+    const start = controller();
+    const updated = '2026-12-15T03:26:49.173349';
+    hooks.useDashboardStartController.mockReturnValue({
+      ...start,
+      overview: {
+        ...start.overview,
+        recentMonitors: [{ id: 29, name: 'API West', app: 'website', status: 1, gmtUpdate: updated }]
+      }
+    });
+    renderPage();
+    const row = screen.getByRole('link', { name: 'API West' }).closest('li')!;
+    const time = within(row).getByText('2026-12-15 03:26:49');
+    expect(time).toHaveAttribute('datetime', updated);
+    expect(time).toHaveAttribute('title', i18n.t('dashboard.v3.serverTime', { time: '2026-12-15 03:26:49' }));
+    expect(within(row).getByText(i18n.t('monitor.status.available'))).toBeVisible();
+  });
+
   it('shows only two attention rows and exposes the same pause and navigation controls as metrics', () => {
     const start = controller();
     hooks.useDashboardStartController.mockReturnValue({
@@ -338,7 +369,13 @@ describe('V2 start page', () => {
       start.telemetryTarget
     );
     expect(screen.queryByRole('link', { name: i18n.t('exploreSaved.directory') })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: i18n.t('common.refresh') })).not.toBeInTheDocument();
+    const refresh = screen.getByRole('button', { name: i18n.t('common.refresh') });
+    fireEvent.click(refresh);
+    expect(start.overview.refresh).toHaveBeenCalledOnce();
+    expect(start.signals.refresh).toHaveBeenCalledOnce();
+    const signals = screen.getByRole('region', { name: i18n.t('dashboard.v3.signalOverview') });
+    expect(within(signals).getByText(i18n.t('dashboard.v2.last15m'))).toBeVisible();
+    expect(screen.getAllByText(i18n.t('dashboard.v2.last15m'))).toHaveLength(1);
     expect(screen.queryByRole('button', { name: i18n.t('dashboard.v3.moreActions') })).not.toBeInTheDocument();
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });

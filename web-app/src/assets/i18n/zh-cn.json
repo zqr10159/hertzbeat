@@ -2586,7 +2586,7 @@
       "unavailableMonitors": "{{count}}个不可用监控",
       "monitorDistribution": "监控状态分布",
       "monitorRemainder": "其余{{count}}个监控未计入当前三类，保留为中性区段",
-      "monitorUnit": "个",
+      "monitorCount": "{{count}}个",
       "distribution": "监控状态分布",
       "total": "总数",
       "allAlerts": "查看全部告警",
