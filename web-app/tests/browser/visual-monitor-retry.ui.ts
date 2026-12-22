@@ -36,6 +36,10 @@ for (const width of [1331, 390]) {
       await route.fallback();
     });
     await page.goto('/monitors/7?history=30m&returnTo=%2Fmonitors%3Fsearch%3Dcheckout');
+    const header = page.locator('[data-hb-operational-page-header]');
+    await expect(header.getByText('Available', { exact: true })).toBeVisible();
+    await expect(header.getByRole('heading', { name: 'Example', exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     const retry = page.getByRole('button', { name: 'Retry', exact: true });
     await expect(retry).toBeVisible();
     expect([summary, network, catalog]).toEqual([0, 0, 1]);
