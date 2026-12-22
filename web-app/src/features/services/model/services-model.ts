@@ -99,14 +99,16 @@ export function committedServiceQuery(
   draft: ServicesViewModel['draft'],
   now: number
 ): ServicesQuery {
-  const changed = (source.search ?? '') !== draft.search || (source.environmentFilter ?? '') !== draft.environment;
+  const search = draft.search.trim();
+  const environmentFilter = draft.environment.trim();
+  const changed = (source.search ?? '') !== search || (source.environmentFilter ?? '') !== environmentFilter;
   const query = changed
     ? {
         view: source.view,
         sort: source.sort,
         order: source.order,
-        search: draft.search,
-        environmentFilter: draft.environment,
+        search: search || undefined,
+        environmentFilter: environmentFilter || undefined,
         start: source.start,
         end: source.end,
         timeZone: source.timeZone,

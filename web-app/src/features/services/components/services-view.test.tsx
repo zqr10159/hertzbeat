@@ -112,6 +112,18 @@ describe('services evidence states', () => {
     view.rerender(list);
     expect(screen.getByRole('button', { name: 'services.query' })).toHaveFocus();
   });
+  it('names the service search form and exposes the full selected time without adding another time control', () => {
+    const query = { view: 'registered', start: 1750000000000, end: 1750000060000, timeZone: 'Asia/Seoul' };
+    const submit = vi.fn();
+    render(<ServicesView state={{ ...state, query }} actions={{ ...actions, query: submit }} />);
+    const form = screen.getByRole('search', { name: 'services.search' });
+    expect(within(form).getByRole('textbox', { name: 'services.environmentFilter' })).toBeInTheDocument();
+    const clock = screen.getByText(state.timeLabel);
+    expect(clock.title).toMatch(/2025.*00:06:40.*00:07:40.*Asia\/Seoul/u);
+    fireEvent.submit(form);
+    expect(submit).toHaveBeenCalledOnce();
+  });
+
   it('opens normalization without submitting the filter form and hides it without the action', () => {
     const manageNormalization = vi.fn();
     const query = vi.fn();
