@@ -25,7 +25,7 @@ import { metricMatcherLocks } from '../model/metric-label-matchers';
 import { temporalAggregationValue } from '../model/explore-parity-filter-model';
 
 import { useMetricPercentiles } from './use-metric-governance';
-import { catalogMetricPatch, type MetricCatalogSelection } from '../model/explore-metric-inventory';
+import { catalogMetricPatch, metricCatalogScope, type MetricCatalogSelection } from '../model/explore-metric-inventory';
 
 export function useMetricPlanEditor(
   submission: ExploreSubmissionViewModel,
@@ -105,12 +105,7 @@ function metricDiscoveryScope(
   if (query?.signal !== 'metrics' || !row) return undefined;
   const draft = submission.draft;
   return {
-    ...query,
-    serviceName: draft.serviceName || undefined,
-    serviceNamespace: draft.serviceNamespace || undefined,
-    environment: draft.environment || undefined,
-    instance: draft.instance || undefined,
-    endpoint: draft.endpoint || undefined,
+    ...metricCatalogScope(query, draft),
     query: row.metric,
     metricFilter: row.metricFilter
   };

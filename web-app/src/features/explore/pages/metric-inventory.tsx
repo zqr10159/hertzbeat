@@ -79,7 +79,7 @@ function InventoryContents({ query, select }: Props) {
 
 function NativeInventory({ query, select, derivedAction }: Props & { derivedAction: (name?: string) => ReactNode }) {
   const [activity, setActivity] = useState<QueryActivity>('all');
-  const model = useMetricInventory(query, undefined, activity);
+  const model = useMetricInventory(query, { activity });
   const layout = useMetricInventoryColumns();
   const [name, inspect] = useState<string>();
   const { t } = useTranslation();

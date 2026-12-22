@@ -23,7 +23,7 @@ import { ExploreMetricCatalog } from '../components/explore-metric-catalog';
 import { metricPlanFromQuery } from '@/platform/perses';
 import type { draftFromQuery } from '../model/explore-submission-model';
 import { lazy, Suspense } from 'react';
-import type { MetricCatalogSelection } from '../model/explore-metric-inventory';
+import { metricCatalogScope, type MetricCatalogSelection } from '../model/explore-metric-inventory';
 
 const MetricInventory = lazy(async () => {
   const { MetricInventory } = await import('./metric-inventory');
@@ -31,7 +31,7 @@ const MetricInventory = lazy(async () => {
 });
 
 export function QuickGraphCatalog(props: Omit<Parameters<typeof WorkspaceMetricCatalog>[0], 'inventory'>) {
-  const inventory = useMetricInventory(props.controller.query);
+  const inventory = useMetricInventory(props.controller.query, { draft: props.controller.submission.draft });
   return <WorkspaceMetricCatalog {...props} inventory={inventory} />;
 }
 
@@ -62,7 +62,7 @@ export function WorkspaceMetricCatalog({
       select={select}
       tools={
         <Suspense fallback={null}>
-          <MetricInventory query={controller.query} select={select} />
+          <MetricInventory query={metricCatalogScope(controller.query, controller.submission.draft)} select={select} />
         </Suspense>
       }
       t={t}
