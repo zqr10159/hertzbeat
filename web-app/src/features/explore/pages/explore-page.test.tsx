@@ -1276,6 +1276,33 @@ describe('ExplorePage instrumentation context boundary', () => {
     expect(api.loadTraceSignal).toHaveBeenCalledTimes(2);
   });
 
+  it('edits the structure search list locally while retaining its query', async () => {
+    api.loadTraceSignal.mockResolvedValue({
+      content: [traceRow()],
+      totalElements: 1,
+      totalPages: 1,
+      number: 0,
+      size: 20
+    });
+    const clause = { serviceName: 'checkout', operationName: null, status: null };
+    const traceStructure = JSON.stringify({
+      version: 1,
+      a: clause,
+      b: { ...clause, serviceName: 'payment' },
+      relation: 'direct'
+    });
+    renderPage('/explore?signal=traces&start=1000&end=2000&traceStructure=' + encodeURIComponent(traceStructure));
+    const grid = await screen.findByRole('grid');
+    const grip = grid.querySelector('[data-column-drag="traceName"]')!;
+    const header = grip.closest('[role="columnheader"]')!;
+    fireEvent.keyDown(header.querySelector('[data-column-resize]')!, { key: 'Home' });
+    expect(header).toHaveStyle({ width: '64px' });
+    fireEvent.keyDown(grip, { key: 'ArrowRight' });
+    await waitFor(() => expect(grid.querySelectorAll('[role="columnheader"]')[1]).toBe(header));
+    expect(locationParams()).toMatchObject({ traceStructure, start: '1000', end: '2000' });
+    expect(locationParams().traceView).toBeUndefined();
+  });
+
   it('keeps an initial zero-total trace result empty without a misleading native footer', async () => {
     api.loadTraceSignal.mockResolvedValueOnce({ content: [], totalElements: 0, totalPages: 0, number: 0, size: 20 });
     renderPage('/explore?signal=traces');

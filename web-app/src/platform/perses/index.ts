@@ -71,7 +71,7 @@ export {
 
 export { hertzBeatQuerySchema } from './datasource/hertzbeat-query-contract';
 
-export { useSignalTableLayout } from './runtime/use-signal-table-layout';
+export { orderedSignalColumns, useSignalTableLayout } from './runtime/use-signal-table-layout';
 export { TRACE_COLUMNS, DEFAULT_TRACE_COLUMNS, isTraceListColumn } from './runtime/perses-trace-display';
 export type { HertzBeatTraceColumn, HertzBeatTraceDisplay } from './runtime/perses-trace-display';
 
