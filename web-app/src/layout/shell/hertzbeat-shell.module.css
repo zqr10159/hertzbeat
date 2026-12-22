@@ -357,6 +357,14 @@
   margin-top: 5px;
 }
 
+.mobileNavigation .navigationLink,
+.mobileNavigation .navigationToggle {
+  min-height: var(--hb-control-height-touch);
+}
+.mobileNavigation .navigationToggle {
+  min-width: var(--hb-control-height-touch);
+}
+
 .collapseButton {
   display: flex;
   align-items: center;

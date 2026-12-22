@@ -64,6 +64,10 @@
     "status": "状态页"
   },
   "serviceMap": {
+    "health": "健康",
+    "monitor": "当前监控",
+    "alert": "当前告警",
+    "incident": "关联的状态页事件",
     "openDeployment": "查看服务详情",
     "relationBatch": "该时段还有调用关系可加载。",
     "missingProfiles": "部分服务资料暂不可用，地图展示已查到的调用。",
@@ -6039,6 +6043,8 @@
     }
   },
   "services": {
+    "noHealthEvidence": "尚无可用的健康评估。已关联的监控、活动告警或服务事件可提供依据。",
+    "viewRegistration": "查看服务登记",
     "showAllColumns": "全部列",
     "compactColumns": "精简列",
     "title": "服务",
@@ -6112,7 +6118,9 @@
     "narrowScope": "请缩小搜索或环境范围，以比较全部匹配服务。当前不显示部分排名。",
     "performanceUnavailable": "服务观测暂不可用",
     "noRanking": "当前不显示排名。请重试或打开已登记服务。",
-    "performanceScope": "按 60 秒整桶统计已观测的 SERVER 请求。采样完整性未知，P95 为近似值。无观测不代表健康。",
+    "allEnvironments": "所有环境",
+    "allNamespaces": "所有命名空间",
+    "performanceScope": "按登记服务汇总，未指定的环境或命名空间包含全部取值。按 60 秒整桶统计 SERVER 请求，采样完整性未知，P95 为近似值。无数据不代表健康。",
     "resultCount": "{{count}} 个匹配服务",
     "sort": "全部结果排序",
     "order": "排序方向",

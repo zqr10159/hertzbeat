@@ -19,6 +19,7 @@ import { Button, Table } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
+import { ServiceHealthStatus } from '@/shared/service-catalog/service-health-status';
 import { OperationalSection, OperationalStatePanel } from '@/shared/operational-page';
 import type { CatalogObservationView } from '../model/entity-catalog-observations';
 import { EntityRegistration } from './entity-registration';
@@ -66,7 +67,7 @@ function ObservationTable({ view }: { view: CatalogObservationView }) {
   return (
     <Table<Row>
       size="small"
-      scroll={{ x: 680 }}
+      scroll={{ x: 810 }}
       dataSource={view.rows}
       pagination={{
         current: view.pageIndex + 1,
@@ -91,6 +92,7 @@ function ObservationTable({ view }: { view: CatalogObservationView }) {
           title: t('entity.catalog.signals'),
           render: (_, row) => row.signals.map(signal => t('entity.signals.sections.' + signal)).join(' · ') || '—'
         },
+        { title: t('serviceMap.health'), render: (_, row) => <ObservationHealth row={row} returnTo={view.returnTo} /> },
         {
           title: t('entityRegistration.status'),
           render: (_, row) => <RegistrationStatusTag status={row.status} title={t(statusHint(row))} />
@@ -104,4 +106,19 @@ function statusHint({ status }: Row) {
   if (status === 'conflict') return 'entity.catalog.registrationConflictHint';
   if (status === 'detached') return 'entityRegistration.detachedHint';
   return status === 'registered' ? 'entity.catalog.registered' : 'entity.catalog.pendingRegistration';
+}
+
+function ObservationHealth({ row, returnTo }: { row: Row; returnTo: string }) {
+  const { t } = useTranslation();
+  return (
+    <ServiceHealthStatus evidence={row.profile} timeZone={row.timeZone}>
+      {row.status === 'registered' ? (
+        <Link to={row.path + '#entity-monitors'}>{t('entity.sections.monitors')}</Link>
+      ) : (
+        <Link state={{ catalogReturn: returnTo }} to={row.path}>
+          {t('services.viewRegistration')}
+        </Link>
+      )}
+    </ServiceHealthStatus>
+  );
 }

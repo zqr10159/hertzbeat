@@ -17,7 +17,7 @@
 
 import { Refine } from '@refinedev/core';
 import routerProvider from '@refinedev/react-router';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 
@@ -176,6 +176,35 @@ describe('BasicLayout shell', () => {
     cleanup();
     viewport.setNarrow(false);
     renderLayout('/dashboard');
+    expect(screen.getByTestId('shell-navigation')).toHaveAttribute('data-collapsed', 'false');
+  });
+
+  it('opens a labelled mobile menu, closes on Escape and follows a permitted route', async () => {
+    const viewport = controlledShellViewport(true);
+    vi.stubGlobal('matchMedia', viewport.matchMedia);
+    renderLayout('/explore?signal=metrics');
+    const trigger = screen.getByRole('button', { name: 'Primary navigation' });
+    trigger.focus();
+    fireEvent.click(trigger);
+    let menu = await screen.findByRole('dialog', { name: 'Primary navigation' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    const metrics = within(menu).getByRole('link', { name: 'Metrics' });
+    expect(metrics).toHaveAttribute('aria-current', 'page');
+    metrics.focus();
+    fireEvent.keyDown(metrics, { key: 'Escape', keyCode: 27 });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(trigger).toHaveFocus());
+    fireEvent.click(trigger);
+    menu = await screen.findByRole('dialog', { name: 'Primary navigation' });
+    const logs = within(menu).getByRole('link', { name: 'Logs' });
+    await waitFor(() => expect(logs).not.toHaveAttribute('aria-disabled'));
+    fireEvent.click(logs);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(trigger);
+    expect(await screen.findByRole('dialog', { name: 'Primary navigation' })).toBeVisible();
+    act(() => viewport.setNarrow(false));
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByTestId('shell-navigation')).toHaveAttribute('data-collapsed', 'false');
   });
 

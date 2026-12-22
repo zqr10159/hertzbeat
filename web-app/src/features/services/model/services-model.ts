@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import type { TFunction } from 'i18next';
 import type { ComponentType } from 'react';
 import type { ServiceEndpointSelection } from '@/shared/navigation/services-path';
 import type { ServiceResourcePage } from '@/shared/service-catalog/service-resource-api';
@@ -50,8 +51,24 @@ export type ServicesViewModel = {
   freshness: ServiceRead<number | null>;
   validWindow: boolean;
   timeLabel: string;
-  paths: { traces: string; logs: string; metrics: string; endpoints?: string | undefined; entity?: string | undefined };
+  paths: {
+    traces: string;
+    logs: string;
+    metrics: string;
+    endpoints?: string | undefined;
+    deployments?: string | undefined;
+    entity?: string | undefined;
+  };
 };
+export function registeredEnvironment(
+  t: TFunction,
+  identity: { deploymentEnvironment?: string | null | undefined } | null | undefined,
+  fallback?: string | null
+) {
+  if (identity) return identity.deploymentEnvironment ?? t('services.allEnvironments');
+  return fallback ?? t('services.unknown');
+}
+
 export type ServicesViewProps = { state: ServicesViewModel; actions: ServicesActions };
 export type ServicesActions = {
   manageNormalization?: () => void;

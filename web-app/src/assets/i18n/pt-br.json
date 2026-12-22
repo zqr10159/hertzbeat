@@ -64,6 +64,10 @@
     "status": "Status"
   },
   "serviceMap": {
+    "health": "Saúde",
+    "monitor": "Monitores atuais",
+    "alert": "Alertas atuais",
+    "incident": "Incidente vinculado",
     "openDeployment": "Abrir detalhes do serviço",
     "relationBatch": "Há mais relações de chamada neste período.",
     "missingProfiles": "Alguns detalhes dos serviços estão indisponíveis. O mapa exibe as chamadas observadas.",
@@ -6039,6 +6043,8 @@
     }
   },
   "services": {
+    "noHealthEvidence": "Ainda não há uma avaliação de saúde. Um monitor vinculado, um alerta ativo ou um incidente do serviço pode fornecer evidências.",
+    "viewRegistration": "Ver cadastro do serviço",
     "showAllColumns": "Todas as colunas",
     "compactColumns": "Colunas compactas",
     "title": "Serviços",
@@ -6112,7 +6118,9 @@
     "narrowScope": "Restrinja a busca ou o ambiente para comparar todos os serviços correspondentes. Não é exibida uma classificação parcial.",
     "performanceUnavailable": "Observações de serviços indisponíveis",
     "noRanking": "Nenhuma classificação atual é exibida. Tente novamente ou abra os serviços registrados.",
-    "performanceScope": "Solicitações SERVER observadas em intervalos completos de 60 segundos. A completude da amostragem é desconhecida e P95 é aproximado. Ausência de observações não indica integridade.",
+    "allEnvironments": "Todos os ambientes",
+    "allNamespaces": "Todos os namespaces",
+    "performanceScope": "Cada serviço registrado inclui todos os valores das dimensões não especificadas. São usados intervalos SERVER completos de 60 segundos. A completude da amostragem é desconhecida e o P95 é aproximado. A falta de dados não indica integridade.",
     "resultCount": "{{count}} serviços correspondentes",
     "sort": "Ordenar todos os resultados",
     "order": "Direção da ordenação",

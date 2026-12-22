@@ -23,7 +23,7 @@ import { useTranslation } from 'react-i18next';
 import { OperationalStatePanel } from '@/shared/operational-page';
 import { serviceSortKeys, type ServicePerformancePage } from '../model/service-performance-model';
 import type { ServicesViewProps } from '../model/services-model';
-import { performanceColumns } from './service-performance-columns';
+import { performanceColumns, performanceSortKey } from './service-performance-columns';
 import styles from './services-view.module.css';
 type DirectoryProps = ServicesViewProps & { layout: ServiceTableLayout };
 function performanceState(state: ServicesViewProps['state']) {
@@ -87,8 +87,13 @@ function PerformanceResults({
         layout={layout}
         compact={compact}
         rowKey={row => row.entity.id}
-        columns={performanceColumns(t, actions, compact, state.query.sort)}
+        columns={performanceColumns(t, actions, compact, state.query)}
         dataSource={page.content}
+        onChange={(_, __, sorter, { action }) => {
+          if (action !== 'sort' || Array.isArray(sorter)) return;
+          const sort = performanceSortKey(sorter.columnKey);
+          if (sort && sorter.order) actions.directoryQuery({ sort, order: sorter.order === 'ascend' ? 'asc' : 'desc' });
+        }}
         pagination={{
           current: page.pageIndex + 1,
           pageSize: 10,

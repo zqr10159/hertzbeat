@@ -64,6 +64,10 @@
     "status": "Status"
   },
   "serviceMap": {
+    "health": "Health",
+    "monitor": "Current monitors",
+    "alert": "Current alerts",
+    "incident": "Linked status incident",
     "openDeployment": "Open service details",
     "relationBatch": "More relationships are available in this window.",
     "missingProfiles": "Some service details could not be loaded. The map shows observed calls.",
@@ -6039,6 +6043,8 @@
     }
   },
   "services": {
+    "noHealthEvidence": "No health evaluation is available. A linked monitor, an active alert, or a service incident can provide evidence.",
+    "viewRegistration": "View service registration",
     "showAllColumns": "All columns",
     "compactColumns": "Compact columns",
     "title": "Services",
@@ -6112,7 +6118,9 @@
     "narrowScope": "Narrow the search or environment to rank all matching services. No partial ranking is displayed.",
     "performanceUnavailable": "Service observations unavailable",
     "noRanking": "No current ranking is shown. Retry or open registered services.",
-    "performanceScope": "Observed SERVER requests in 60-second buckets. Whole buckets are included; sampling completeness is unknown and P95 is approximate. Missing observations are not healthy status.",
+    "allEnvironments": "All environments",
+    "allNamespaces": "All namespaces",
+    "performanceScope": "Each registered service includes every value of its unspecified dimensions. Counts use whole 60-second SERVER buckets. Sampling completeness is unknown and P95 is approximate. Missing data does not imply health.",
     "resultCount": "{{count}} matching services",
     "sort": "Sort all results",
     "order": "Sort direction",

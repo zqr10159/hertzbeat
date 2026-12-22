@@ -18,7 +18,6 @@
 import { useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCatalogLocation } from '@/shared/navigation/use-catalog-location';
-import { buildEntityDetailPath } from '@/shared/navigation/app-paths';
 import {
   buildServicesPath,
   parseServicesQuery,
@@ -27,7 +26,12 @@ import {
 } from '@/shared/navigation/services-path';
 import { useQueryDraft } from '@/shared/query-context';
 import { formatShortLocalTimeRange, useSharedTime } from '@/shared/time';
-import { buildObservedDeploymentPath, buildServiceSignalPath } from '../model/services-navigation';
+import {
+  buildObservedDeploymentPath,
+  buildServiceSignalPath,
+  buildDeploymentDirectoryPath,
+  serviceRecordPath
+} from '../model/services-navigation';
 import {
   serviceRead,
   committedServiceQuery,
@@ -131,15 +135,14 @@ function servicePaths(source: ServicesQuery, selected: boolean) {
     traces: valid ? buildServiceSignalPath(query, 'traces') : '/explore?signal=traces',
     logs: valid ? buildServiceSignalPath(query, 'logs') : '/explore?signal=logs',
     metrics: valid ? buildServiceSignalPath(query, 'metrics') : '/explore?signal=metrics',
-    ...(selected ? { entity: serviceRecordPath(source), endpoints: buildObservedDeploymentPath(query) } : {})
+    ...(selected
+      ? {
+          entity: serviceRecordPath(Number(source.entityId), source),
+          endpoints: buildObservedDeploymentPath(query),
+          deployments: buildDeploymentDirectoryPath(query)
+        }
+      : {})
   };
-}
-
-function serviceRecordPath(query: ServicesQuery) {
-  const timeZone = query.timeZone ?? 'UTC';
-  const record = buildEntityDetailPath(Number(query.entityId), buildServicesPath({ ...query, timeZone }));
-  const scope = new URLSearchParams({ start: String(query.start), end: String(query.end), timeZone });
-  return record + '&' + scope.toString();
 }
 
 function selectedServiceQuery(query: ServicesQuery, id?: number): ServicesQuery {

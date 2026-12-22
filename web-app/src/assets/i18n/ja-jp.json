@@ -64,6 +64,10 @@
     "status": "ステータス"
   },
   "serviceMap": {
+    "health": "健全性",
+    "monitor": "現在の監視",
+    "alert": "現在のアラート",
+    "incident": "関連するインシデント",
     "openDeployment": "サービスの詳細を開く",
     "relationBatch": "この期間にはさらに呼び出し関係があります。",
     "missingProfiles": "一部のサービス情報を取得できません。マップには観測された呼び出しを表示しています。",
@@ -6039,6 +6043,8 @@
     }
   },
   "services": {
+    "noHealthEvidence": "ヘルス評価はまだありません。関連付けた監視、発生中のアラート、またはサービスのインシデントが評価の根拠になります。",
+    "viewRegistration": "サービスの登録状況",
     "showAllColumns": "すべての列",
     "compactColumns": "列を絞る",
     "title": "サービス",
@@ -6112,7 +6118,9 @@
     "narrowScope": "検索または環境を絞り込んでください。一部のみのランキングは表示しません。",
     "performanceUnavailable": "サービスの観測を取得できません",
     "noRanking": "現在のランキングは表示されません。再試行するか登録済みサービスを開いてください。",
-    "performanceScope": "観測された SERVER リクエストを 60 秒のバケット単位で集計します。サンプリングの完全性は不明で、P95 は近似値です。観測なしは正常を意味しません。",
+    "allEnvironments": "すべての環境",
+    "allNamespaces": "すべての名前空間",
+    "performanceScope": "登録サービスで未指定の項目は全値を対象にし、SERVER リクエストを 60 秒のバケット単位で集計します。サンプリングの完全性は不明で、P95 は近似値です。データなしは正常を意味しません。",
     "resultCount": "一致するサービス: {{count}}",
     "sort": "全結果の並び順",
     "order": "並べ替え方向",

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { buildServicesPath } from '@/shared/navigation/services-path';
@@ -113,4 +113,23 @@ it('keeps real zeroes and leaves an invalid map target out of a readable service
   expect(screen.getByText('0%')).toBeVisible();
   expect(screen.queryByRole('link', { name: 'topology.detail.viewCalls' })).toBeNull();
   expect(screen.getByRole('link', { name: 'services.openTraces' })).toBeVisible();
+});
+
+it('distinguishes an incident from a healthy request rate and uses the investigation zone', async () => {
+  show({
+    ...row,
+    profile: {
+      technology: null,
+      application: null,
+      team: null,
+      health: 'critical',
+      healthSource: 'incident',
+      evaluatedAt: Date.UTC(2026, 11, 4, 20, 59, 37)
+    }
+  });
+  const cause = screen.getByRole('button', {
+    name: /serviceMap\.healthValues\.critical.*serviceMap\.incident.*05:59:37/u
+  });
+  fireEvent.click(cause);
+  expect(await screen.findByRole('tooltip')).toHaveTextContent('serviceMap.incident');
 });

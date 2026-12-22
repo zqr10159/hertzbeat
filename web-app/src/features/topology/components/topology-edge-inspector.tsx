@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { topologyNodeLabel } from '../model/topology-map-display';
 import { Descriptions } from 'antd';
 import { useTranslation } from 'react-i18next';
 
@@ -33,7 +34,7 @@ export function EdgeInspector({
 }: TopologyInspectorProps & { selected: EdgeInspectorSelection }) {
   const { t } = useTranslation();
   const { edge, source } = selected;
-  const target = selected.target?.entityName ?? selected.externalTarget;
+  const target = selected.target ? topologyNodeLabel(selected.target) : selected.externalTarget;
   const title =
     edge.sampleTime === undefined
       ? edge.relationType
@@ -52,7 +53,11 @@ export function EdgeInspector({
           size="small"
           column={1}
           items={[
-            { key: 'source', label: t('topology.detail.source'), children: source?.entityName ?? edge.sourceNodeId },
+            {
+              key: 'source',
+              label: t('topology.detail.source'),
+              children: source ? topologyNodeLabel(source) : edge.sourceNodeId
+            },
             { key: 'target', label: t('topology.detail.target'), children: nullable(target) },
             { key: 'relationId', label: t('topology.detail.relationId'), children: nullable(edge.relationId) },
             { key: 'firstSeen', label: t('topology.detail.firstSeen'), children: nullable(edge.firstSeen) },
