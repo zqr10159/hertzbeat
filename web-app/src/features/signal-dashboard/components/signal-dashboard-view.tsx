@@ -141,9 +141,7 @@ function DashboardReadState({ state, actions }: DashboardViewProps) {
     <>
       {state.incoming && (
         <section className={styles.incoming}>
-          <strong>
-            {count > 1 ? t('signalDashboard.chooseTargets', { count }) : t('signalDashboard.chooseTarget')}
-          </strong>
+          <h3>{count > 1 ? t('signalDashboard.chooseTargets', { count }) : t('signalDashboard.chooseTarget')}</h3>
           <Typography.Paragraph>{t('signalDashboard.addSourceWindow')}</Typography.Paragraph>
           <Space wrap>
             <Button disabled={!state.canWrite} onClick={() => actions.receive()}>

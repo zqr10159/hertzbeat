@@ -83,7 +83,7 @@ test('the first dashboard sample uses the exact history window for every selecte
   await dialog.getByRole('button', { name: 'Choose a dashboard' }).click();
   const link = main.getByRole('link', { name: 'Return to source query' });
   await expect(link).toHaveAttribute('href', '/monitors/7?start=' + start + '&end=' + end + '&timeZone=UTC');
-  await expect(main.getByText('Choose a dashboard for 2 panels')).toBeVisible();
+  await expect(main.getByRole('heading', { level: 3, name: 'Choose a dashboard for 2 panels' })).toBeVisible();
   await main.getByRole('button', { name: 'Create dashboard from selection' }).click();
   await expect(main.getByRole('img', { name: /Network \/ (Received|Sent)/u })).toHaveCount(2);
   await expect.poll(() => new Set(calls.map(q => q.get('field'))).size).toBe(2);
