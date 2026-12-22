@@ -18,7 +18,7 @@
 import { useEffect } from 'react';
 import { registeredMonitorService } from '@/features/entity/queries';
 import { mapFromDirectory } from '@/features/topology/navigation';
-import { useNavigate } from 'react-router-dom';
+import { NavigationType, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { useOwnedSearchParams } from '@/shared/navigation/use-owned-search-params';
 import { useCatalogLocation } from '@/shared/navigation/use-catalog-location';
 import {
@@ -44,7 +44,7 @@ import {
 import { useServiceQueries } from './use-service-queries';
 
 export function useServicesController(): { state: ServicesViewModel; actions: ServicesActions } {
-  const { params, query, time, update, open, navigate, map } = useDirectoryRoute();
+  const { params, query, time, update, open, navigate, map, returnRowId } = useDirectoryRoute();
   const window = servicesExactWindow(query);
   const draft = useQueryDraft<ServicesViewModel['draft']>(params.toString(), {
     search: query.search ?? '',
@@ -59,6 +59,7 @@ export function useServicesController(): { state: ServicesViewModel; actions: Se
   return {
     state: {
       query,
+      returnRowId,
       draft: draft.value,
       list: serviceRead(list),
       performance: serviceRead(performance),
@@ -81,7 +82,7 @@ export function useServicesController(): { state: ServicesViewModel; actions: Se
       },
       select: (id, identity) => update(withSignalIdentity(selectedServiceQuery(query, id), identity)),
       directoryQuery: patch => update({ ...selectedServiceQuery(query), ...patch, pageIndex: undefined }),
-      directory: () => update(selectedServiceQuery(query)),
+      directory: () => update(selectedServiceQuery(query), query.entityId),
       page: pageIndex => update({ ...query, pageIndex }),
       operation: (operation, errorsOnly) => {
         if (!signalSource || !paths.traces) return;
@@ -99,6 +100,13 @@ function useDirectoryRoute() {
   const time = useSharedTime();
   const navigate = useNavigate();
   const { state } = useCatalogLocation();
+  // A quick Back from Explore can remount the directory after the detail has already closed.
+  // Keep the focus target on this push only, outside the shareable URL and forwarded catalog state.
+  const row = (useLocation().state as { serviceReturnRow?: unknown } | null)?.serviceReturnRow;
+  const returnRowId =
+    useNavigationType() === NavigationType.Push && typeof row === 'string' && /^[1-9]\d{0,19}$/.test(row)
+      ? row
+      : undefined;
   const query = withInitialWindow(parseServicesQuery(params), time.window);
   const canonical = buildServicesPath(query);
   useEffect(() => {
@@ -107,13 +115,16 @@ function useDirectoryRoute() {
     }
   }, [canonical, params, setParams, state, time.window]);
 
-  const update = (next: ServicesQuery) => {
+  const update = (next: ServicesQuery, focusRowId?: string) => {
     const changed =
       next.search !== query.search ||
       next.environmentFilter !== query.environmentFilter ||
       !Object.is(next.start, query.start) ||
       !Object.is(next.end, query.end);
-    setParams(buildServicesPath(next).split('?')[1] ?? '', { state: changed ? undefined : state });
+    const origin = changed ? undefined : state;
+    setParams(buildServicesPath(next).split('?')[1] ?? '', {
+      state: focusRowId ? { ...origin, serviceReturnRow: focusRowId } : origin
+    });
   };
   const open = (path: string, endpoints?: string) => {
     const origin =
@@ -122,7 +133,16 @@ function useDirectoryRoute() {
         : undefined;
     void navigate(path, { state: origin });
   };
-  return { params, query, time, update, open, navigate, map: mapFromDirectory(query, state?.serviceMapSearch) };
+  return {
+    params,
+    query,
+    time,
+    update,
+    open,
+    navigate,
+    returnRowId,
+    map: mapFromDirectory(query, state?.serviceMapSearch)
+  };
 }
 
 function withInitialWindow(source: ServicesQuery, window: { from: number; to: number } | undefined): ServicesQuery {

@@ -41,6 +41,7 @@ export type ServiceOperation = {
 export type ServiceRead<Data> = OptionalRemoteValueState<Data, RemoteFailureKind>;
 export type ServicesViewModel = {
   query: ServicesQuery;
+  returnRowId?: string | undefined;
   draft: { search: string; environment: string; range?: GlobalTimeRange | undefined };
   list: ServiceRead<EntityPage>;
   performance?: ServiceRead<ServicePerformancePage> | undefined;

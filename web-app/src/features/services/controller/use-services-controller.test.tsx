@@ -85,6 +85,20 @@ function wrapper(path: string, serviceMapSearch?: string) {
   );
 }
 describe('services query controller boundaries', () => {
+  it('keeps the directory focus request local to the return entry', async () => {
+    const original = '?sourceKind=otlp-trace-call&edgeId=selected-call';
+    const { result } = renderHook(() => ({ page: useServicesController(), location: useLocation() }), {
+      wrapper: wrapper(base + '&entityId=7&view=registered', original)
+    });
+    act(() => result.current.page.actions.directory());
+    await waitFor(() => expect(result.current.page.state.returnRowId).toBe('7'));
+    expect(result.current.location.state?.serviceMapSearch).toBe(original);
+    expect(result.current.location.search).not.toContain('serviceReturnRow');
+    act(() => result.current.page.actions.page(2));
+    expect(result.current.page.state.returnRowId).toBeUndefined();
+    expect(result.current.location.state?.serviceMapSearch).toBe(original);
+  });
+
   it('keeps page, originating map and exact window on a whitespace-only filter edit', async () => {
     const original = '?sourceKind=otlp-trace-call&edgeId=selected-call';
     const { result } = renderHook(() => ({ page: useServicesController(), location: useLocation() }), {

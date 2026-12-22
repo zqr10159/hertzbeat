@@ -290,6 +290,13 @@ for (const [view, width] of [
       await main.getByRole('button', { name: 'All columns', exact: true }).click();
     await row.press('Enter');
     await expect(back).toBeFocused();
+    if (view === 'registered') {
+      await main.getByRole('button', { name: 'Open metrics' }).press('Enter');
+      await expect(page.locator('#explore-panel-metrics')).toBeVisible();
+      expect(new URL(page.url()).searchParams.get('entityId')).toBe('7');
+      await page.goBack();
+      await expect(back).toBeVisible();
+    }
     await back.press('Enter');
     await expect(row).toBeFocused();
     if (view === 'performance' && width === 390)

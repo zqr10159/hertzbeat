@@ -22,7 +22,7 @@ export function useServiceDirectoryFocus(state: ServicesViewModel, directory: ()
   const page = useRef<HTMLDivElement>(null);
   const selected = state.query.entityId;
   const previous = useRef(selected);
-  const returning = useRef<string>();
+  const returning = useRef(selected ? undefined : state.returnRowId);
   const status = state.query.view === 'registered' ? state.list.kind : state.performance?.kind;
   useLayoutEffect(() => {
     const root = page.current;
