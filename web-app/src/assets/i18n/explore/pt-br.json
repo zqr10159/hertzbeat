@@ -846,6 +846,7 @@
         "aggregation": "Escolha uma agregação compatível.",
         "step": "Insira um passo compatível.",
         "rollup": "Use amostras brutas e iguale o passo da consulta ao intervalo da agregação.",
+        "join": "Selecione uma tag agrupada e colunas de saída sem conflito de nomes.",
         "formula": "Insira uma expressão aritmética válida.",
         "reference": "Referência de consulta desconhecida: {{reference}}"
       },

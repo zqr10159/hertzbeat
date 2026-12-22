@@ -278,6 +278,7 @@ body {
      Even a short transition on top or left can return the staging position. */
   .ant-dropdown,
   .ant-popover,
+  .ant-tooltip,
   .ant-select-dropdown {
     transition-property: opacity, transform;
   }

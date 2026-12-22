@@ -31,13 +31,25 @@ import styles from './explore-metric-plan-editor.module.css';
 import { MetricReferenceControl } from './metric-reference-control';
 import type { MetricPlanEditorProps } from './explore-metric-plan-editor-props';
 
+export type MetricAdvancedIssue = 'step' | 'rollup' | 'join' | undefined;
+
+function useAdvancedDisclosure(issue: MetricAdvancedIssue) {
+  const [state, setState] = useState({ open: Boolean(issue), issue });
+  if (state.issue !== issue) {
+    // A new error needs attention, but correcting it must not hide the focused input.
+    setState({ open: state.open || Boolean(issue), issue });
+  }
+  return { open: state.open, toggle: () => setState(prev => ({ ...prev, open: !prev.open })) };
+}
+
 export function MetricRowAdvanced({
+  issue,
   row,
   update,
   referenceDialog
-}: Pick<MetricPlanEditorProps, 'referenceDialog'> & RowFields) {
+}: Pick<MetricPlanEditorProps, 'referenceDialog'> & RowFields & { issue: MetricAdvancedIssue }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const { open, toggle } = useAdvancedDisclosure(issue);
   const id = useId();
   const summary = metricAdvancedSummary(row, t);
   return (
@@ -48,7 +60,7 @@ export function MetricRowAdvanced({
         aria-label={t('explore.metricComposition.options', { ref: row.refId })}
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => setOpen(value => !value)}
+        onClick={toggle}
       >
         {t('explore.metricComposition.modify')}
       </Button>
@@ -58,7 +70,7 @@ export function MetricRowAdvanced({
         </p>
       )}
       <div className={styles.advanced} hidden={!open} id={id}>
-        <MetricAdvancedFields row={row} update={update} />
+        <MetricAdvancedFields row={row} update={update} invalidStep={issue === 'step'} />
         {referenceDialog && <MetricReferenceControl row={row} update={update} dialog={referenceDialog} />}
         <MetricRowHints row={row} />
       </div>
@@ -68,7 +80,7 @@ export function MetricRowAdvanced({
 
 type RowFields = { row: MetricQueryRow; update: (patch: Partial<MetricQueryRow>) => void };
 
-function MetricAdvancedFields({ row, update }: RowFields) {
+function MetricAdvancedFields({ row, update, invalidStep }: RowFields & { invalidStep: boolean }) {
   const { t } = useTranslation();
   return (
     <div className={styles.options}>
@@ -90,6 +102,7 @@ function MetricAdvancedFields({ row, update }: RowFields) {
         <span>{t('exploreMetric.step')}</span>
         <Input
           aria-label={`${row.refId} ${t('exploreMetric.step')}`}
+          aria-invalid={invalidStep}
           value={row.step ?? ''}
           onChange={event => update({ step: event.target.value })}
         />

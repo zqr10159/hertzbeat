@@ -91,3 +91,44 @@ for (const width of [1331, 390]) {
     }
   );
 }
+
+test('advanced errors expose their field and context help follows the active aggregation', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 901 });
+  const missing = await prepareVisualPage(page, 'explore-metrics', 'en-US');
+  await routeMetricInventory(page, ['system_load']);
+  await routeMetricLabels(page);
+  const metricPlan = JSON.stringify({
+    version: 1,
+    queries: [{ refId: 'a', metric: 'system_load', aggregation: 'count', step: 'bad' }],
+    formulas: []
+  });
+  await page.goto(
+    '/explore?' + new URLSearchParams({ signal: 'metrics', metricPlan, timeRange: 'last-30m' }).toString()
+  );
+  const row = page.locator('[data-metric-query-row="a"]');
+  const options = row.getByRole('button', { name: 'Query a options' });
+  await expect(options).toHaveAttribute('aria-expanded', 'true');
+  const step = row.getByRole('textbox', { name: 'a Step (seconds)' });
+  await expect(step).toHaveAttribute('aria-invalid', 'true');
+  const warning = page.getByText('a: Enter a supported step.', { exact: true });
+  await expect(warning).toBeVisible();
+  await step.fill('60');
+  await expect(step).toBeFocused();
+  await expect(warning).toHaveCount(0);
+  await expect(step).toHaveAttribute('aria-invalid', 'false');
+  const help = row.getByRole('button', { name: 'Query help' });
+  await help.click();
+  const tip = page.getByRole('tooltip').filter({ hasText: 'Count counts contributing series' });
+  await expect(tip).toBeVisible();
+  await page.mouse.move(1, 1);
+  await step.focus();
+  await expect(tip).toBeHidden();
+  await help.focus();
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  await options.press('Space');
+  await expect(tip).toBeHidden();
+  await expect(step).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  expect([...missing]).toEqual([]);
+});

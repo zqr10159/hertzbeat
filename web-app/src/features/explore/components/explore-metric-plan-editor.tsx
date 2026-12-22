@@ -65,7 +65,7 @@ function MetricPlanEditor(props: MetricPlanEditorProps) {
   const issues = validateMetricPlan(plan).filter(issue => !(pristineEmpty && issue.reason === 'metric'));
   return (
     <div className={styles.editor}>
-      <MetricPlanQueryRows {...props} />
+      <MetricPlanQueryRows {...props} issues={issues} />
       <MetricFormulaRows plan={plan} onChange={onChange} />
       <MetricPlanIssues issues={issues} />
       <div className={styles.actions} data-metric-authoring-footer>
