@@ -16,10 +16,29 @@
  */
 
 import type { HertzBeatTraceGanttQueryOutcome } from '@/platform/perses';
-import type { JsonValue } from './explore-signal-contract';
+import type { JsonValue, LogRow } from './explore-signal-contract';
 
 type Span = NonNullable<Extract<HertzBeatTraceGanttQueryOutcome, { state: 'ready' }>['data']['spans']>[number];
 const errorStates = new Set(['ERROR', 'STATUS_CODE_ERROR', '2']);
+
+export function logSummaryEvidence(row: LogRow, body: string | undefined) {
+  const attributes = row.attributes;
+  const httpStatus = httpFailureStatus(attributes);
+  const detail = [attributes?.['exception.message'], attributes?.['error.message'], attributes?.details]
+    .map(reportedMessage)
+    .find(Boolean);
+  return {
+    httpStatus,
+    detail: detail === body?.trim() ? undefined : detail,
+    spanId: (httpStatus || detail) && row.traceId ? row.spanId : undefined
+  };
+}
+
+function httpFailureStatus(attributes: LogRow['attributes']) {
+  const raw = attributes?.['http.response.status_code'] ?? attributes?.['http.status_code'];
+  const code = typeof raw === 'string' && /^[45]\d{2}$/u.test(raw.trim()) ? Number(raw) : raw;
+  return typeof code === 'number' && Number.isInteger(code) && code >= 400 && code < 600 ? code : undefined;
+}
 
 function reportedMessage(value: JsonValue | undefined) {
   return typeof value === 'string' ? value.trim() || undefined : undefined;

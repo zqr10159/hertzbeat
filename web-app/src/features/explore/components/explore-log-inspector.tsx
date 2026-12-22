@@ -24,6 +24,7 @@ import type { LogRow } from '../model/explore-signal-contract';
 import { useEvidenceCopy } from './explore-evidence-copy';
 import { InspectorContent, type InspectorMode } from './explore-log-inspector-content';
 import { prettyJsonSource } from '@/core/json-source';
+import { InspectorRecordSummary } from './explore-log-record-summary';
 import { InspectorHeader } from './explore-log-inspector-header';
 import { logInspectorFields } from './explore-log-inspector-model';
 import styles from './explore-log-inspector.module.css';
@@ -39,6 +40,7 @@ type Props = LogInspectorFilterControls &
     context?: ReactNode;
     findingActions?: ReactNode;
     recordSource?: string | undefined;
+    timeZone?: string | undefined;
     scopeHint?: string | undefined;
     logColumns?: LogColumnControls | undefined;
     id: string;
@@ -79,21 +81,18 @@ export function ExploreLogInspector(props: Props) {
       aria-label={t('explore.perses.logInspector')}
       aria-busy={props.pending || undefined}
       data-card-depth="1"
-      onKeyDown={event => {
-        if (event.key === 'Escape') return closeOnEscape(event, props.onClose);
-        if (event.target !== event.currentTarget) return;
-        const offset = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
-        if (offset === 0 || props.selectedIndex == null) return;
-        event.preventDefault();
-        event.stopPropagation();
-        const next = props.selectedIndex + offset;
-        props.onSelectIndex(next);
-      }}
+      onKeyDown={event => handleInspectorKeyDown(event, props, copy)}
     >
       <InspectorHeader
         {...props}
         traceReason={traceActionReason(props.row.traceId, props.evidenceCurrent, Boolean(props.onOpenTrace))}
         onCopy={() => void copy()}
+      />
+      <InspectorRecordSummary
+        row={props.row}
+        timeZone={props.timeZone}
+        recordSource={props.recordSource}
+        evidenceCurrent={props.evidenceCurrent}
       />
       {props.findingActions}
       {props.scopeHint && <p className={styles.scopeHint}>{props.scopeHint}</p>}
@@ -127,11 +126,43 @@ function CalculatedInspectorValues({ values }: { values: Props['calculatedValues
   );
 }
 
-function closeOnEscape(event: React.KeyboardEvent, close: () => void) {
-  if (event.key !== 'Escape') return;
+function isRecordCopy(event: React.KeyboardEvent<HTMLElement>) {
+  if (event.key.toLowerCase() !== 'c' || event.ctrlKey === event.metaKey) return false;
+  if (event.shiftKey || event.altKey || window.getSelection()?.isCollapsed === false) return false;
+  const target = event.target;
+  return (
+    target instanceof Element &&
+    !target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
+  );
+}
+
+function handleInspectorKeyDown(event: React.KeyboardEvent<HTMLElement>, props: Props, copy: () => Promise<void>) {
+  // A modal or menu rendered through a portal owns Escape, even inside a transaction drawer.
+  if (!(event.target instanceof Node && event.currentTarget.contains(event.target))) {
+    if (event.key === 'Escape') event.stopPropagation();
+    return;
+  }
+  if (event.defaultPrevented || event.nativeEvent.isComposing) return;
+  if (props.evidenceCurrent && isRecordCopy(event)) {
+    event.preventDefault();
+    void copy();
+    return;
+  }
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.stopPropagation();
+    return props.onClose();
+  }
+  navigateRecord(event, props);
+}
+
+function navigateRecord(event: React.KeyboardEvent<HTMLElement>, props: Props) {
+  if (!props.evidenceCurrent || event.target !== event.currentTarget) return;
+  const offset = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+  if (offset === 0 || props.selectedIndex == null) return;
   event.preventDefault();
   event.stopPropagation();
-  close();
+  props.onSelectIndex(props.selectedIndex + offset);
 }
 
 function InspectorEvidenceContent({

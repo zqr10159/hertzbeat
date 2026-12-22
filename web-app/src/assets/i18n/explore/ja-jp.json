@@ -1331,6 +1331,7 @@
       "actions": "フィールド操作: {{field}}",
       "copy": "値をコピー",
       "copyKeyValue": "キーと値をコピー",
+      "viewMessage": "全文を表示",
       "viewFull": "値をすべて表示",
       "calculateField": "フィールドを計算",
       "showContextFromLog": "ログイベントのコンテキストを表示",

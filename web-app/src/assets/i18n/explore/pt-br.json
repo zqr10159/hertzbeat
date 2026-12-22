@@ -1331,6 +1331,7 @@
       "actions": "Ações do campo: {{field}}",
       "copy": "Copiar valor",
       "copyKeyValue": "Copiar chave e valor",
+      "viewMessage": "Ver mensagem completa",
       "viewFull": "Ver valor completo",
       "calculateField": "Calcular campo",
       "showContextFromLog": "Mostrar contexto do evento de log",

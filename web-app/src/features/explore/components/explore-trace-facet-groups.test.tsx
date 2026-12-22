@@ -87,6 +87,74 @@ it('explains protected raw and fixed scope instead of silently clearing them', (
       <TraceFacetGroups {...props} scope={{ ...scope, serviceName: 'fixed' }} />
     </I18nextProvider>
   );
+  expect(screen.getByRole('combobox', { name: 'Facet match mode' })).toBeDisabled();
   expect(screen.getByText(/Fixed context is preserved/)).toBeVisible();
   expect(onChange).not.toHaveBeenCalled();
+});
+
+it('keeps environment changes available when the service is fixed', () => {
+  const fixed = { ...scope, serviceName: 'HertzBeat' };
+  const draft = {
+    ...draftFromQuery(fixed),
+    resourceFilter: 'deployment.environment.name IN ("prod")'
+  } as TraceExploreSubmissionDraft;
+  const onChange = vi.fn();
+  render(
+    <I18nextProvider i18n={i18n}>
+      <TraceFacetGroups
+        draft={draft}
+        scope={fixed}
+        field="environment"
+        mode="include"
+        enabled
+        onModeChange={vi.fn()}
+        onChange={onChange}
+      />
+    </I18nextProvider>
+  );
+  expect(screen.getByRole('combobox', { name: 'Facet match mode' })).toBeEnabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear Environment group' }));
+  expect(onChange).toHaveBeenCalledWith({ field: 'resourceFilter', value: '' });
+});
+it.each([
+  { field: 'serviceName' as const, scope: { ...scope, entityId: 'entity' }, enabled: true },
+  { field: 'environment' as const, scope: { ...scope, entityId: 'entity' }, enabled: true },
+  { field: 'operationName' as const, scope: { ...scope, query: 'GET /checkout' }, enabled: true },
+  { field: 'serviceName' as const, scope, enabled: false }
+])('disables unavailable mode changes for $field', entry => {
+  const onChange = vi.fn();
+  const draft = draftFromQuery(entry.scope) as TraceExploreSubmissionDraft;
+  render(
+    <I18nextProvider i18n={i18n}>
+      <TraceFacetGroups {...entry} draft={draft} mode="include" onModeChange={vi.fn()} onChange={onChange} />
+    </I18nextProvider>
+  );
+  expect(screen.getByRole('combobox', { name: 'Facet match mode' })).toBeDisabled();
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+it('lets an editable operation group switch from inclusion to exclusion without a fixed operation', async () => {
+  const onChange = vi.fn();
+  const draft = {
+    ...draftFromQuery(scope),
+    attributeFilter: 'span.name IN ("GET /checkout")'
+  } as TraceExploreSubmissionDraft;
+  render(
+    <I18nextProvider i18n={i18n}>
+      <TraceFacetGroups
+        scope={scope}
+        field="operationName"
+        enabled
+        draft={draft}
+        mode="include"
+        onModeChange={vi.fn()}
+        onChange={onChange}
+      />
+    </I18nextProvider>
+  );
+  const mode = screen.getByRole('combobox', { name: 'Facet match mode' });
+  expect(mode).toBeEnabled();
+  fireEvent.mouseDown(mode);
+  fireEvent.click(await screen.findByText(i18n.t('exploreTrace.facets.exclude')));
+  expect(onChange).toHaveBeenCalledWith({ field: 'attributeFilter', value: 'span.name NOT IN ("GET /checkout")' });
 });

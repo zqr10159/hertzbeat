@@ -58,6 +58,57 @@ for (const [locale, width] of [
   ['en-US', 1331],
   ['zh-CN', 390]
 ] as const) {
+  test('copies one record or its exact message and preserves selected text in ' + locale, async ({ page }) => {
+    await page.setViewportSize({ width, height: 901 });
+    const missing = await prepareVisualPage(page, 'explore-logs', locale);
+    const body = '  支付失败\n' + 'checkout/'.repeat(285) + '\n  last line  ';
+    const copied: string[] = [];
+    await page.exposeFunction('recordCopy', (value: string) => copied.push(value));
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: { writeText: (window as unknown as { recordCopy: (value: string) => Promise<void> }).recordCopy }
+      });
+    });
+    await page.route('**/api/logs/list?*', async route => {
+      const pageSize = Number(new URL(route.request().url()).searchParams.get('pageSize'));
+      const row = {
+        ...liveLogRow(body),
+        logRecordUid: 'log-message',
+        timeUnixNano: '1796637900000000000',
+        attributes: { 'http.response.status_code': 422, 'error.message': 'Expired test card' }
+      };
+      return route.fulfill({ json: { code: 0, data: { content: [row], pageSize, totalElements: 1, pageIndex: 0 } } });
+    });
+    await page.goto(logs);
+    await readyVisualPage(page, 'explore-logs');
+    await page.locator('[data-log-index="0"]').first().click();
+    const en = locale === 'en-US';
+    const inspector = page.getByRole('dialog', { name: en ? 'Log details' : '日志详情' });
+    const name = en ? 'Message' : '日志内容';
+    const message = inspector.getByRole('region', { name });
+    await expect(inspector).toBeFocused();
+    await expect(inspector.getByText('HTTP 422', { exact: true })).toBeVisible();
+    await page.keyboard.press('Control+c');
+    await expect.poll(() => copied.length).toBe(1);
+    expect(JSON.parse(copied[0])).toMatchObject({ body, severityText: 'INFO' });
+    await message.evaluate(node => getSelection()?.selectAllChildren(node));
+    await page.keyboard.press('Control+c');
+    await page.evaluate(() => getSelection()?.removeAllRanges());
+    const view = inspector.getByRole('button', { name: en ? 'View full message' : '查看全文' });
+    await view.click();
+    const modal = page.getByRole('dialog', { name, exact: true });
+    expect(await modal.locator('pre').textContent()).toBe(body);
+    await modal.getByRole('button', { name: en ? 'Copy value' : '复制值' }).click();
+    await expect.poll(() => copied.slice(1)).toEqual([body]);
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+    await expect(inspector).toBeVisible();
+    await expect(view).toBeFocused();
+    expect(await inspector.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    expect([...missing]).toEqual([]);
+  });
+
   test('opens query B and selects its rejected token in ' + locale, async ({ page }) => {
     await page.setViewportSize({ width, height: 901 });
     const missing = await prepareVisualPage(page, 'explore-logs', locale);
