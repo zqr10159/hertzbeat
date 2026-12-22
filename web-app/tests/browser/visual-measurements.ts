@@ -47,8 +47,38 @@ const selectors = {
 };
 
 // Read CSS pixels from the running page. Inner inputs belong to the surrounding compound control.
-export function measureControls(page: Page | Locator) {
-  return page.locator(controls).evaluateAll(sampleControls, selectors);
+export async function measureControls(page: Page | Locator) {
+  const candidates = page.locator(controls);
+  const readings = await candidates.evaluateAll(sampleControls, selectors);
+  for (const reading of readings) {
+    if (reading.hit === false) {
+      reading.hit = await candidates.nth(reading.coveredIndex).evaluate(revealUnderFooter, reading);
+    }
+  }
+  return readings;
+}
+
+// A sticky footer can shorten the document scrollport. Test a fully concealed
+// field again after scrolling and leave partial obstructions visible in the report.
+function revealUnderFooter(el: Element, initial: { x: number; y: number }) {
+  const center = (rect: DOMRect) => document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  const receives = (node: Element | null) =>
+    el.contains(node) || (node instanceof HTMLLabelElement && node.control === el);
+  const box = el.getBoundingClientRect();
+  if (box.x !== initial.x || box.y !== initial.y) return false;
+  const footer = center(box)?.closest('footer');
+  if (!footer || footer.contains(el) || getComputedStyle(footer).position !== 'sticky') return false;
+  const area = footer.getBoundingClientRect();
+  if (box.top < area.top || box.bottom > area.bottom || Math.abs(area.bottom - innerHeight) > 1) return false;
+  const start = window.scrollY;
+  try {
+    window.scrollBy({ top: Math.ceil(box.bottom - area.top) + 1, behavior: 'instant' });
+    const revealed = el.getBoundingClientRect();
+    if (revealed.top < 0 || revealed.bottom > footer.getBoundingClientRect().top) return false;
+    return receives(center(revealed));
+  } finally {
+    window.scrollTo({ top: start, behavior: 'instant' });
+  }
 }
 
 // Executed in the browser. Read groups, hit targets and boundaries in the same frame.
@@ -134,14 +164,16 @@ function sampleControls(elements: Element[], rules: typeof selectors) {
           ? { size: parseFloat(style.fontSize), line: parseFloat(style.lineHeight) || 0 }
           : null;
       const comparable = height >= 24 && height <= 48 && !el.matches(rules.excluded);
+      const hit = comparable ? pointerTarget(el, box, onScreen) : null;
       return {
         ...bounds,
+        coveredIndex: hit === false ? elements.indexOf(el) : -1,
         target: name(el),
         center: y + height / 2,
         group: comparable ? group(el) : null,
         typography,
         clipped: comparable ? clipped : 0,
-        hit: comparable ? pointerTarget(el, box, onScreen) : null
+        hit
       };
     });
 }
