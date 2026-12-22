@@ -2586,7 +2586,7 @@
       "unavailableMonitors": "利用不可の監視 {{count}}件",
       "monitorDistribution": "監視ステータスの分布",
       "monitorRemainder": "残り{{count}}件はこの3分類に含まれず、中立の区間として表示されます",
-      "monitorUnit": "件",
+      "monitorCount": "{{count}}件",
       "distribution": "監視状態の分布",
       "total": "合計",
       "allAlerts": "すべてのアラート",

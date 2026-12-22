@@ -98,7 +98,7 @@ function selectionProps(
   t: ReturnType<typeof useTranslation>['t'],
   onCalculateField: ((source: LogFacetField) => void) | undefined
 ) {
-  return logRowSelection(
+  const selection = logRowSelection(
     rows,
     props.query,
     props.logDisplay,
@@ -111,6 +111,7 @@ function selectionProps(
     props.calculated,
     onCalculateField
   );
+  return { ...selection, inspectionDisabled: !props.evidenceCurrent };
 }
 
 function useSelectableLogTable(props: SelectionProps) {

@@ -36,7 +36,7 @@ import type { ExactTimeWindow } from '@/shared/query-context';
 
 import { HERTZBEAT_SNAPSHOT_QUERY_KIND } from '../plugins/hertzbeat-snapshot-query';
 import { createHertzBeatPersesTheme } from './hertzbeat-perses-theme';
-import { createHertzBeatChartsTheme } from './hertzbeat-perses-charts-theme';
+import { canvasFontFamily, createHertzBeatChartsTheme } from './hertzbeat-perses-charts-theme';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { refetchOnWindowFocus: false, retry: false, staleTime: Number.POSITIVE_INFINITY } }
@@ -156,6 +156,8 @@ function useChartThemes({
     () => createHertzBeatPersesTheme(theme, contentSurface, chartAppearance),
     [theme, contentSurface, chartAppearance]
   );
+  // The resolved stack may change with the document language while the MUI theme stays the same.
+  const fontFamily = canvasFontFamily(muiTheme);
   const chartsTheme = useMemo(
     () =>
       createHertzBeatChartsTheme(
@@ -164,9 +166,10 @@ function useChartThemes({
         reducedMotion,
         compactChartCountAxisMax,
         chartAppearance,
-        consistentSeries
+        consistentSeries,
+        fontFamily
       ),
-    [muiTheme, compactChart, reducedMotion, compactChartCountAxisMax, chartAppearance, consistentSeries]
+    [muiTheme, compactChart, reducedMotion, compactChartCountAxisMax, chartAppearance, consistentSeries, fontFamily]
   );
 
   return { muiTheme, chartsTheme };

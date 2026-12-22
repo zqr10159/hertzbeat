@@ -60,6 +60,10 @@ export function DashboardConfiguredResults({ props, results }: { props: Dashboar
   if ('error' in output) return <p role="alert">{output.error}</p>;
   if (results.length && !output.count) return <p role="status">{messages.empty}</p>;
   const selectable = selectableDashboardTable(panel.spec.plugin);
+  const monitor =
+    rows.length && rows.every(row => row.kind === 'metrics' && row.query.metric.monitor)
+      ? { timeZone: props.timeZone ?? 'UTC', units: rows.map(monitorUnit) }
+      : undefined;
   const definition = {
     ...panel,
     spec: {
@@ -74,6 +78,7 @@ export function DashboardConfiguredResults({ props, results }: { props: Dashboar
         <Snapshot
           key={JSON.stringify([props.rowAccess, panel.spec.plugin, props.refreshRevision])}
           definition={definition}
+          monitor={monitor}
           samples={output.samples}
           consistentSeries={output.consistentSeries}
           table={projectTable(props, rows[0], t)}
@@ -90,6 +95,10 @@ export function DashboardConfiguredResults({ props, results }: { props: Dashboar
       </Suspense>
     </div>
   );
+}
+
+function monitorUnit(row: Row) {
+  return row.kind === 'metrics' && row.outcome.state === 'ready' ? row.outcome.data.series[0]?.unit : undefined;
 }
 
 function projectTable(props: DashboardPanelRuntimeProps, row: Row | undefined, t: TFunction) {

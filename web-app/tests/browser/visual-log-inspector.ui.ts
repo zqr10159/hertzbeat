@@ -176,6 +176,11 @@ for (const [locale, width] of [
     const panel = page.locator('#explore-panel-logs');
     const prior = panel.locator('[data-log-index]').filter({ hasText: 'prior-row' }).first();
     await expect(prior).toBeVisible();
+    const grid = panel.getByRole('grid').filter({ has: page.locator('[data-log-index]') });
+    const group = grid.getByRole('rowgroup').filter({ has: page.locator('[data-log-index]') });
+    await expect(group).toHaveAttribute('tabindex', '-1');
+    await expect(prior).toHaveAttribute('aria-haspopup', 'dialog');
+    await expect(prior).not.toHaveAttribute('aria-expanded');
     for (status of [503, 403]) {
       const responded = page.waitForResponse(
         r => new URL(r.url()).pathname === '/api/logs/list' && r.status() === status
@@ -188,6 +193,11 @@ for (const [locale, width] of [
         const tools = await rect(results.locator('[data-signal-result-toolbar]').first());
         expect(Math.abs(tools.y - notice.bottom - tokens.length['space-2'])).toBeLessThanOrEqual(1);
         await expect(prior).toBeVisible();
+        await expect(prior).not.toHaveAttribute('aria-haspopup');
+        await expect(prior).not.toHaveAttribute('data-hertzbeat-log-trigger');
+        await prior.press('Enter');
+        await expect(prior).toBeFocused();
+        await expect(page.locator('#explore-log-inspector')).toBeHidden();
       } else await expect(panel).not.toContainText('prior-row');
     }
     status = 200;
@@ -200,7 +210,10 @@ for (const [locale, width] of [
     } finally {
       gate.release();
     }
-    await expect(panel.locator('[data-log-index]').filter({ hasText: sample }).first()).toBeVisible();
+    const authorized = panel.locator('[data-log-index]').filter({ hasText: sample }).first();
+    await expect(authorized).toHaveAttribute('aria-haspopup', 'dialog');
+    await authorized.press('Enter');
+    await expect(page.locator('#explore-log-inspector')).toBeVisible();
     await expect(panel).not.toContainText('prior-row');
     expect([...missing]).toEqual([]);
   });

@@ -2586,7 +2586,7 @@
       "unavailableMonitors": "{{count}} unavailable monitors",
       "monitorDistribution": "Monitor status distribution",
       "monitorRemainder": "{{count}} other monitors are outside these three categories and remain neutral",
-      "monitorUnit": "items",
+      "monitorCount": "{{count}}",
       "distribution": "Monitor distribution",
       "total": "Total",
       "allAlerts": "View all alerts",
