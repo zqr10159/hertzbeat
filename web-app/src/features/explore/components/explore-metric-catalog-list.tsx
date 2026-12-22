@@ -17,7 +17,7 @@
 
 import { Tooltip } from 'antd';
 import type { TFunction } from 'i18next';
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 import type { MetricCatalogSelection, MetricInventoryViewModel } from '../model/explore-metric-inventory';
 import styles from './explore-metric-catalog.module.css';
@@ -52,15 +52,21 @@ export function MetricCatalogList(props: Props) {
       onKeyDown={moveBetweenMetrics}
     >
       {props.items?.map(item => (
-        <div role="listitem" key={item.metricName}>
-          <MetricChoice item={item} {...props} />
-        </div>
+        <MetricChoice key={item.metricName} item={item} {...props} />
       ))}
     </div>
   );
 }
 
 function MetricChoice({ item, draftMetric, committedMetric, select, t }: Props & { item: Item }) {
+  const descriptionId = useId();
+  const declaration =
+    item.metadata?.state === 'available'
+      ? t('explore.metricComposition.declaredMetadata', {
+          type: item.metadata.declaredType ?? '—',
+          unit: item.metadata.declaredUnit ?? '—'
+        })
+      : undefined;
   const label = useRef<HTMLSpanElement>(null);
   const [open, setOpen] = useState(false);
   return (
@@ -74,16 +80,25 @@ function MetricChoice({ item, draftMetric, committedMetric, select, t }: Props &
         setOpen(Boolean(next && el && (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1)));
       }}
     >
-      <button
-        type="button"
-        className={styles.metric}
-        aria-pressed={draftMetric === item.metricName}
-        data-committed={committedMetric === item.metricName}
-        onClick={() => (item.metadata ? select(item.metricName, item.metadata) : select(item.metricName))}
-      >
-        <span ref={label}>{item.metricName}</span>
-        <CatalogMetadata item={item} t={t} />
-      </button>
+      <div role="listitem">
+        <button
+          type="button"
+          className={styles.metric}
+          aria-label={item.metricName}
+          aria-describedby={declaration ? descriptionId : undefined}
+          aria-pressed={draftMetric === item.metricName}
+          data-committed={committedMetric === item.metricName}
+          onClick={() => (item.metadata ? select(item.metricName, item.metadata) : select(item.metricName))}
+        >
+          <span ref={label}>{item.metricName}</span>
+          {declaration && <small title={declaration}>{item.metadata?.declaredType}</small>}
+        </button>
+        {declaration && (
+          <span hidden id={descriptionId}>
+            {declaration}
+          </span>
+        )}
+      </div>
     </Tooltip>
   );
 }
@@ -113,24 +128,4 @@ function reveal(list: HTMLDivElement, item: Element | null | undefined) {
   const viewport = list.getBoundingClientRect();
   if (row.top < viewport.top) list.scrollTop += row.top - viewport.top;
   else if (row.bottom > viewport.bottom) list.scrollTop += row.bottom - viewport.bottom;
-}
-
-function CatalogMetadata({
-  item,
-  t
-}: {
-  item: NonNullable<MetricInventoryViewModel['data']>['items'][number];
-  t: TFunction;
-}) {
-  if (item.metadata?.state !== 'available') return null;
-  return (
-    <small
-      title={t('explore.metricComposition.declaredMetadata', {
-        type: item.metadata.declaredType ?? '—',
-        unit: item.metadata.declaredUnit ?? '—'
-      })}
-    >
-      {item.metadata.declaredType}
-    </small>
-  );
 }

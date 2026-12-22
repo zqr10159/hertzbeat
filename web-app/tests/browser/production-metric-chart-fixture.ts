@@ -45,7 +45,21 @@ export function metricFixtureContext(
   };
 }
 
-export async function routeMetricInventory(page: Page, names: string[]) {
+export async function routeMetricInventory(page: Page, names: string[], declaredType?: string) {
+  const metadata = declaredType
+    ? {
+        state: 'available',
+        source: 'opentelemetry',
+        quality: 'declared',
+        originalName: null,
+        declaredType,
+        declaredUnit: 's',
+        temporality: null,
+        description: null,
+        sampleRole: 'unknown',
+        sampleUnit: null
+      }
+    : undefined;
   await page.route('**/api/metrics/layout/catalog/columns', route => route.fulfill({ json: { code: 0, data: null } }));
   await page.route('**/api/ingestion/otlp/metrics/inventory?*', route => {
     const params = new URL(route.request().url()).searchParams;
@@ -58,7 +72,7 @@ export async function routeMetricInventory(page: Page, names: string[]) {
           limit: 100,
           truncated: false,
           activityState: params.has('activity') ? 'ready' : null,
-          items: names.map(metricName => ({ metricName, family: null }))
+          items: names.map(metricName => ({ metricName, family: null, metadata }))
         }
       }
     });
