@@ -45,7 +45,7 @@ type Props = {
   evidenceCurrent: boolean;
   onBack: () => void;
   onRefresh: () => void;
-  onFocusTrace: () => void;
+  onFocusTrace: (target: 'trace' | 'span') => void;
   onOpenMetrics?: (() => void) | undefined;
   onOpenTopology?: (() => void) | undefined;
 };

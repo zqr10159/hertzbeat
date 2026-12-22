@@ -16,6 +16,7 @@
  */
 
 import { expect, test } from '@playwright/test';
+import { installMissingSpan } from './production-workbench-layout-fixtures';
 import { prepareVisualPage, readyVisualPage } from './visual-page';
 
 for (const throughTrace of [false, true]) {
@@ -50,6 +51,47 @@ for (const throughTrace of [false, true]) {
       await page.keyboard.press('Enter');
       await expect(page.getByRole('dialog', { name: 'Log details' })).toContainText(
         'Controlled log detail spacing evidence'
+      );
+      expect([...missing]).toEqual([]);
+    }
+  );
+}
+
+for (const via of ['trace', 'log'] as const) {
+  test(
+    'recovers an unavailable Span from a ' + via + ' without losing the window or the return address',
+    async ({ page }) => {
+      const missing = await prepareVisualPage(page, 'explore-logs', 'en-US');
+      await installMissingSpan(page);
+      const traceId = '0123456789abcdef0123456789abcdef';
+      const range = 'timeRange=last-30m&start=1796637600000&end=1796639400000&timeZone=UTC';
+      const origin =
+        '/explore?signal=logs&timeRange=last-30m&searchSyntax=structured-v1&start=1796637600000&end=1796639400000&timeZone=UTC';
+      const anchor =
+        via === 'log' ? 'logRecordUid=controlled-log-event' : 'traceId=' + traceId + '&spanId=1000000000000008';
+      const source = via === 'log' ? origin : '/explore?signal=traces&' + range;
+      await page.goto(source + '&' + anchor + '&returnTo=' + encodeURIComponent(origin));
+      const recover = page.getByRole('button', { name: 'View trace by ID', exact: true });
+      await expect(recover).toBeEnabled();
+      expect(new URL(page.url()).searchParams.get('returnTo')).toBe(origin);
+      const request = page.waitForRequest(r => {
+        const url = new URL(r.url());
+        return url.pathname === '/api/traces/' + traceId && !url.searchParams.has('spanId');
+      });
+      await recover.press('Enter');
+      const params = new URL((await request).url()).searchParams;
+      expect(params.get('start')).toBe('1796637600000');
+      expect(params.get('end')).toBe('1796639400000');
+      await expect(page.locator('[data-hertzbeat-gantt]')).toBeVisible();
+      const path = new URL(page.url()).searchParams;
+      expect(path.get('traceId')).toBe(traceId);
+      expect(path.get('returnTo')).toBe(origin);
+      expect(path.has('spanId')).toBe(false);
+      expect(path.has('logRecordUid')).toBe(false);
+      await page.getByRole('button', { name: 'Back to results', exact: true }).click();
+      await readyVisualPage(page, 'explore-logs');
+      expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject(
+        Object.fromEntries(new URL(origin, page.url()).searchParams)
       );
       expect([...missing]).toEqual([]);
     }

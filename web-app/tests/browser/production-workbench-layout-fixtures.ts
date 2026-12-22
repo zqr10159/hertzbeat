@@ -354,6 +354,23 @@ export async function installPatternResults(page: Page) {
   });
 }
 
+export async function installMissingSpan(page: Page) {
+  const unavailable = { state: 'empty', reason: 'not_found', source: 'greptime_traces', detail: null };
+  await page.route('**/api/logs/context?*', route => {
+    const log = logInvestigation(new URL(route.request().url()));
+    if (!log) return route.fallback();
+    return route.fulfill({ json: { code: 0, data: { ...log, trace: unavailable } } });
+  });
+  await page.route(
+    url => url.pathname === '/api/traces/' + traceId && url.searchParams.has('spanId'),
+    route => {
+      const url = new URL(route.request().url());
+      const trace = traceInvestigation(traceId, traceDetail(false), windowFromUrl(url), logSpanId);
+      return route.fulfill({ json: { code: 0, data: { ...trace, gantt: unavailable } } });
+    }
+  );
+}
+
 export async function installExploreResults(page: Page) {
   await installWorkbenchLayoutFixtures(page);
   await page.route('**/api/ingestion/otlp/metrics/inventory?*', route =>
