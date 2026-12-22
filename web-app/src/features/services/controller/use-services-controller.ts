@@ -74,7 +74,10 @@ export function useServicesController(): { state: ServicesViewModel; actions: Se
     actions: {
       updateDraft: draft.setValue,
       query: () => {
-        if (window || draft.value.range) update(committedServiceQuery(query, draft.value, Date.now()));
+        if (!window && !draft.value.range) return;
+        const next = committedServiceQuery(query, draft.value, Date.now());
+        draft.setValue({ search: next.search ?? '', environment: next.environmentFilter ?? '' });
+        update(next);
       },
       select: (id, identity) => update(withSignalIdentity(selectedServiceQuery(query, id), identity)),
       directoryQuery: patch => update({ ...selectedServiceQuery(query), ...patch, pageIndex: undefined }),

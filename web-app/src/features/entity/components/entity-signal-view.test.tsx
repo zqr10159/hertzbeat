@@ -95,6 +95,28 @@ describe('EntitySignalView', () => {
     expect(plot.closest('[data-zone]')).toHaveAttribute('data-zone', 'Asia/Seoul');
   });
 
+  it.each([
+    ['denied', 'You do not have permission to inspect this signal.'],
+    ['loading', 'Loading signal evidence…'],
+    ['unknown', 'RED metric availability is unknown']
+  ] as const)('distinguishes %s RED evidence without implying the status of other sources', (kind, message) => {
+    const state = readyState();
+    state.red = kind === 'denied' ? { state: 'unavailable', reason: 'permission' } : undefined;
+    state.redMetrics = undefined;
+    state.refreshing = true;
+    state.redLoading = kind === 'loading';
+    state.capabilities = {
+      ...state.capabilities,
+      metrics: 'unknown',
+      redMetrics: kind === 'denied' ? 'unavailable' : 'unknown'
+    };
+    renderView(state);
+    const metrics = within(screen.getByRole('group', { name: 'Metrics' }));
+    expect(metrics.getByText('Unknown')).toBeInTheDocument();
+    expect(metrics.getByText(message)).toBeInTheDocument();
+    expect(screen.queryByTestId('Request rate visualization')).not.toBeInTheDocument();
+  });
+
   it('uses compact, distinct empty and unavailable states without fake zeros or empty Perses canvases', () => {
     const state = readyState();
     state.capabilities = { ...state.capabilities, metrics: 'unknown', redMetrics: 'empty', logs: 'unavailable' };

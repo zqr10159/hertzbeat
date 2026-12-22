@@ -60,9 +60,17 @@ for (const width of [1331, 900, 390]) {
 for (const width of [1331, 390]) {
   test('keeps window values with their resource trends at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 901 });
-    await prepareVisualPage(page, 'entity-detail', 'en-US');
+    await prepareVisualPage(page, 'entity-detail', 'en-US', 'default', { nativeDate: true });
+    await page.addInitScript(() => {
+      const draw = Reflect.get(CanvasRenderingContext2D.prototype, 'fillText');
+      CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+        if (/^\d{2}:\d{2}:\d{2}$/.test(text)) this.canvas.dataset.axisClock = text;
+        draw.call(this, text, ...args);
+      };
+    });
     await page.goto('/entities/7?start=1750000020000&end=1750000080000&timeZone=Asia%2FSeoul');
     await readyVisualPage(page, 'entity-detail');
+    await expect(page.getByTestId('shell-time-policy')).toContainText('Asia/Seoul');
     const metrics = page.locator('#entity-signals').getByRole('region', { name: 'Metrics', exact: true });
     const figures = metrics.getByRole('figure', { name: /^(Request rate|Error rate|P95 latency)$/ });
     await expect(figures).toHaveCount(3);
@@ -75,6 +83,7 @@ for (const width of [1331, 390]) {
       await expect(chart.getByText(label, { exact: true })).toBeVisible();
       await expect(chart.getByText(value, { exact: true })).toBeVisible();
       await expect(chart.locator('canvas').first()).toBeVisible();
+      await expect(chart.locator('canvas[data-axis-clock]').first()).toHaveAttribute('data-axis-clock', /^00:0[678]:/);
     }
     await settleVisualPage(page);
     const boxes = await figures.evaluateAll(nodes =>

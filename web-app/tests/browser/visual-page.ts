@@ -25,9 +25,11 @@ export async function prepareVisualPage(
   id: string,
   locale: string,
   theme: 'default' | 'dark' = 'default',
-  { preserveStorage = false } = {}
+  { preserveStorage = false, nativeDate = false } = {}
 ) {
-  await page.clock.setFixedTime(new Date('2026-12-07T10:30:00Z'));
+  // Playwright's replacement Date cannot preserve date-fns TZDate during axis formatting.
+  // Tests exercising named zones supply an absolute fixture window and keep the native constructor.
+  if (!nativeDate) await page.clock.setFixedTime(new Date('2026-12-07T10:30:00Z'));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.addInitScript(
     ({ lang, locked, mode, preserve }) => {

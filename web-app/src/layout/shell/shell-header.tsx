@@ -46,6 +46,7 @@ import {
 import styles from './hertzbeat-shell.module.css';
 import statusStyles from './hertzbeat-shell-status.module.css';
 import { ShellBrand, ShellHeaderActions } from './shell-header-presentation';
+import { exactWindowTimeZone } from './shell-time-ownership';
 import { ShellStatusSpine } from './shell-status-spine';
 import { useShellHeaderActionController } from './use-shell-header-action-controller';
 
@@ -143,12 +144,13 @@ function openShellInvestigation(
 }
 
 function ShellTimeControl({ time, t, locale }: { time: SharedTimeValue; t: TFunction; locale: string | undefined }) {
+  const location = useLocation();
   if (time.headerMode === 'hidden' || !time.window) return null;
   if (time.headerMode === 'exact_window') {
     return (
       <div className={statusStyles.timePolicy} data-testid="shell-time-policy">
         <ClockCircleOutlined aria-hidden="true" />
-        <span>{formatExactWindow(time.window, locale)}</span>
+        <span>{formatExactWindow(time.window, locale, location)}</span>
       </div>
     );
   }
@@ -197,7 +199,7 @@ function globalTimeLabel(time: SharedTimeValue, t: TFunction) {
   });
 }
 
-function formatExactWindow(window: { from: number; to: number }, locale: string | undefined) {
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+function formatExactWindow(window: { from: number; to: number }, locale: string | undefined, location: Location) {
+  const timeZone = exactWindowTimeZone(location.pathname, location.search);
   return formatZonedTimeRange(window.from, window.to, { ...(locale ? { locale } : {}), timeZone });
 }

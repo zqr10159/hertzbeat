@@ -229,6 +229,17 @@ for (const width of [1331, 390]) {
       order: 'desc',
       search: 'checkout'
     });
+    const search = main.getByRole('search', { name: 'Find services' });
+    const name = search.getByRole('textbox', { name: 'Find services' });
+    const environment = search.getByRole('textbox', { name: 'Filter catalog environment' });
+    const before = scope();
+    await expect(main.getByRole('time')).toHaveAttribute('title', /2026.*UTC/);
+    await name.fill(' checkout ');
+    await environment.fill('  canary  ');
+    await environment.press('Enter');
+    await expect(name).toHaveValue('checkout');
+    await expect(environment).toHaveValue('canary');
+    expect(scope()).toEqual(before);
     await map.click();
     await expect(range).toBeVisible();
     if (width > 620) await expect.poll(() => scope().nodeId).toBe('checkout');

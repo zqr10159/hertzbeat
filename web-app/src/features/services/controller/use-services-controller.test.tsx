@@ -85,6 +85,31 @@ function wrapper(path: string, serviceMapSearch?: string) {
   );
 }
 describe('services query controller boundaries', () => {
+  it('keeps page, originating map and exact window on a whitespace-only filter edit', async () => {
+    const original = '?sourceKind=otlp-trace-call&edgeId=selected-call';
+    const { result } = renderHook(() => ({ page: useServicesController(), location: useLocation() }), {
+      wrapper: wrapper(base + '&search=pay&environmentFilter=qa&pageIndex=2', original)
+    });
+    await waitFor(() => expect(result.current.page.state.performance?.kind).toBe('ready'));
+    const before = result.current.page.state.query;
+    act(() => result.current.page.actions.updateDraft({ search: '  pay ', environment: ' qa  ' }));
+    act(() => result.current.page.actions.query());
+    expect(result.current.page.state.query).toEqual(before);
+    expect(result.current.location.state?.serviceMapSearch).toBe(original);
+    expect(result.current.page.state.draft).toEqual({ search: 'pay', environment: 'qa' });
+    act(() => result.current.page.actions.updateDraft({ search: ' cart ', environment: '  ' }));
+    act(() => result.current.page.actions.query());
+    expect(result.current.page.state.query).toMatchObject({
+      search: 'cart',
+      start: before.start,
+      end: before.end,
+      timeZone: 'UTC'
+    });
+    expect(result.current.page.state.query.pageIndex).toBeUndefined();
+    expect(result.current.page.state.query.environmentFilter).toBeUndefined();
+    expect(result.current.location.state?.serviceMapSearch).toBeUndefined();
+  });
+
   it('retains the originating map through the initial list window and sorting until the scope changes', async () => {
     const original = '?sourceKind=otlp-trace-call&edgeId=selected-call';
     const { result } = renderHook(() => ({ page: useServicesController(), location: useLocation() }), {

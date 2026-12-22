@@ -17,8 +17,16 @@
 
 import { matchPath } from 'react-router-dom';
 import { hasFixedServiceMapWindow } from '@/shared/navigation/service-map-history';
-import { applicationRoutePaths } from '@/shared/navigation/app-paths';
+import { normalizeInvestigationTimeZone } from '@/shared/query-context';
+import { applicationRoutePaths, entityRoutePaths } from '@/shared/navigation/app-paths';
 import { signalDashboardPath } from '@/shared/navigation/signal-dashboard-paths';
+
+export function exactWindowTimeZone(pathname: string, search: string) {
+  const routedZone = matchPath(entityRoutePaths.detail, pathname)
+    ? normalizeInvestigationTimeZone(new URLSearchParams(search).get('timeZone'))
+    : undefined;
+  return routedZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
 
 export function fixedMapTime(pathname: string, search: string) {
   return Boolean(
