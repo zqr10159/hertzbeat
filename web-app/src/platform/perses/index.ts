@@ -103,7 +103,7 @@ export { loadHertzBeatTraceAnalytics, type TraceAnalyticsRequest } from './datas
 export { HertzBeatResponseContractError } from './datasource/hertzbeat-response-errors';
 export { TraceSpanRows } from './runtime/trace-span-rows';
 export { TraceGroupRows } from './runtime/trace-group-rows';
-export { metricDisplayScale, metricDisplayUnits } from './metrics/metric-display-unit';
+export { metricDisplayScale } from './metrics/metric-display-unit';
 export { metricControlWindowLimit, readRollupControl } from './metrics/metric-rollup-plan';
 export { visibleMetricSeries, parseMetricView, encodeMetricView, type MetricView } from './metrics/metric-view';
 export {
