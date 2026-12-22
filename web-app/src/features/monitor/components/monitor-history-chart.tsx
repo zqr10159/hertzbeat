@@ -77,9 +77,10 @@ function HistoryChartCanvas({ chart, title, onImageReady }: HistoryChartProps & 
     () => ({
       title,
       unit: chart.metric.unit,
+      timeWindow: chart.source?.timeWindow,
       series: chart.result.rows
     }),
-    [title, chart.metric.unit, chart.result.rows]
+    [title, chart.metric.unit, chart.result.rows, chart.source?.timeWindow]
   );
   const latest = useRef({ input, chart, onImageReady });
   useLayoutEffect(() => {
