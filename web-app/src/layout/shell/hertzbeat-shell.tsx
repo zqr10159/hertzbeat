@@ -21,7 +21,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 
 import { readNavigationCollapsed, persistNavigationCollapsed } from '@/core/runtime-preferences';
 import { applicationRoutePaths, entityRoutePaths } from '@/shared/navigation/app-paths';
-import { signalDashboardPath } from '@/shared/navigation/signal-dashboard-paths';
+import { hasLocalTimeControls } from './shell-time-ownership';
 import { ShellInvestigationProvider } from '@/shared/investigation';
 import { QueryContextProvider } from '@/shared/query-context';
 import { GlobalTimeProvider, RouteTimeProvider, hasExactTimeWindowFields, type TimeOwnership } from '@/shared/time';
@@ -68,12 +68,7 @@ function RouteOwnedShell() {
     <RouteTimeProvider
       key={`${location.pathname}:${policy}`}
       policy={policy}
-      canonicalizeInvalidExact={
-        !entityEvidence &&
-        location.pathname !== applicationRoutePaths.explore &&
-        location.pathname !== applicationRoutePaths.services &&
-        location.pathname !== signalDashboardPath
-      }
+      canonicalizeInvalidExact={!entityEvidence && !hasLocalTimeControls(location.pathname)}
     >
       <ShellInvestigationProvider>
         <ShellQuickGraph>
