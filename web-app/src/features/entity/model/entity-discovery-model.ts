@@ -17,7 +17,7 @@
 
 import type { EntityMonitor } from './entity-contract';
 import { entityRoutePaths } from '@/shared/navigation/app-paths';
-import { safeEntityListPath } from './entity-query';
+import { isLocalReturnPath, safeEntityListPath } from './entity-query';
 
 export const defaultEntityDiscoveryQuery: EntityDiscoveryQuery = { search: '', pageIndex: 0, pageSize: 8 };
 
@@ -99,7 +99,7 @@ export function normalizeEntityDiscoveryQuery(query: EntityDiscoveryQuery): Enti
 }
 
 export function safeEntityDiscoveryPath(value?: string | null) {
-  if (!value?.startsWith('/')) return entityRoutePaths.discovery;
+  if (!isLocalReturnPath(value)) return entityRoutePaths.discovery;
   const url = new URL(value, 'https://hertzbeat.local');
   if (url.pathname !== entityRoutePaths.discovery) return entityRoutePaths.discovery;
   const query = writeEntityDiscoveryQuery(readEntityDiscoveryQuery(url.searchParams));

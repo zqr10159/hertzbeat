@@ -40,7 +40,13 @@ import {
   defaultEntityDiscoveryQuery,
   safeEntityDiscoveryPath
 } from './entity-discovery-model';
-import { catalogTime, safeEntityListPath, writeCatalogQuery, writeEntityQuery } from './entity-query';
+import {
+  catalogTime,
+  isLocalReturnPath,
+  safeEntityListPath,
+  writeCatalogQuery,
+  writeEntityQuery
+} from './entity-query';
 import { buildEntityImportPath } from './entity-import-model';
 import { buildEntityDefinitionRoute } from './entity-definition-model';
 
@@ -129,18 +135,15 @@ export function safeEntityReturnTo(value: string | null) {
   const alertReturnTo = normalizeAlertCenterReturnTo(value);
   if (alertReturnTo) return alertReturnTo;
   if (value?.startsWith(entityRoutePaths.discovery)) return safeEntityDiscoveryPath(value);
-  if (value?.startsWith('/')) {
-    const url = new URL(value, 'https://hertzbeat.local');
-    const logPath = safeLogRecordReturnPath(value, url.searchParams);
-    if (logPath) return logPath;
-    if (url.pathname === applicationRoutePaths.topology) return safeTopologyReturnTo(value);
-    if (
-      url.pathname === applicationRoutePaths.services &&
-      (url.searchParams.get('observed') === 'true' || url.searchParams.has('entityId'))
-    ) {
-      return canonicalServicesReturnPath(value) ?? entityRoutePaths.list;
-    }
+  if (!isLocalReturnPath(value)) return entityRoutePaths.list;
+  if (value === applicationRoutePaths.services) return value;
+  const url = new URL(value, 'https://hertzbeat.local');
+  if (url.pathname === applicationRoutePaths.services) {
+    return canonicalServicesReturnPath(value) ?? entityRoutePaths.list;
   }
+  const logPath = safeLogRecordReturnPath(value, url.searchParams);
+  if (logPath) return logPath;
+  if (url.pathname === applicationRoutePaths.topology) return safeTopologyReturnTo(value);
   return safeEntityListPath(value);
 }
 
@@ -169,7 +172,7 @@ export { buildEntityDefinitionRoute };
 export function safeEntityEditorReturnTo(value: string | null, id?: number) {
   if (value?.startsWith(`${entityRoutePaths.list}?`)) return safeEntityReturnTo(value);
   if (value?.startsWith(entityRoutePaths.discovery)) return safeEntityDiscoveryPath(value);
-  if (!value?.startsWith('/') || id === undefined) return entityRoutePaths.list;
+  if (!isLocalReturnPath(value) || id === undefined) return entityRoutePaths.list;
   const url = new URL(value, 'https://hertzbeat.local');
   const detail = entityRoutePaths.detail.replace(':entityId', String(id));
   if (url.pathname !== detail) return entityRoutePaths.list;
@@ -177,6 +180,7 @@ export function safeEntityEditorReturnTo(value: string | null, id?: number) {
 }
 
 export function entityEditorListReturnTo(value: string) {
+  if (!isLocalReturnPath(value)) return entityRoutePaths.list;
   if (value.startsWith(`${entityRoutePaths.list}?`)) return safeEntityReturnTo(value);
   if (value.startsWith(entityRoutePaths.discovery)) return safeEntityDiscoveryPath(value);
   const url = new URL(value, 'https://hertzbeat.local');

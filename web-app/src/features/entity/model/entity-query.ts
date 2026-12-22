@@ -60,8 +60,12 @@ export function writeEntityQuery(query: EntityQuery, patch: Partial<EntityQuery>
   return params;
 }
 
+export function isLocalReturnPath(value?: string | null): value is string {
+  return !!value?.startsWith('/') && !value.startsWith('//') && !/[\\\t\r\n]/u.test(value);
+}
+
 export function safeEntityListPath(value?: string | null) {
-  if (!value?.startsWith('/')) return entityRoutePaths.list;
+  if (!isLocalReturnPath(value)) return entityRoutePaths.list;
   const url = new URL(value, 'https://hertzbeat.local');
   if (url.pathname !== entityRoutePaths.list) return entityRoutePaths.list;
   if (!url.search) return entityRoutePaths.list;

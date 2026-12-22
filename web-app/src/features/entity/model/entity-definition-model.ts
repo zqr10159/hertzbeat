@@ -17,7 +17,7 @@
 
 import { entityRoutePaths } from '@/shared/navigation/app-paths';
 import type { EditableEntityDto } from './entity-editor-contract';
-import { safeEntityListPath } from './entity-query';
+import { isLocalReturnPath, safeEntityListPath } from './entity-query';
 
 export const entityDefinitionFormats = ['yaml', 'json'] as const;
 export type EntityDefinitionFormat = (typeof entityDefinitionFormats)[number];
@@ -113,7 +113,7 @@ export function parseEntityDefinitionId(value: string | undefined) {
 
 export function safeEntityDefinitionReturnTo(id: number, value?: string | null) {
   const detail = entityRoutePaths.detail.replace(':entityId', String(id));
-  if (!value?.startsWith('/')) return detail;
+  if (!isLocalReturnPath(value)) return detail;
   const url = new URL(value, 'https://hertzbeat.local');
   if (url.pathname !== detail) return detail;
   const listReturnTo = safeEntityListPath(url.searchParams.get('returnTo'));
