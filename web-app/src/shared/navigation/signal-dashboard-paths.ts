@@ -107,14 +107,20 @@ function validVariableOverride(value: string | null) {
 }
 
 /** Navigation safety and a fixed investigation window; Explore retains ownership of query validation. */
-export function safeDashboardExploreReturnPath(value: string | null | undefined): string | undefined {
+export function safeDashboardExploreReturnPath(
+  value: string | null | undefined,
+  metricMaximum = metricDayMs
+): string | undefined {
   const prefix = `${applicationRoutePaths.explore}?`;
   if (!value?.startsWith(prefix) || value.length > 8192 || /[#\\\r\n]|%(?![0-9a-f]{2})/iu.test(value)) return undefined;
   const params = new URLSearchParams(value.slice(prefix.length));
   if (
     new Set(params.keys()).size !== [...params].length ||
     !['metrics', 'logs', 'traces'].includes(params.get('signal') ?? '') ||
-    !validExactWindow(params)
+    !validExactWindow(
+      params,
+      params.get('signal') === 'metrics' ? Math.min(metricMaximum, calendarRangeMs) : metricDayMs
+    )
   )
     return undefined;
   return `${prefix}${params}`;

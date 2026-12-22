@@ -15,9 +15,11 @@
  * limitations under the License.
  */
 
+import type { Dayjs } from 'dayjs';
 import { DatePicker } from 'antd';
 import type { ExploreTimeControlProps } from './explore-time-control-contract';
 import { wallRange, type useTimeEditor } from './use-explore-time-editor';
+import { metricDayMs } from '@/shared/time/metric-calendar-range';
 import { TimePresets } from './explore-time-presets';
 import styles from './explore-time-control.module.css';
 
@@ -43,9 +45,7 @@ export function TimeEditorPicker({
       classNames={{ popup: { root: styles.popup ?? '' } }}
       format={fractional ? [milliseconds, seconds] : [seconds, milliseconds]}
       showTime={{ format: 'HH:mm:ss' }}
-      disabledDate={(current, info) => {
-        return Boolean(info.from && Math.abs(current.startOf('day').diff(info.from.startOf('day'), 'day')) > 1);
-      }}
+      disabledDate={(current, info) => outsideWindow(current, info.from, editor.maximum)}
       needConfirm={false}
       allowClear={false}
       preserveInvalidOnBlur
@@ -75,8 +75,15 @@ export function TimeEditorPicker({
           cancel={editor.close}
           apply={editor.apply}
           error={editor.error}
+          maximum={editor.maximum}
         />
       )}
     />
   );
+}
+
+function outsideWindow(current: Dayjs, from: Dayjs | undefined, maximum: number) {
+  if (!from) return false;
+  const days = Math.abs(current.startOf('day').diff(from.startOf('day'), 'day'));
+  return days > Math.ceil(maximum / metricDayMs);
 }

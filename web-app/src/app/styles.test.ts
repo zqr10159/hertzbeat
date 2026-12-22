@@ -42,7 +42,13 @@ describe('application interaction styles', () => {
   it('does not animate temporary Ant popup coordinates under reduced motion', () => {
     const reduced = appStyles.split('@media (prefers-reduced-motion: reduce)')[1];
     const group = reduced?.match(/([^{}]*)\{\s*transition-property:\s*opacity,\s*transform;/u)?.[1];
-    for (const popup of ['.ant-dropdown', '.ant-popover', '.ant-select-dropdown', '.ant-tooltip']) {
+    for (const popup of [
+      '.ant-dropdown',
+      '.ant-popover',
+      '.ant-select-dropdown',
+      '.ant-tooltip',
+      '.ant-picker-dropdown'
+    ]) {
       expect(group).toContain(popup);
     }
   });
