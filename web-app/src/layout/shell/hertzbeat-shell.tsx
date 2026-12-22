@@ -54,7 +54,8 @@ function RouteOwnedShell() {
     persistNavigationCollapsed(collapsed);
   };
   const location = useLocation();
-  const narrowCollapsed = useNarrowNavigation();
+  const narrowCollapsed = useShellMedia(NARROW_SHELL_QUERY);
+  const compactStatus = useShellMedia('(max-width: 1180px)');
   const collapsed = manualCollapsed || narrowCollapsed;
   const { action, resource } = useResourceParams();
   const entityEvidence =
@@ -74,7 +75,7 @@ function RouteOwnedShell() {
       <ShellInvestigationProvider>
         <ShellQuickGraph>
           <div className={`${styles.shell} ${collapsed ? styles.shellCollapsed : ''}`}>
-            <ShellHeader narrow={narrowCollapsed} />
+            <ShellHeader narrow={compactStatus} />
             <div className={styles.shellBody}>
               <ShellNavigation
                 collapsed={collapsed}
@@ -92,19 +93,17 @@ function RouteOwnedShell() {
   );
 }
 
-function useNarrowNavigation() {
-  const [narrow, setNarrow] = useState(() => matchesNarrowViewport());
+function useShellMedia(query: string) {
+  const [matches, setMatches] = useState(
+    () => typeof window.matchMedia === 'function' && window.matchMedia(query).matches
+  );
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return;
-    const media = window.matchMedia(NARROW_SHELL_QUERY);
-    const update = () => setNarrow(media.matches);
+    const media = window.matchMedia(query);
+    const update = () => setMatches(media.matches);
     update();
     media.addEventListener('change', update);
     return () => media.removeEventListener('change', update);
-  }, []);
-  return narrow;
-}
-
-function matchesNarrowViewport() {
-  return typeof window.matchMedia === 'function' && window.matchMedia(NARROW_SHELL_QUERY).matches;
+  }, [query]);
+  return matches;
 }
