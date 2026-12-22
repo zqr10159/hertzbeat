@@ -158,6 +158,16 @@ for (const theme of ['default', 'dark'] as const) {
   test(
     'monitor table uses the dashboard zone and an unconfigured gauge uses the ' + theme + ' accent',
     async ({ page }) => {
+      await page.addInitScript(() => {
+        const draw = Reflect.get(CanvasRenderingContext2D.prototype, 'fillText');
+        CanvasRenderingContext2D.prototype.fillText = function (text, ...args) {
+          if (text.includes('ms') && this.canvas instanceof HTMLCanvasElement) {
+            this.canvas.dataset.readingFont = this.font;
+            this.canvas.dataset.readingWidth = String(this.measureText(text).width);
+          }
+          draw.call(this, text, ...args);
+        };
+      });
       const { main, calls, writes } = await nativeBoard(page, 'readings', theme);
       const table = main.locator('[data-dashboard-plugin="Table"]');
       await expect(table).toContainText('Asia/Seoul');
@@ -184,6 +194,24 @@ for (const theme of ['default', 'dark'] as const) {
           }, accent)
         )
         .toBeGreaterThan(0.01);
+      await expect(gauge).toHaveAttribute('data-reading-font', /Geist/u);
+      await expect
+        .poll(async () =>
+          Number.parseFloat((await gauge.getAttribute('data-reading-font'))?.match(/([\d.]+)px/u)?.[1] ?? '0')
+        )
+        .toBeGreaterThan(16);
+      for (const width of [1331, 390]) {
+        if (width === 390) await resize(page, width);
+        await gauge.scrollIntoViewIfNeeded();
+        await expect
+          .poll(() =>
+            gauge.evaluate(c => {
+              const pixels = Number(c.dataset.readingWidth);
+              return pixels > 0 && pixels <= c.getBoundingClientRect().width;
+            })
+          )
+          .toBe(true);
+      }
       expect([...calls].sort()).toEqual([7, 9]);
       expect(writes).toEqual([]);
     }

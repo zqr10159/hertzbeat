@@ -56,14 +56,15 @@ export function createHertzBeatChartsTheme(
   reducedMotion = false,
   countAxisMax?: number,
   appearance?: 'workbench',
-  consistentSeries?: TimeSeriesData['series']
+  consistentSeries?: TimeSeriesData['series'],
+  fontFamily = canvasFontFamily(theme)
 ) {
   const workbench = appearance === 'workbench';
   const fontSize = workbench ? visualTokens.length['font-size-secondary'] : 11;
   const axis = chartAxis(theme, workbench);
   const generated = generateChartsTheme(theme, {
     echartsTheme: {
-      textStyle: { fontSize },
+      textStyle: { fontSize, fontFamily },
       categoryAxis: axis,
       timeAxis: {
         ...axis,
@@ -96,6 +97,16 @@ export function createHertzBeatChartsTheme(
   applyChartPalette(generated, theme, compact, countAxisMax, appearance);
   if (consistentSeries) generated.echartsTheme.color = consistentColors(theme, consistentSeries);
   return generated;
+}
+
+// Canvas rejects the entire font shorthand, including the size, if a CSS variable is unresolved.
+export function canvasFontFamily(theme: Theme) {
+  const root = globalThis.document?.documentElement;
+  const stack = root && getComputedStyle(root).getPropertyValue('--hb-font-family-sans').trim();
+  return (
+    stack ||
+    (theme.typography.fontFamily ?? 'system-ui, sans-serif').replace('var(--hb-font-cjk, system-ui)', 'system-ui')
+  );
 }
 
 function chartAxis(theme: Theme, workbench: boolean) {

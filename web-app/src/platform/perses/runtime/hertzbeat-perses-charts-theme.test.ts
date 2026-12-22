@@ -58,3 +58,21 @@ it('keeps both observed window bounds on the workbench time axis', () => {
   });
   expect(createHertzBeatChartsTheme(theme).echartsTheme.timeAxis).not.toHaveProperty('axisLabel.showMaxLabel');
 });
+
+it('resolves CSS font variables for canvas without changing the DOM font stack', () => {
+  const root = document.documentElement;
+  const style = root.style;
+  const previous = style.getPropertyValue('--hb-font-family-sans');
+  try {
+    const theme = createHertzBeatPersesTheme('default');
+    const fonts = "Geist, 'Noto Sans CJK SC', system-ui, sans-serif";
+    style.setProperty('--hb-font-family-sans', fonts);
+    expect(createHertzBeatChartsTheme(theme).echartsTheme.textStyle).toMatchObject({ fontFamily: fonts });
+    style.removeProperty('--hb-font-family-sans');
+    expect(createHertzBeatChartsTheme(theme).echartsTheme.textStyle?.fontFamily).not.toContain('var(');
+    expect(theme.typography.fontFamily).toContain('var(--hb-font-cjk');
+  } finally {
+    if (previous) style.setProperty('--hb-font-family-sans', previous);
+    else style.removeProperty('--hb-font-family-sans');
+  }
+});
