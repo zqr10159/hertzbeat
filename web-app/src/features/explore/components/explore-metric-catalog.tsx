@@ -23,11 +23,12 @@ import {
   type MetricCatalogSelection,
   type MetricInventoryViewModel
 } from '../model/explore-metric-inventory';
+import { MetricCatalogLabels, type MetricCatalogLabelProps } from './explore-metric-catalog-labels';
 import { MetricCatalogList } from './explore-metric-catalog-list';
 import styles from './explore-metric-catalog.module.css';
 import announcementStyles from './explore-result-announcer.module.css';
 
-type Props = {
+type Props = MetricCatalogLabelProps & {
   tools?: React.ReactNode;
   model: MetricInventoryViewModel;
   draftMetric: string;
@@ -51,6 +52,7 @@ export function ExploreMetricCatalog(props: Props) {
         {props.tools}
         <SelectedMetadata model={model} name={draftMetric} t={t} />
       </div>
+      <MetricCatalogLabels labelKeys={props.labelKeys} groupBy={props.groupBy} onGroupBy={props.onGroupBy} t={t} />
       <CatalogStatus model={model} t={t} />
       <CatalogAnnouncement message={model.state === 'ready' ? catalogCountMessage(model, t) : ''} />
       <MetricCatalogList

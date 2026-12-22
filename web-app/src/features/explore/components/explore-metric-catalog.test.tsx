@@ -214,3 +214,28 @@ it('moves by keyboard inside the list without changing the draft or commandeerin
   expect(select).not.toHaveBeenCalled();
   expect(item(1)).toHaveAttribute('aria-pressed', 'true');
 });
+
+it('hides stale catalog grouping labels without authorized discovery evidence', () => {
+  vi.spyOn(Grid, 'useBreakpoint').mockReturnValue({ md: true });
+  const common = {
+    model: selectedCatalogModel(),
+    draftMetric: 'cpu_usage',
+    committedMetric: undefined,
+    select: vi.fn(),
+    t: ((key: string) => key) as TFunction,
+    onGroupBy: vi.fn(),
+    groupBy: 'zone'
+  };
+  const view = render(
+    <ExploreMetricCatalog {...common} labelKeys={{ state: 'ready', items: ['zone', 'host'], truncated: true }} />
+  );
+  expect(screen.getByRole('button', { name: 'zone' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByText('explore.metricComposition.discovery.truncated')).toBeVisible();
+  for (const state of ['loading', 'permission', 'unavailable', 'error'] as const) {
+    view.rerender(<ExploreMetricCatalog {...common} labelKeys={{ state, items: ['zone'], truncated: false }} />);
+    expect(screen.queryByRole('button', { name: 'zone' })).not.toBeInTheDocument();
+    expect(screen.getByText('explore.metricComposition.discovery.' + state)).toBeVisible();
+  }
+  expect(common.onGroupBy).not.toHaveBeenCalled();
+  expect(common.select).not.toHaveBeenCalled();
+});

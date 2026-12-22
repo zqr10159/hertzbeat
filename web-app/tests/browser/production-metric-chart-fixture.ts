@@ -65,7 +65,7 @@ export async function routeMetricInventory(page: Page, names: string[]) {
   });
 }
 
-export function routeMetricLabels(page: Page) {
+export function routeMetricLabels(page: Page, items = ['station']) {
   return page.route('**/api/ingestion/otlp/metrics/labels?*', route => {
     const params = new URL(route.request().url()).searchParams;
     return route.fulfill({
@@ -77,7 +77,7 @@ export function routeMetricLabels(page: Page) {
           state: 'ready',
           limit: 100,
           truncated: false,
-          items: ['station']
+          items
         }
       }
     });
