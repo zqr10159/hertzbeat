@@ -29,10 +29,10 @@ const targets = ['First website', 'Second website', 'Pinned website'].map((name,
   instance: null
 }));
 
-function nativePanel(follow: boolean) {
+function nativePanel(follow: boolean, grouped = false) {
   const panel = structuredClone(dashboard.spec.panels.jvm);
   panel.spec.display.name = follow ? 'Following response time' : 'Fixed response time';
-  const common = { app: 'website', group: 'summary' };
+  const common = { app: 'website', group: 'summary', ...(grouped && { dimension: 'site' }) };
   const monitor = follow ? { mode: 'follow', ...common } : { mode: 'fixed', ids: [9], ...common };
   Object.assign(panel.spec.queries[0].spec.plugin.spec, {
     query: { signal: 'metrics', queryKind: 'time-series', metric: { name: 'responseTime', monitor } }
@@ -40,7 +40,11 @@ function nativePanel(follow: boolean) {
   return panel;
 }
 
-async function nativeBoard(page: Page, view: 'trend' | 'readings' = 'trend', theme: 'default' | 'dark' = 'default') {
+async function nativeBoard(
+  page: Page,
+  view: 'trend' | 'readings' | 'isolated' = 'trend',
+  theme: 'default' | 'dark' = 'default'
+) {
   await prepareVisualPage(page, 'dashboards', 'en-US', theme, { nativeDate: true });
   const document = structuredClone(dashboard);
   const items = document.spec.layouts[0].spec.items.slice(0, 2);
@@ -49,7 +53,7 @@ async function nativeBoard(page: Page, view: 'trend' | 'readings' = 'trend', the
     ...document.spec,
     variables: [],
     monitorSelector: { app: 'website', defaultId: 7 },
-    panels: { jvm: nativePanel(true), pinned: nativePanel(false) },
+    panels: { jvm: nativePanel(true, view === 'isolated'), pinned: nativePanel(false) },
     layouts: [{ kind: 'Grid', spec: { items } }]
   };
   if (view === 'readings') {
@@ -80,13 +84,23 @@ async function nativeBoard(page: Page, view: 'trend' | 'readings' = 'trend', the
       calls.push(id);
       expect(searchParams.get('field')).toBe('responseTime');
       expect(searchParams.get('group')).toBe('summary');
-      const points = [0, 30100, 59830, 90200].map(delta => ({
-        timestamp: start + delta,
-        value: id + delta / 1000,
-        dimension: null
-      }));
+      const isolated = view === 'isolated';
+      const points = isolated
+        ? Array.from({ length: 32 }, (_, i) => ({
+            timestamp: start + i * 3400,
+            value: 10 + i,
+            dimension: id === 7 ? (i % 2 ? 'site-a' : 'site-b') : null
+          }))
+        : [0, 30100, 59830, 90200].map(delta => ({
+            timestamp: start + delta,
+            value: id + delta / 1000,
+            dimension: null
+          }));
       return route.fulfill({
-        json: { code: 0, data: { monitor, unit: 'ms', intervalSeconds: 30, result: { points, truncated: false } } }
+        json: {
+          code: 0,
+          data: { monitor, unit: 'ms', intervalSeconds: isolated ? 1 : 30, result: { points, truncated: false } }
+        }
       });
     }
     if (pathname.endsWith('/catalog')) {
@@ -106,7 +120,7 @@ async function nativeBoard(page: Page, view: 'trend' | 'readings' = 'trend', the
       }).toString()
   );
   const main = page.getByRole('main');
-  if (view === 'trend') await expect(main.getByRole('img', { name: /response time/u })).toHaveCount(2);
+  if (view !== 'readings') await expect(main.getByRole('img', { name: /response time/u })).toHaveCount(2);
   await settleVisualPage(page);
   return { main, calls, writes };
 }
@@ -217,3 +231,33 @@ for (const theme of ['default', 'dark'] as const) {
     }
   );
 }
+
+test('isolated native collections remain visible and only grouped trends need a legend', async ({ page }) => {
+  const { main, calls, writes } = await nativeBoard(page, 'isolated');
+  const grouped = main.getByRole('img', { name: 'Following response time' });
+  const single = main.getByRole('img', { name: 'Fixed response time' });
+  const plot = single.locator('canvas').first();
+  await expect(plot).toBeVisible();
+  // Count painted samples, excluding the neutral axes and their labels.
+  await expect
+    .poll(() =>
+      plot.evaluate((canvas: HTMLCanvasElement) => {
+        const pixels = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data;
+        let colored = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i + 3] < 95) continue;
+          const r = pixels[i],
+            g = pixels[i + 1],
+            b = pixels[i + 2];
+          if (Math.max(r, g, b) - Math.min(r, g, b) > 40) colored++;
+        }
+        return colored;
+      })
+    )
+    .toBeGreaterThan(32);
+  await expect(single).not.toContainText('Pinned website');
+  await expect(grouped).toContainText('site-a');
+  await expect(grouped).toContainText('site-b');
+  expect([...calls].sort()).toEqual([7, 9]);
+  expect(writes).toEqual([]);
+});

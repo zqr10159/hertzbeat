@@ -70,6 +70,7 @@ export function DashboardMetricPanel({ data, plugin, common, timeZone }: Props) 
       />
     );
   }
+  const multiple = data.outcome.state === 'ready' && data.outcome.data.series.length > 1;
   return (
     <NativeHistogramChart
       series={plugin.kind === 'TimeSeriesChart' && data.outcome.state === 'ready' ? data.outcome.data.series : []}
@@ -78,7 +79,8 @@ export function DashboardMetricPanel({ data, plugin, common, timeZone }: Props) 
         {...common}
         query={data.query}
         outcome={data.outcome}
-        timeSeriesCompact
+        timeSeriesCompact={!data.query.metric.monitor && !multiple}
+        timeSeriesLegend={multiple}
         metricPanel={metricPanel}
         timeSeriesDisplay={plugin.kind === 'TimeSeriesChart' ? plugin.spec.visual?.display : undefined}
         timeWindowChangeEnabled={false}
