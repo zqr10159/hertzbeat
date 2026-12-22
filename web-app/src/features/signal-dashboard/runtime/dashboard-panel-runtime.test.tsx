@@ -18,7 +18,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { HertzBeatLogAnalysisQuery, HertzBeatQueryOutcome, LogAnalysisEvidence } from '@/platform/perses';
+import type {
+  HertzBeatQuery,
+  TraceGroups,
+  HertzBeatLogAnalysisQuery,
+  HertzBeatQueryOutcome,
+  LogAnalysisEvidence
+} from '@/platform/perses';
 import { parseHertzBeatDashboardDocument, queryHertzBeatData } from '@/platform/perses';
 import fixture from '@/platform/perses/model/fixtures/supported-dashboard.json';
 import { DashboardPanelRuntime } from './dashboard-panel-runtime';
@@ -75,6 +81,61 @@ afterEach(() => {
 });
 
 describe('independent Dashboard panel runtime', () => {
+  it('recolors an applied grouped trace query without losing its rows or fetching it again', async () => {
+    const panel = structuredClone(document.spec.panels.traces!);
+    panel.spec.queries[0]!.spec.plugin.spec.query = {
+      signal: 'traces',
+      queryKind: 'groups',
+      population: 'matched_traces',
+      groupBy: 'serviceName',
+      orderBy: 'count-desc',
+      limit: 20
+    };
+    type GroupQuery = Extract<HertzBeatQuery, { queryKind: 'groups' }>;
+    vi.mocked<(query: GroupQuery) => Promise<HertzBeatQueryOutcome<TraceGroups>>>(queryHertzBeatData).mockResolvedValue(
+      {
+        state: 'ready',
+        truncated: false,
+        data: {
+          state: 'ready',
+          window: { start: props.timeWindow.from, end: props.timeWindow.to, endExclusive: false },
+          population: 'matched_traces',
+          coverage: { mode: 'window', rowLimit: null, scannedRows: null, truncated: false },
+          data: {
+            groups: [{ value: 'checkout', count: 7, errorCount: 1 }],
+            totalCount: 7,
+            membership: 'multiple',
+            groupBy: 'serviceName',
+            orderBy: 'count-desc',
+            truncated: false
+          }
+        }
+      }
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const viewPanel = (value: typeof panel) => (
+      <QueryClientProvider client={client}>
+        <DashboardPanelRuntime {...props} panelId="traces" panel={value} />
+      </QueryClientProvider>
+    );
+    const view = render(viewPanel(panel));
+    expect(await screen.findByText('checkout')).toBeVisible();
+    const colors = new Set<string | undefined>();
+    for (const mode of ['categorical', 'auto'] as const) {
+      const styled = structuredClone(panel);
+      if (styled.spec.plugin.kind !== 'TraceTable') throw new Error('Expected trace table');
+      styled.spec.plugin.spec.visual = { palette: { mode } };
+      view.rerender(viewPanel(styled));
+      expect(screen.getByText('checkout')).toBeVisible();
+      expect(screen.getByText('7')).toBeVisible();
+      const mark = screen.getByText('checkout').closest('td')?.querySelector<HTMLElement>('[aria-hidden="true"]');
+      expect(mark?.style.backgroundColor).toBeTruthy();
+      colors.add(mark?.style.backgroundColor);
+      expect(screen.queryByRole('alert')).toBeNull();
+    }
+    expect(colors.size).toBe(2);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
   it('reopens a calculated panel through the verified POST path with exact scope', async () => {
     const logCalculatedV2 = JSON.stringify({
       version: 2,
