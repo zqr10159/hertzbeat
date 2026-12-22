@@ -48,9 +48,15 @@ function expectAntVariableScope() {
 }
 
 describe('AppProviders theme contract', () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    document.querySelector('meta[name="theme-color"]')?.remove();
+  });
 
   beforeEach(async () => {
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    document.head.appendChild(meta);
     localStorage.clear();
     document.documentElement.removeAttribute('data-theme');
     await initializeI18n();
@@ -75,6 +81,7 @@ describe('AppProviders theme contract', () => {
     expect(screen.getByTestId('background')).toHaveTextContent('#f5f6f8');
     expect(screen.getByTestId('control-height')).toHaveTextContent('32');
     expect(document.documentElement.dataset.theme).toBe('default');
+    expect(document.querySelector('meta[name="theme-color"]')).toHaveAttribute('content', '#f5f6f8');
     expect(localStorage.getItem('hertzbeat.theme')).toBe('default');
 
     fireEvent.click(screen.getByRole('button', { name: 'compact' }));
@@ -82,6 +89,7 @@ describe('AppProviders theme contract', () => {
     expect(screen.getByTestId('theme')).toHaveTextContent('compact');
     expect(screen.getByTestId('background')).toHaveTextContent('#0d0f14');
     expect(screen.getByTestId('control-height')).toHaveTextContent('28');
+    expect(document.querySelector('meta[name="theme-color"]')).toHaveAttribute('content', '#0d0f14');
   });
 
   it('restores a persisted light preference when providers mount again', async () => {
