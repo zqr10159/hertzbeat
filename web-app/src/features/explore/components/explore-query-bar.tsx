@@ -59,7 +59,7 @@ type Props = {
 export function ExploreQueryBar(props: Props) {
   const { query, t, submission, editor, results, history } = props;
   const [logFiltersOpen, setLogFiltersOpen] = useState(false);
-  const { mode, lossless, changeMode, submit, restore, queryRef } = useExploreQueryCommand({
+  const { mode, lossless, changeMode, submit, restore, queryRef, traceRail } = useExploreQueryCommand({
     submission,
     editor,
     history
@@ -86,6 +86,7 @@ export function ExploreQueryBar(props: Props) {
       {props.logAuthoring}
       {props.logTrend}
       <ExploreQueryBody
+        traceRail={traceRail}
         query={query}
         draft={submission.draft}
         facets={props.facets}

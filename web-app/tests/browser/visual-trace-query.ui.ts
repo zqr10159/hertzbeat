@@ -120,6 +120,27 @@ async function open(page: Page, time: string) {
 }
 
 test.use({ locale: 'zh-CN', viewport: { width: 1331, height: 901 } });
+for (const width of [1331, 390]) {
+  test('reveals hidden invalid trace filters and restores editing at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 901 });
+    const { missing, lists } = await open(page, '');
+    const rail = page.locator('[data-trace-filter-rail]');
+    await rail.getByText('更多筛选', { exact: true }).click();
+    const id = rail.getByRole('textbox', { name: 'Trace ID', exact: true });
+    await id.fill('invalid');
+    await page.getByRole('button', { name: '隐藏筛选', exact: true }).click();
+    await expect(rail).toBeHidden();
+    await page.getByRole('button', { name: '查询', exact: true }).first().press('Enter');
+    await expect(id).toHaveAttribute('aria-invalid', 'true');
+    await expect(id).toBeFocused();
+    await id.fill(traceId);
+    await expect(id).toBeFocused();
+    await expect(id).toHaveAttribute('aria-invalid', 'false');
+    expect(lists).toHaveLength(0);
+    expect([...missing]).toEqual([]);
+  });
+}
+
 for (const time of [
   '',
   '&start=1796637600000&end=1796639400000',
