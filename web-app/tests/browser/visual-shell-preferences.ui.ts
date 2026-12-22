@@ -64,7 +64,10 @@ for (const width of [320, 390, 768]) {
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(trigger).toBeFocused();
-    await resize(page, 1331);
+    await resize(page, 1180);
+    await expectReachable(trigger);
+    await expect(page.getByTestId('shell-navigation')).toHaveAttribute('data-collapsed', 'false');
+    await resize(page, 1181);
     await expect(trigger).toHaveCount(0);
     await expect(page.getByTestId('shell-status-collector')).toHaveAttribute('data-status', 'degraded');
   });

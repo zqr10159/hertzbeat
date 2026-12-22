@@ -184,6 +184,7 @@ test('a direct empty relations batch can return to the same deployment and fixed
   );
   await page.goto(url.href);
   const main = page.getByRole('main');
+  // The empty batch retires the selected node. The first keypress must also work during that correction.
   await main.getByRole('button', { name: 'First batch' }).press('Enter');
   await expect(main.getByRole('button', { name: 'Filter', exact: true })).toBeVisible();
   expect(requests[0]?.get('after')).toBe(cursor);
@@ -192,6 +193,8 @@ test('a direct empty relations batch can return to the same deployment and fixed
   expect(Object.fromEntries(requests.at(-1)!)).toMatchObject(scope);
   const first = new URL(page.url());
   expect(first.searchParams.has('after')).toBe(false);
+  expect(first.searchParams.has('nodeId')).toBe(false);
+  expect(requests.filter(request => !request.has('after'))).toHaveLength(1);
   expect(Object.fromEntries(first.searchParams)).toMatchObject({
     ...scope,
     timeZone: 'UTC',

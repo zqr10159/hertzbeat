@@ -25,7 +25,7 @@ import { parseExploreQuery } from '../../explore/model/explore-url-model';
 import { exploreHandoffState } from '../../explore/model/explore-query';
 import { buildSignalApiPath } from '../../explore/api/explore-api';
 import { loadEntityRedSignal } from '@/features/entity/queries';
-import { loadServiceDetail } from '../api/services-api';
+import { loadServiceDetail, loadServices } from '../api/services-api';
 import { ServicesPage } from '../pages/services-page';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -49,6 +49,51 @@ vi.mock('@/features/entity/queries', async original => ({
   loadEntityRedSignal: vi.fn().mockRejectedValue(new Error('unavailable'))
 }));
 afterEach(cleanup);
+
+it('restores the chosen service when a quick return from Explore remounts the directory', async () => {
+  function RemountOnNavigation() {
+    const location = useLocation();
+    return (
+      <RouteTimeProvider policy="route_owned" canonicalizeInvalidExact={false}>
+        <ServicesPage key={location.key} />
+      </RouteTimeProvider>
+    );
+  }
+  vi.mocked(loadServices).mockResolvedValueOnce({
+    content: [7, 8].map(id => ({
+      id,
+      type: 'service',
+      name: id === 7 ? 'checkout' : 'inventory',
+      identityCount: 1,
+      monitorCount: 0,
+      relationCount: 0,
+      activeAlertCount: 0
+    })),
+    totalElements: 2,
+    totalPages: 1,
+    number: 0,
+    size: 10
+  });
+  const router = createMemoryRouter([{ path: '/observability/services', element: <RemountOnNavigation /> }], {
+    initialEntries: [
+      '/observability/services?entityId=8&view=registered&start=1750000000000&end=1750000060000&timeZone=UTC'
+    ]
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <GlobalTimeProvider>
+        <RouterProvider router={router} />
+      </GlobalTimeProvider>
+    </QueryClientProvider>
+  );
+  const back = await screen.findByRole('button', { name: 'services.backDirectory' });
+  back.focus();
+  fireEvent.click(back);
+  expect(await screen.findByRole('button', { name: 'inventory' })).toHaveFocus();
+  expect(router.state.location.search).not.toContain('entityId');
+  router.dispose();
+});
 
 it('returns a directly entered service detail to its filtered directory without carrying signal identity', async () => {
   const router = createMemoryRouter(

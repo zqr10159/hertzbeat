@@ -98,6 +98,18 @@ test('the release gate checks formatting and the worktree diff without writing f
   assert.ok(!verifySteps.includes('pnpm format'));
 });
 
+test('frontend CI tracks the shared dashboard panel definition in both build inputs', () => {
+  const panel = 'hertzbeat-manager/src/main/resources/perses/panel-v1.json';
+  const workflow = readFileSync(new URL('../../.github/workflows/frontend-build-test.yml', import.meta.url), 'utf8');
+  const comparison = readFileSync(new URL('browser/compare-ui-builds.sh', import.meta.url), 'utf8');
+  const triggers = workflow.split('\njobs:')[0];
+  for (const event of ['push', 'pull_request']) {
+    const config = triggers.split('\n  ' + event + ':')[1]?.split(/\n  \S/)[0];
+    assert.ok(config?.includes(panel), event + ' should run for panel definition changes');
+  }
+  assert.ok(comparison.includes(panel), 'extract the shared definition from the independent baseline');
+});
+
 test('the pre-commit hook validates the declared toolchain before formatting staged files', () => {
   const toolchainCheck = preCommitHook.indexOf('node scripts/check-toolchain.mjs');
   const stagedFormatting = preCommitHook.indexOf('pnpm format:staged');
