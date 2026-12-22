@@ -1735,6 +1735,7 @@
       "mode": "模式",
       "title": "日志模式",
       "summary": "{{count}} 个模式 · 已采样 {{sampled}} / {{total}} 条匹配日志",
+      "servicePreview": "共 {{count}} 个模式，展示前 {{shown}} 个 · 已采样 {{sampled}} / {{total}} 条匹配日志",
       "method": "最多使用最新 10,000 条匹配日志。数字、UUID、带引号的值、赋值以及共同上下文中变化的词可归为变量。",
       "truncated": "只采样了 {{total}} 条匹配日志中最新的 {{sampled}} 条。",
       "excluded": "样本中有 {{count}} 条日志的所选字段没有文本。",

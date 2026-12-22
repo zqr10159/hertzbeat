@@ -21,6 +21,7 @@ import { appRouteCatalog } from '@/app/route-registry';
 import { buildServicesPath, parseServicesQuery, canonicalServicesReturnPath } from '@/shared/navigation/services-path';
 import {
   observedServiceOrigin,
+  buildServiceLogPatternQuery,
   buildServiceRuntimeQuery,
   buildServiceSignalPath,
   buildResourceSamplePath,
@@ -53,6 +54,75 @@ const source = {
   instance: 'instance-1'
 };
 describe('service endpoint navigation', () => {
+  it('uses the reported service identity and preserves the investigation for log patterns', () => {
+    const investigation = { ...source, entityId: undefined, observed: true };
+    const query = buildServiceLogPatternQuery(investigation, {
+      serviceName: 'checkout',
+      serviceNamespace: 'commerce',
+      deploymentEnvironment: 'prod'
+    });
+    expect(query).toMatchObject({
+      signal: 'logs',
+      logAggregation: 'patterns',
+      serviceName: 'checkout',
+      serviceNamespace: 'commerce',
+      environment: 'prod',
+      start: source.start,
+      end: source.end,
+      timeZone: 'UTC'
+    });
+    const reopened = parseExploreQuery(new URL(buildExplorePath(query), 'https://hertzbeat.local').searchParams);
+    expect(reopened.servicesReturnTo).toBe(buildServicesPath(investigation));
+    expect(reopened.entityId).toBeUndefined();
+  });
+
+  it('keeps an unreported namespace distinct from the same service in every other namespace', () => {
+    const query = buildServiceLogPatternQuery(
+      { ...source, entityId: undefined, observed: true },
+      {
+        serviceName: 'checkout',
+        serviceNamespace: null,
+        deploymentEnvironment: 'prod'
+      }
+    );
+    expect(query.serviceNamespace).toBeUndefined();
+    expect(query.searchSyntax).toBe('structured-v1');
+    expect(query.query).toBe('(-resource.service.namespace:* OR resource.service.namespace:"")');
+  });
+
+  it('scopes missing dimensions to the selected observation in log search and pattern sampling', () => {
+    const investigation = {
+      ...source,
+      entityId: undefined,
+      observed: true,
+      environment: undefined,
+      serviceNamespace: undefined
+    };
+    const query = buildServiceLogPatternQuery(investigation, {
+      serviceName: source.serviceName,
+      serviceNamespace: null,
+      deploymentEnvironment: null
+    });
+    const missing =
+      '(-resource.service.namespace:* OR resource.service.namespace:"") AND ' +
+      '(-resource.deployment.environment.name:* OR resource.deployment.environment.name:"")';
+    const direct = parseExploreQuery(
+      new URL(buildServiceSignalPath(investigation, 'logs'), 'https://hertzbeat.local').searchParams
+    );
+    for (const item of [query, direct]) {
+      const api = new URL(buildSignalApiPath(item), 'https://hertzbeat.local');
+      expect(Object.fromEntries(api.searchParams)).toMatchObject({
+        serviceName: source.serviceName,
+        searchSyntax: 'structured-v1',
+        search: missing,
+        start: String(source.start),
+        end: String(source.end)
+      });
+    }
+    const generic = buildServiceSignalPath({ ...investigation, observed: false }, 'logs');
+    expect(new URL(generic, 'https://hertzbeat.local').searchParams.has('query')).toBe(false);
+  });
+
   it('uses an exact runtime scope and reopens the selected metric after exploring it', () => {
     const investigation = {
       ...source,

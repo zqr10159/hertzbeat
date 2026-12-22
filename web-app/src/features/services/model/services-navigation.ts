@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import type { ServiceIdentity } from './service-observation';
 import { isLogRecordUid } from '@/shared/query-context/log-record-uid';
 import { safeEntityListPath } from '@/features/entity/navigation';
 import { applicationRoutePaths } from '@/shared/navigation/app-paths';
@@ -43,6 +44,13 @@ export function buildServiceSignalPath(source: ServicesQuery, signal: SignalKind
     'https://hertzbeat.local'
   );
   url.searchParams.set('servicesReturnTo', buildServicesPath(source));
+  if (signal === 'logs' && source.observed && source.serviceName && !source.entityId) {
+    const missing = missingLogDimensions(source.serviceNamespace, source.environment);
+    if (missing) {
+      url.searchParams.set('searchSyntax', 'structured-v1');
+      url.searchParams.set('query', missing);
+    }
+  }
   if (signal === 'traces') {
     url.searchParams.set('spanScope', 'root');
     if (source.operation) url.searchParams.set('query', source.operation);
@@ -63,6 +71,39 @@ export function buildObservedDeploymentPath(query: ServicesQuery) {
     end: window.to,
     timeZone: query.timeZone ?? 'UTC'
   });
+}
+
+// Omitting an observed dimension from the API request would match every deployment.
+function missingLogDimensions(namespace: string | null | undefined, environment: string | null | undefined) {
+  const missing = [
+    !namespace && '(-resource.service.namespace:* OR resource.service.namespace:"")',
+    !environment && '(-resource.deployment.environment.name:* OR resource.deployment.environment.name:"")'
+  ];
+  return missing.filter(Boolean).join(' AND ');
+}
+
+export function buildServiceLogPatternQuery(
+  source: ServicesQuery,
+  identity: Pick<ServiceIdentity, 'serviceName' | 'serviceNamespace' | 'deploymentEnvironment'>
+) {
+  const window = servicesExactWindow(source);
+  if (!window) throw new Error('Service patterns require a bounded exact window');
+  const { serviceName, serviceNamespace, deploymentEnvironment } = identity;
+  const missing = missingLogDimensions(serviceNamespace, deploymentEnvironment);
+  return {
+    signal: 'logs' as const,
+    timeRange: 'last-30m' as const,
+    logAggregation: 'patterns' as const,
+    serviceName,
+    serviceNamespace: serviceNamespace || undefined,
+    environment: deploymentEnvironment || undefined,
+    instance: source.instance,
+    start: window.from,
+    end: window.to,
+    timeZone: source.timeZone ?? 'UTC',
+    servicesReturnTo: buildServicesPath(source),
+    ...(missing ? { searchSyntax: 'structured-v1' as const, query: missing } : {})
+  };
 }
 
 export function buildServiceRuntimeQuery(

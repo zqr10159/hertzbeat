@@ -1735,6 +1735,7 @@
       "mode": "Patterns",
       "title": "Log patterns",
       "summary": "{{count}} patterns · {{sampled}} of {{total}} matching logs sampled",
+      "servicePreview": "Top {{shown}} of {{count}} patterns · {{sampled}} of {{total}} matching logs sampled",
       "method": "Patterns use the newest 10,000 matching logs at most. Numbers, UUIDs, quoted or assigned values and words with shared context can vary.",
       "truncated": "Only the newest {{sampled}} of {{total}} matching logs were sampled.",
       "excluded": "{{count}} sampled logs have no text in the selected field.",

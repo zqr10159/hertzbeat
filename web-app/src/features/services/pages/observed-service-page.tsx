@@ -22,6 +22,7 @@ import { useCatalogLocation } from '@/shared/navigation/use-catalog-location';
 import { buildServicesPath, servicesExactWindow, type ServicesQuery } from '@/shared/navigation/services-path';
 import { OperationalPage, OperationalPageHeader, OperationalStatePanel } from '@/shared/operational-page';
 import { formatShortLocalTimeRange } from '@/shared/time';
+import { ServiceLogPatternsSection, type ServicePatternSlot } from '../components/service-log-patterns-section';
 import { ServiceRuntimeSection, type ServiceRuntimeSlot } from '../components/service-runtime-section';
 import { buildServiceRuntimeQuery, observedServiceOrigin } from '../model/services-navigation';
 import { ServiceInsightsSection } from './service-insights-section';
@@ -37,7 +38,8 @@ import type { ServiceObservationRow } from '../model/service-observation';
 import styles from '../components/services-view.module.css';
 import observed from '../components/observed-service.module.css';
 
-export function ObservedServicePage({ query, RuntimeMetrics }: { query: ServicesQuery } & ServiceRuntimeSlot) {
+export type ObservationSlots = ServiceRuntimeSlot & ServicePatternSlot;
+export function ObservedServicePage({ query, ...slots }: { query: ServicesQuery } & ObservationSlots) {
   const { t } = useTranslation();
   const { read, workspaceId, window } = useObservedService(query);
   return (
@@ -61,7 +63,7 @@ export function ObservedServicePage({ query, RuntimeMetrics }: { query: Services
         ) : read.isPending ? (
           <OperationalStatePanel kind="loading" title={t('common.loading')} />
         ) : read.data ? (
-          <Observation RuntimeMetrics={RuntimeMetrics} row={read.data} query={query} workspaceId={workspaceId} />
+          <Observation {...slots} row={read.data} query={query} workspaceId={workspaceId} />
         ) : (
           <OperationalStatePanel kind="empty" title={t('services.pageEmpty')} />
         )}
@@ -74,8 +76,9 @@ function Observation({
   row,
   query,
   workspaceId,
-  RuntimeMetrics
-}: ServiceRuntimeSlot & {
+  RuntimeMetrics,
+  LogPatternSummary
+}: ObservationSlots & {
   row: ServiceObservationRow;
   query: ServicesQuery;
   workspaceId: string;
@@ -110,6 +113,10 @@ function Observation({
         RuntimeMetrics={RuntimeMetrics}
         source={query}
         query={buildServiceRuntimeQuery(query, identity, window)}
+      />
+      <ServiceLogPatternsSection
+        key={JSON.stringify([workspaceId, buildServicesPath(query)])}
+        {...{ row, query, window, LogPatternSummary }}
       />
       <ServiceInsightsSection {...evidence} />
       <ServiceProfilingSection {...evidence} />
