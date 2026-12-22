@@ -405,3 +405,71 @@ it('offers every metric function and applies a rolling window without losing the
   expect(expression).toHaveValue('rollingavg_29(a + 3)');
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
+
+it("keeps the row modifier after the editable query and targets that row's options", () => {
+  render(
+    <Harness
+      initial={{
+        version: 1,
+        queries: [{ refId: 'a', metric: 'cpu', metricFilter: 'host="one"', groupBy: 'host' }],
+        formulas: []
+      }}
+    />
+  );
+  const row = screen.getByRole('group', { name: i18n.t('explore.metricComposition.queryOwner', { ref: 'a' }) });
+  const advanced = within(row).getByRole('button', { name: i18n.t('explore.metricComposition.options', { ref: 'a' }) });
+  const filter = within(row).getByRole('button', { name: 'Edit host=one' });
+  expect(filter.compareDocumentPosition(advanced) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(document.getElementById(advanced.getAttribute('aria-controls')!)).toContainElement(
+    within(row).getByLabelText(`a ${i18n.t('exploreMetric.step')}`)
+  );
+  expect(within(row).getByLabelText('Metric a')).toHaveValue('cpu');
+  expect(filter).toHaveTextContent('host=one');
+  expect(within(row).getByRole('combobox', { name: `a ${i18n.t('exploreMetric.groupBy')}` })).toHaveValue('host');
+  fireEvent.click(advanced);
+  expect(within(row).getByLabelText(`a ${i18n.t('exploreMetric.step')}`)).toBeVisible();
+});
+
+it('reveals invalid advanced values and keeps the corrected control open under focus', () => {
+  render(<Harness initial={{ version: 1, queries: [{ refId: 'a', metric: 'cpu', step: 'invalid' }], formulas: [] }} />);
+  const advanced = screen.getByRole('button', { name: i18n.t('explore.metricComposition.options', { ref: 'a' }) });
+  const step = screen.getByLabelText(`a ${i18n.t('exploreMetric.step')}`);
+  expect(advanced).toHaveAttribute('aria-expanded', 'true');
+  expect(step).toBeVisible();
+  expect(step).toHaveAttribute('aria-invalid', 'true');
+  step.focus();
+  fireEvent.change(step, { target: { value: '60' } });
+  expect(step).not.toHaveAttribute('aria-invalid', 'true');
+  expect(step).toHaveValue('60');
+  expect(step).toHaveFocus();
+  expect(advanced).toHaveAttribute('aria-expanded', 'true');
+  expect(step).toBeVisible();
+});
+
+it('only reveals the invalid advanced row and describes the join constraint in the active language', () => {
+  render(
+    <Harness
+      initial={{
+        version: 1,
+        queries: [
+          { refId: 'a', metric: 'cpu', step: '60' },
+          {
+            refId: 'b',
+            metric: 'disk',
+            groupBy: 'rack',
+            referenceJoin: { table: 'nodes', field: 'host', column: 'host', columns: ['region'], type: 'left' }
+          }
+        ],
+        formulas: []
+      }}
+    />
+  );
+  const options = (ref: string) =>
+    screen.getByRole('button', { name: i18n.t('explore.metricComposition.options', { ref }) });
+  expect(options('a')).toHaveAttribute('aria-expanded', 'false');
+  expect(options('b')).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByRole('alert')).toHaveTextContent('b: ');
+  expect(screen.getByRole('alert')).not.toHaveTextContent('explore.metricComposition.');
+  fireEvent.click(options('b'));
+  expect(options('b')).toHaveAttribute('aria-expanded', 'false');
+});

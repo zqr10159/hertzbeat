@@ -846,6 +846,7 @@
         "aggregation": "Choose a supported aggregation.",
         "step": "Enter a supported step.",
         "rollup": "Use raw samples and match the query step to the rollup interval.",
+        "join": "Match a grouped tag and choose distinct output columns.",
         "formula": "Enter a valid arithmetic expression.",
         "reference": "Unknown query reference: {{reference}}"
       },
