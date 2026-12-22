@@ -73,7 +73,7 @@ for (const width of [1331, 390]) {
     await page.keyboard.press('ArrowDown');
     await expect(rows.nth(1)).toBeFocused();
     const tooltip = page.getByRole('tooltip').filter({ hasText: names[1] });
-    if (width === 1331) await expect(tooltip).toBeVisible();
+    if (width === 1331) await expect(tooltip).toBeInViewport({ ratio: 1 });
     else {
       const name = rows.nth(1).locator('span').first();
       expect(await name.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);

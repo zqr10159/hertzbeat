@@ -39,6 +39,14 @@ describe('application interaction styles', () => {
     expect(reducedMotion).toMatch(/transition-duration:\s*0\.01ms !important/);
   });
 
+  it('does not animate temporary Ant popup coordinates under reduced motion', () => {
+    const reduced = appStyles.split('@media (prefers-reduced-motion: reduce)')[1];
+    const group = reduced?.match(/([^{}]*)\{\s*transition-property:\s*opacity,\s*transform;/u)?.[1];
+    for (const popup of ['.ant-dropdown', '.ant-popover', '.ant-select-dropdown', '.ant-tooltip']) {
+      expect(group).toContain(popup);
+    }
+  });
+
   it('uses one theme-aware thin scrollbar contract for every scroll container', () => {
     expect(appStyles).toMatch(/--hb-scrollbar-thumb:/);
     expect(appStyles).toMatch(/--hb-scrollbar-thumb-hover:/);

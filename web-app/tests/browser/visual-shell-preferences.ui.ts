@@ -107,3 +107,22 @@ for (const width of [320, 390, 768]) {
     }
   );
 }
+
+for (const reducedMotion of ['reduce', 'no-preference'] as const) {
+  test('places the theme switch tooltip inside the viewport with motion ' + reducedMotion, async ({ page }) => {
+    await page.setViewportSize({ width: 1331, height: 901 });
+    await openVisualPage(page, 'explore-logs', 'en-US');
+    await page.emulateMedia({ reducedMotion });
+    const toggle = page.getByRole('switch', { name: 'Use dark theme' });
+    const detail = page.getByRole('tooltip').filter({ hasText: 'Use dark theme' });
+    await toggle.focus();
+    await expect(detail).toBeInViewport({ ratio: 1 });
+    await toggle.blur();
+    await expect(detail).toBeHidden();
+    await resize(page, 390);
+    await toggle.focus();
+    await expect(toggle).toBeInViewport({ ratio: 1 });
+    await expect(detail).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  });
+}
