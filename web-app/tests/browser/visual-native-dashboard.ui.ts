@@ -40,8 +40,8 @@ function nativePanel(follow: boolean) {
   return panel;
 }
 
-async function nativeBoard(page: Page) {
-  await prepareVisualPage(page, 'dashboards', 'en-US');
+async function nativeBoard(page: Page, view: 'trend' | 'readings' = 'trend', theme: 'default' | 'dark' = 'default') {
+  await prepareVisualPage(page, 'dashboards', 'en-US', theme, { nativeDate: true });
   const document = structuredClone(dashboard);
   const items = document.spec.layouts[0].spec.items.slice(0, 2);
   items[1].content.$ref = '#/spec/panels/pinned';
@@ -52,6 +52,12 @@ async function nativeBoard(page: Page) {
     panels: { jvm: nativePanel(true), pinned: nativePanel(false) },
     layouts: [{ kind: 'Grid', spec: { items } }]
   };
+  if (view === 'readings') {
+    Object.assign(spec.panels.jvm.spec, { plugin: { kind: 'Table', spec: { density: 'compact' } } });
+    Object.assign(spec.panels.pinned.spec, {
+      plugin: { kind: 'GaugeChart', spec: { calculation: 'last-number', format: { unit: 'decimal' }, max: 150 } }
+    });
+  }
   const dashboardKey = document.metadata.name;
   const row = {
     version: 'hertzbeat-perses-v1',
@@ -96,11 +102,11 @@ async function nativeBoard(page: Page) {
         dashboard: dashboardKey,
         start: String(start),
         end: String(end),
-        timeZone: 'UTC'
+        timeZone: view === 'readings' ? 'Asia/Seoul' : 'UTC'
       }).toString()
   );
   const main = page.getByRole('main');
-  await expect(main.getByRole('img', { name: /response time/u })).toHaveCount(2);
+  if (view === 'trend') await expect(main.getByRole('img', { name: /response time/u })).toHaveCount(2);
   await settleVisualPage(page);
   return { main, calls, writes };
 }
@@ -147,3 +153,39 @@ test('native editor hides telemetry context, restores the local source draft and
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(391);
   expect(writes).toEqual([]);
 });
+
+for (const theme of ['default', 'dark'] as const) {
+  test(
+    'monitor table uses the dashboard zone and an unconfigured gauge uses the ' + theme + ' accent',
+    async ({ page }) => {
+      const { main, calls, writes } = await nativeBoard(page, 'readings', theme);
+      const table = main.locator('[data-dashboard-plugin="Table"]');
+      await expect(table).toContainText('Asia/Seoul');
+      await expect(table).toContainText('Monitor ID');
+      await expect(table).not.toContainText('hertzbeat_monitor_id');
+      await expect(table).toContainText('19:29:30');
+      await expect(table).toContainText(/97\.2(?:0)?\s*ms/u);
+      await expect(table).not.toContainText(String(start + 90200));
+      const gauge = main.locator('[data-dashboard-plugin="GaugeChart"] canvas').first();
+      await expect(gauge).toBeVisible();
+      const accent = await gauge.evaluate(element =>
+        getComputedStyle(element).getPropertyValue('--hb-brand-accent').trim()
+      );
+      await expect
+        .poll(() =>
+          gauge.evaluate((element: HTMLCanvasElement, hex: string) => {
+            const pixels = element.getContext('2d')!.getImageData(0, 0, element.width, element.height).data;
+            const rgb = Number.parseInt(hex.slice(1), 16);
+            let colored = 0;
+            for (let i = 0; i < pixels.length; i += 4) {
+              if (pixels[i + 3] > 200 && ((pixels[i] << 16) | (pixels[i + 1] << 8) | pixels[i + 2]) === rgb) colored++;
+            }
+            return (colored * 4) / pixels.length;
+          }, accent)
+        )
+        .toBeGreaterThan(0.01);
+      expect([...calls].sort()).toEqual([7, 9]);
+      expect(writes).toEqual([]);
+    }
+  );
+}
