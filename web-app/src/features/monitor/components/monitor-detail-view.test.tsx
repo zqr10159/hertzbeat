@@ -93,19 +93,16 @@ describe('MonitorDetailView', () => {
     expect(screen.getByTestId('metrics')).toHaveTextContent('1');
   });
 
-  it('keeps native Metrics and separated signal evidence before Grafana', () => {
+  it('keeps the native signal workspace before Grafana', () => {
     renderView(
       { ...ready, detail: { ...ready.detail, grafanaDashboard: grafana(true, 'https://grafana.example/d/ops') } },
       {
-        metricWorkbench: <output data-testid="native-metrics">metrics</output>,
         signalView: <output data-testid="signal-view">signals</output>
       }
     );
 
-    const metrics = screen.getByTestId('native-metrics');
     const signals = screen.getByTestId('signal-view');
     const dashboardFrame = screen.getByTitle(i18n.t('monitor.grafana.title'));
-    expect(metrics.compareDocumentPosition(signals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(signals.compareDocumentPosition(dashboardFrame) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -314,7 +311,6 @@ function renderView(
     deleteGrafanaDashboard?: () => Promise<void>;
     grafanaDeleteError?: boolean;
     refresh?: () => void;
-    metricWorkbench?: ReactNode;
     signalView?: ReactNode;
   } = {}
 ) {
@@ -329,7 +325,6 @@ function monitorDetailViewNode(
     deleteGrafanaDashboard?: () => Promise<void>;
     grafanaDeleteError?: boolean;
     refresh?: () => void;
-    metricWorkbench?: ReactNode;
     signalView?: ReactNode;
   } = {}
 ) {
@@ -350,13 +345,12 @@ function monitorDetailViewNode(
           refresh: overrides.refresh ?? vi.fn(),
           deleteGrafanaDashboard: overrides.deleteGrafanaDashboard ?? vi.fn()
         }}
-        metricWorkbench={
-          overrides.metricWorkbench ??
+        signalView={
+          overrides.signalView ??
           (detail.kind === 'ready' ? (
             <output data-testid="metrics">{detail.detail.metrics?.length ?? 0}</output>
           ) : undefined)
         }
-        signalView={overrides.signalView}
       />
     </I18nextProvider>
   );

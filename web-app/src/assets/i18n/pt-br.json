@@ -2844,6 +2844,8 @@
     }
   },
   "monitorSignals": {
+    "queryError": "Falha ao consultar alertas e sinais relacionados",
+    "partial": "Não foi possível carregar todos os sinais relacionados.",
     "title": "Evidências de sinais do monitor",
     "availability": "Disponibilidade dos sinais",
     "window": "Janela da investigação: {{start}} – {{end}} · {{timeZone}}",

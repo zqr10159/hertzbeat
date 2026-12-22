@@ -31,6 +31,7 @@ type WorkbenchActions = Pick<
   | 'activateHistoryChart'
   | 'setHistoryChartRange'
   | 'setHistoryChartMode'
+  | 'retryInvestigation'
   | 'retryFavorites'
   | 'retryRealtime'
   | 'refreshHistoryChart'
@@ -56,6 +57,9 @@ export function buildWorkbenchActions(input: {
     toggleRealtimeFavorite: (group: string) => {
       const current = input.realtimeGroups.find(item => item.group === group);
       return current ? input.favoriteMutation.toggle(group, current.favorite) : Promise.resolve();
+    },
+    retryInvestigation: () => {
+      void input.investigation.refetch();
     },
     retryFavorites: () => {
       const { favorites } = input.queries;

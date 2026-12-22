@@ -2844,6 +2844,8 @@
     }
   },
   "monitorSignals": {
+    "queryError": "告警与关联信号查询失败",
+    "partial": "部分关联信号加载失败。",
     "title": "监控信号证据",
     "availability": "信号可用性",
     "window": "调查窗口：{{start}} – {{end}} · {{timeZone}}",

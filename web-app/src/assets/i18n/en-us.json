@@ -2844,6 +2844,8 @@
     }
   },
   "monitorSignals": {
+    "queryError": "Could not load alerts and related signals",
+    "partial": "Some related signals could not be loaded.",
     "title": "Monitor signal evidence",
     "availability": "Signal availability",
     "window": "Investigation window: {{start}} – {{end}} · {{timeZone}}",

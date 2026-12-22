@@ -2844,6 +2844,8 @@
     }
   },
   "monitorSignals": {
+    "queryError": "アラートと関連シグナルの取得に失敗しました",
+    "partial": "関連シグナルの一部を読み込めませんでした。",
     "title": "モニターシグナルの証拠",
     "availability": "シグナルの可用性",
     "window": "調査ウィンドウ：{{start}} – {{end}} · {{timeZone}}",

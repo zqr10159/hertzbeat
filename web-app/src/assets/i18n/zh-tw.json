@@ -2844,6 +2844,8 @@
     }
   },
   "monitorSignals": {
+    "queryError": "警示與關聯訊號查詢失敗",
+    "partial": "部分關聯訊號載入失敗。",
     "title": "監控訊號證據",
     "availability": "訊號可用性",
     "window": "調查視窗：{{start}} – {{end}} · {{timeZone}}",

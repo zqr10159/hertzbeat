@@ -192,6 +192,7 @@ export type MonitorMetricWorkbenchController = {
     retryCatalog: () => void;
     retryFavorites: () => void;
     refreshHistoryChart: (metricKey: string) => void;
+    retryInvestigation: () => void;
     openInvestigationSignal: (signal: SignalKind) => void;
     loadMoreHistoryCharts: () => void;
     refresh: () => void;

@@ -61,6 +61,7 @@ type MonitorMetricWorkbenchResultInput = {
   retryCatalog: MonitorMetricWorkbenchController['actions']['retryCatalog'];
   refreshHistoryChart: MonitorMetricWorkbenchController['actions']['refreshHistoryChart'];
   loadMoreHistoryCharts: MonitorMetricWorkbenchController['actions']['loadMoreHistoryCharts'];
+  retryInvestigation: MonitorMetricWorkbenchController['actions']['retryInvestigation'];
   openInvestigationSignal: MonitorMetricWorkbenchController['actions']['openInvestigationSignal'];
   refresh: () => void;
 };
@@ -114,6 +115,7 @@ function buildWorkbenchActions(input: MonitorMetricWorkbenchResultInput): Monito
     retryFavorites: input.retryFavorites,
     refreshHistoryChart: input.refreshHistoryChart,
     loadMoreHistoryCharts: input.loadMoreHistoryCharts,
+    retryInvestigation: input.retryInvestigation,
     openInvestigationSignal: input.openInvestigationSignal,
     refresh: input.refresh,
     layout: input.layoutActions

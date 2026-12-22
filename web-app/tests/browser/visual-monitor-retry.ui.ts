@@ -155,3 +155,82 @@ for (const width of [1331, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   });
 }
+
+for (const width of [1331, 390]) {
+  test(
+    'retry preserves native metrics across unavailable and partial signal evidence at ' + width,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 901 });
+      await prepareVisualPage(page, 'monitor-detail', 'en-US');
+      const windows: string[] = [];
+      const groups: string[] = [];
+      page.on('request', request => {
+        const path = new URL(request.url()).pathname;
+        if (path.startsWith('/api/monitor/7/metrics/')) groups.push(path);
+      });
+      await page.route('**/api/monitor/7/investigation?*', route => {
+        const { search, searchParams } = new URL(route.request().url());
+        windows.push(search);
+        if (windows.length === 1) return route.fulfill({ status: 503, json: { code: 15, data: null } });
+        return route.fulfill({
+          json: {
+            code: 0,
+            data: {
+              monitorId: 7,
+              window: { start: Number(searchParams.get('start')), end: Number(searchParams.get('end')) },
+              collection: { state: 'empty', source: 'greptime_collection_events', event: null },
+              alerts: {
+                state: 'ready',
+                source: 'current_alerts',
+                scope: 'current',
+                activeCount: 1,
+                previews: [
+                  {
+                    id: 9,
+                    status: 'firing',
+                    severity: null,
+                    summary: 'Connection failed on upstream ' + 'checkout-'.repeat(10),
+                    activeAt: null
+                  }
+                ]
+              },
+              binding: { state: windows.length === 2 ? 'unavailable' : 'empty', identity: null }
+            },
+            msg: null
+          }
+        });
+      });
+      await page.goto('/monitors/7?metric=summary.responseTime&history=30m');
+      const main = page.getByRole('main');
+      const group = main.locator('[data-monitor-group=summary]');
+      const other = main.locator('[data-monitor-group=network]');
+      await expect(group).toContainText('27');
+      await expect(other).toContainText('27');
+      const search = main.getByRole('searchbox', { name: 'Search metrics' });
+      await search.fill('summary');
+      const missing = main.getByText('This monitor is not bound to an Entity.');
+      const retry = main.getByRole('button', { name: 'Retry', exact: true });
+      await expect(main.getByText('Could not load alerts and related signals')).toBeVisible();
+      await expect(missing).toHaveCount(0);
+      await retry.press('Enter');
+      const alert = main.getByRole('region', { name: 'Current Alerts' });
+      await expect(alert).toContainText('Connection failed');
+      await expect(main.getByText('Some related signals could not be loaded.')).toBeVisible();
+      await expect(missing).toHaveCount(0);
+      await expect(search).toHaveValue('summary');
+      await retry.press('Enter');
+      await expect(missing).toBeVisible();
+      await expect(retry).toHaveCount(0);
+      await expect(search).toHaveValue('summary');
+      await expect(group).toContainText('27');
+      await expect(other).toHaveCount(0);
+      const alertBox = await alert.boundingBox(),
+        searchBox = await search.boundingBox();
+      expect(alertBox!.y + alertBox!.height).toBeLessThanOrEqual(searchBox!.y);
+      expect(windows).toHaveLength(3);
+      expect(new Set(windows).size).toBe(1);
+      expect(groups).toHaveLength(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    }
+  );
+}

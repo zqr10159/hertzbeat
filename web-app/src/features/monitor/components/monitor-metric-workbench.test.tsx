@@ -715,6 +715,7 @@ function controller(
       retryCatalog: vi.fn(),
       retryFavorites: vi.fn(),
       refreshHistoryChart: vi.fn(),
+      retryInvestigation: vi.fn(),
       openInvestigationSignal: vi.fn(),
       loadMoreHistoryCharts: vi.fn(),
       refresh: vi.fn(),
