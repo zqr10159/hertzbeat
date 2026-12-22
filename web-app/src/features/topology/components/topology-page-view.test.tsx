@@ -73,6 +73,21 @@ describe('TopologyPageView evidence', () => {
     vi.unstubAllGlobals();
   });
 
+  it('keeps the active time trigger mounted as evidence arrives or disappears', () => {
+    const state: TopologyPageViewProps['state'] = {
+      ...baseState,
+      fixedMapWindow: true,
+      query: { depth: 1, sourceKind: serviceCallSource, window: { from: 1000, to: 5000 }, timeZone: 'UTC' }
+    };
+    const { rerender } = render(renderContent({ state: { ...state, evidence: { kind: 'loading' } } }));
+    const trigger = screen.getByRole('button', { name: /Investigation time range/ });
+    trigger.focus();
+    rerender(renderContent({ state }));
+    expect(trigger).toHaveFocus();
+    rerender(renderContent({ state: { ...state, evidence: { kind: 'empty', scope: 'global', presentation } } }));
+    expect(trigger).toHaveFocus();
+  });
+
   it.each(['loading', 'empty', 'permission', 'unavailable', 'contract', 'error'] as const)(
     'renders %s as distinct non-ready evidence',
     kind => {

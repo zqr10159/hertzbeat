@@ -21,7 +21,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 
 import { readNavigationCollapsed, persistNavigationCollapsed } from '@/core/runtime-preferences';
 import { applicationRoutePaths, entityRoutePaths } from '@/shared/navigation/app-paths';
-import { hasLocalTimeControls } from './shell-time-ownership';
+import { fixedMapTime, hasLocalTimeControls } from './shell-time-ownership';
 import { ShellInvestigationProvider } from '@/shared/investigation';
 import { QueryContextProvider } from '@/shared/query-context';
 import { GlobalTimeProvider, RouteTimeProvider, hasExactTimeWindowFields, type TimeOwnership } from '@/shared/time';
@@ -61,14 +61,15 @@ function RouteOwnedShell() {
     resource?.name === 'entities' &&
     action === 'show' &&
     hasExactTimeWindowFields(new URLSearchParams(location.search));
-  const policy: TimeOwnership = entityEvidence
-    ? 'route_owned'
-    : resolveShellTimePolicy(readShellResourceMeta(resource?.meta?.shell), action);
+  const policy: TimeOwnership =
+    entityEvidence || fixedMapTime(location.pathname, location.search)
+      ? 'route_owned'
+      : resolveShellTimePolicy(readShellResourceMeta(resource?.meta?.shell), action);
   return (
     <RouteTimeProvider
       key={`${location.pathname}:${policy}`}
       policy={policy}
-      canonicalizeInvalidExact={!entityEvidence && !hasLocalTimeControls(location.pathname)}
+      canonicalizeInvalidExact={!entityEvidence && !hasLocalTimeControls(location.pathname, location.search)}
     >
       <ShellInvestigationProvider>
         <ShellQuickGraph>

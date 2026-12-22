@@ -71,7 +71,7 @@ export function useShellHeaderActionController(location?: { pathname: string; se
 
   return {
     sharedTime,
-    showTimeControl: !hasLocalTimeControls(location?.pathname ?? ''),
+    showTimeControl: !hasLocalTimeControls(location?.pathname ?? '', location?.search),
     theme,
     fullscreen: fullscreen.state,
     loggingOut,

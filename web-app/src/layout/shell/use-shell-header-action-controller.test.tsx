@@ -121,6 +121,18 @@ describe('useShellHeaderActionController', () => {
     expect(result.current.showTimeControl).toBe(true);
   });
 
+  it('uses a fixed service call window only on the scoped map', () => {
+    const pathname = '/topology';
+    const { result, rerender } = renderHook(location => useShellHeaderActionController(location), {
+      initialProps: { pathname, search: '?sourceKind=otlp-trace-call&start=1000&end=2000&timeZone=Asia%2FSeoul' }
+    });
+    expect(result.current.showTimeControl).toBe(false);
+    rerender({ pathname, search: '?sourceKind=otlp-trace-call' });
+    expect(result.current.showTimeControl).toBe(true);
+    rerender({ pathname, search: '?sourceKind=entity-relation&start=1000&end=2000' });
+    expect(result.current.showTimeControl).toBe(true);
+  });
+
   it('coordinates theme, explicit language selection, and route actions', async () => {
     const { result } = renderHook(() => useShellHeaderActionController());
 

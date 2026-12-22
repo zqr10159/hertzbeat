@@ -16,7 +16,12 @@
  */
 
 import { skipToken, useQuery } from '@tanstack/react-query';
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { useCallback } from 'react';
+import { useNavigate, useSearchParams, type SetURLSearchParams } from 'react-router-dom';
+import { hasFixedServiceMapWindow } from '@/shared/navigation/service-map-history';
+import { useCatalogLocation } from '@/shared/navigation/use-catalog-location';
+import { useOwnsLocation } from '@/shared/navigation/active-location-key';
+import { directoryFromMap } from '../navigation/service-directory-navigation';
 
 import { useSession } from '@/core/auth/session-context';
 import { applicationRoutePaths, entityRoutePaths } from '@/shared/navigation/app-paths';
@@ -42,11 +47,23 @@ import { useTopologyInteraction } from './use-topology-interaction';
 
 const invalidQueryKey = ['topology', 'invalid'] as const;
 
+function useTopologyRoute() {
+  const location = useCatalogLocation();
+  const ownsLocation = useOwnsLocation();
+  const [params, writeParams] = useSearchParams();
+  const setParams = useCallback<SetURLSearchParams>(
+    (next, options) => {
+      if (ownsLocation()) writeParams(next, { ...options, state: location.state });
+    },
+    [writeParams, ownsLocation, location.state]
+  );
+  return { location, params, setParams };
+}
+
 export function useTopologyPageController(options: ControllerOptions = {}): TopologyPageController {
   const navigate = useNavigate();
   const { viewer, canSaveDashboard } = useTopologyViewer();
-  const location = useLocation();
-  const [params, setParams] = useSearchParams();
+  const { location, params, setParams } = useTopologyRoute();
   const request = useTopologyRequest(params, options, viewer);
   const semanticScope = request?.semanticScope ?? 'invalid';
   const result = useQuery({
@@ -62,6 +79,9 @@ export function useTopologyPageController(options: ControllerOptions = {}): Topo
   return {
     state: {
       ...topologyPageState(request?.query, presentation, interaction.interaction, result.isFetching, failure),
+      fixedMapWindow: hasFixedServiceMapWindow(params),
+      directory:
+        request && directoryFromMap(request.query, interaction.interaction.selected, location.state?.serviceListSearch),
       canSaveDashboard
     },
     actions: {
@@ -76,7 +96,11 @@ export function useTopologyPageController(options: ControllerOptions = {}): Topo
       },
       changeScope: (patch: TopologyScopePatch) => {
         const focus = withSelectedCenter(patch, interaction.interaction, presentation);
-        const selection = focus.centerNodeId ? { kind: 'node' as const, nodeId: focus.centerNodeId } : undefined;
+        const selection = focus.centerNodeId
+          ? { kind: 'node' as const, nodeId: focus.centerNodeId }
+          : focus.window
+            ? routeSelection.selection
+            : undefined;
         updateRouteQuery(params, setParams, query => changeTopologyScope(query, focus), selection);
       },
       changePage: (pageIndex: number, pageSize: number) => {

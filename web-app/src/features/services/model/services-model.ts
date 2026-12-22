@@ -55,6 +55,7 @@ export type ServicesViewModel = {
     traces: string;
     logs: string;
     metrics: string;
+    map?: { to: string; state: { serviceListSearch: string } } | undefined;
     endpoints?: string | undefined;
     deployments?: string | undefined;
     entity?: string | undefined;

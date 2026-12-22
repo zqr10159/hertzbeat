@@ -16,8 +16,10 @@
  */
 
 import { useEffect } from 'react';
+import { mapFromDirectory } from '@/features/topology/navigation';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useCatalogLocation } from '@/shared/navigation/use-catalog-location';
+import { useOwnsLocation } from '@/shared/navigation/active-location-key';
 import {
   buildServicesPath,
   parseServicesQuery,
@@ -41,7 +43,7 @@ import {
 import { useServiceQueries } from './use-service-queries';
 
 export function useServicesController(): { state: ServicesViewModel; actions: ServicesActions } {
-  const { params, query, time, update, open, navigate } = useDirectoryRoute();
+  const { params, query, time, update, open, navigate, map } = useDirectoryRoute();
   const window = servicesExactWindow(query);
   const draft = useQueryDraft<ServicesViewModel['draft']>(params.toString(), {
     search: query.search ?? '',
@@ -52,7 +54,7 @@ export function useServicesController(): { state: ServicesViewModel; actions: Se
     time.refreshRevision
   );
   const signalSource = withSignalIdentity(query, red.error ? undefined : red.data?.identity);
-  const paths = servicePaths(signalSource, enabled);
+  const paths = { ...servicePaths(signalSource, enabled), map };
   return {
     state: {
       query,
@@ -92,13 +94,14 @@ function useDirectoryRoute() {
   const time = useSharedTime();
   const navigate = useNavigate();
   const { state } = useCatalogLocation();
+  const ownsLocation = useOwnsLocation();
   const query = withInitialWindow(parseServicesQuery(params), time.window);
   const canonical = buildServicesPath(query);
   useEffect(() => {
-    if (!params.has('start') && !params.has('end') && time.window) {
+    if (!params.has('start') && !params.has('end') && time.window && ownsLocation()) {
       setParams(canonical.split('?')[1] ?? '', { replace: true, state });
     }
-  }, [canonical, params, setParams, state, time.window]);
+  }, [canonical, params, setParams, state, time.window, ownsLocation]);
 
   const update = (next: ServicesQuery) => {
     const changed =
@@ -115,7 +118,7 @@ function useDirectoryRoute() {
         : undefined;
     void navigate(path, { state: origin });
   };
-  return { params, query, time, update, open, navigate };
+  return { params, query, time, update, open, navigate, map: mapFromDirectory(query, state?.serviceMapSearch) };
 }
 
 function withInitialWindow(source: ServicesQuery, window: { from: number; to: number } | undefined): ServicesQuery {

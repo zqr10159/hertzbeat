@@ -36,10 +36,11 @@ function resolveTopologySelection(params: URLSearchParams) {
 export function useRouteSelection(params: URLSearchParams, setParams: ReturnType<typeof useSearchParams>[1]) {
   const routeSelection = resolveTopologySelection(params);
   const updateSelection = useCallback(
-    (selection: TopologyInteraction['selected']) => {
+    (selection: TopologyInteraction['selected'], origin: 'gesture' | 'reconcile') => {
       try {
         const queryParams = writeTopologyQuery(parseTopologyQuery(params));
-        setParams(writeTopologySelection(queryParams, selection), { replace: true });
+        // A second gesture can follow the link back to the directory before a deferred render.
+        setParams(writeTopologySelection(queryParams, selection), { replace: true, flushSync: origin === 'gesture' });
       } catch {
         // Invalid query evidence stays visible; selection cannot repair its request scope.
       }
@@ -48,7 +49,7 @@ export function useRouteSelection(params: URLSearchParams, setParams: ReturnType
   );
   useEffect(() => {
     if (routeSelection.valid) return;
-    updateSelection({ kind: 'none' });
+    updateSelection({ kind: 'none' }, 'reconcile');
   }, [routeSelection.valid, updateSelection]);
 
   return { routeSelection, updateSelection };

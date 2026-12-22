@@ -16,6 +16,7 @@
  */
 
 import { Button, Segmented, Space } from 'antd';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { OperationalPage, OperationalPageHeader } from '@/shared/operational-page';
 import { useServiceTableLayout } from './use-service-table-layout';
@@ -131,6 +132,7 @@ function ServiceViewSwitch({ state, actions }: ServicesViewProps) {
         }))}
         onChange={view => actions.directoryQuery({ view, sort: undefined, order: undefined })}
       />
+      {state.paths.map && <Link {...state.paths.map}>{t('signalDashboard.kinds.HertzBeatServiceMap')}</Link>}
     </div>
   );
 }

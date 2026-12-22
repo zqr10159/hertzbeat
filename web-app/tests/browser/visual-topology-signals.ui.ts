@@ -15,8 +15,8 @@
  * limitations under the License.
  */
 
-import { expect, test, type Page } from '@playwright/test';
-import { serviceGraph } from './visual-service-map-fixture';
+import { expect, test } from '@playwright/test';
+import { installMap, serviceGraph } from './visual-service-map-fixture';
 import { prepareVisualPage } from './visual-page';
 
 test('the selected service opens each signal and returns to the same node', async ({ page }) => {
@@ -120,17 +120,3 @@ test('distinguishes service health, namespaced calls and their raw signal scope'
     serviceNamespace: 'blue'
   });
 });
-
-async function installMap(page: Page, graph: ReturnType<typeof serviceGraph>, services: unknown[] = []) {
-  const responses = new Map<string, unknown>([
-    ['/api/topology', graph],
-    ['/api/topology/relations', { graph, sampleTimes: {}, nextCursor: null }],
-    ['/api/entities/services/observations/map', { services, partial: false }],
-    ['/api/entities/services/observations/map/profiles', { services, partial: false }]
-  ]);
-  await page.route(
-    url => responses.has(url.pathname),
-    route =>
-      route.fulfill({ json: { code: 0, data: responses.get(new URL(route.request().url()).pathname), msg: null } })
-  );
-}

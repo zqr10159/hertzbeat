@@ -258,6 +258,23 @@ describe('topology page route-owned inspector selection', () => {
   });
   afterEach(cleanup);
 
+  it('commits a selected node to the directory link before the next gesture', async () => {
+    const view = renderController(
+      '/topology?sourceKind=otlp-trace-call&start=1796637600000&end=1796639400000&timeZone=UTC'
+    );
+    await waitFor(() => expect(view.current().state.evidence.kind).toBe('ready'));
+    const savedNode = () => new URLSearchParams(view.current().state.directory?.state.serviceMapSearch).get('nodeId');
+    expect(view.current().state.directory).toBeDefined();
+    act(() => {
+      view.current().actions.selectNode('2');
+      expect(savedNode()).toBe('2');
+    });
+    act(() => {
+      view.current().actions.clearSelection();
+      expect(savedNode()).toBeNull();
+    });
+  });
+
   it('writes row drilldown to the URL while keeping hover local', async () => {
     const view = renderController('/topology?depth=1');
     await waitFor(() => expect(view.current().state.evidence.kind).toBe('ready'));
