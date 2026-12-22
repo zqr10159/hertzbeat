@@ -47,7 +47,11 @@ function monitorHistoryInput(input: MonitorHistoryChartRenderInput): TimeSeriesC
   const names = monitorHistoryLegends(input.series);
   return {
     ...input,
-    series: input.series.map((line, index) => ({ ...line, name: names[index]! })),
+    series: input.series.map((line, index) => ({
+      ...line,
+      name: names[index]!,
+      points: [...line.points].sort(([a], [b]) => a - b)
+    })),
     presentation: 'monitor-history'
   };
 }

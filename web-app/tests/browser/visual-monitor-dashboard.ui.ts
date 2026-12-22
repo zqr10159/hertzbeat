@@ -102,6 +102,22 @@ test('the first dashboard sample uses the exact history window for every selecte
   await expect(description).toBeHidden();
   await expect(main.getByRole('heading', { name: 'Network readings' })).toBeVisible();
   await expect(main.getByRole('img', { name: /Network \/ (Received|Sent)/u })).toHaveCount(2);
+  const samples = panels.locator('time');
+  await expect(samples).toHaveCount(2);
+  for (const width of [1331, 390]) {
+    await resize(page, width);
+    for (const panel of await panels.locator('[data-panel-id]').all()) {
+      const sample = panel.locator('time');
+      await expect(sample).toHaveAttribute('datetime', new Date(Number(end) - 30000).toISOString());
+      await expect(panel.getByText('42 B', { exact: true })).toBeVisible();
+      const chart = panel.getByRole('img', { name: /Network \/ (Received|Sent)/u });
+      await expect(chart).toBeVisible();
+      const [textBox, chartBox] = await Promise.all([rect(sample), rect(chart)]);
+      expect(chartBox.y).toBeGreaterThanOrEqual(textBox.y + textBox.height - 1);
+      expect(chartBox.height).toBeGreaterThan(45);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  }
   await expect.poll(() => new Set(calls.map(q => q.get('field'))).size).toBe(2);
   for (const q of calls) {
     expect(['received', 'sent']).toContain(q.get('field'));

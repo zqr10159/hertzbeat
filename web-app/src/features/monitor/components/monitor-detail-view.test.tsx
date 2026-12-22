@@ -75,6 +75,15 @@ describe('MonitorDetailView', () => {
     expect(screen.queryByRole('button', { name: i18n.t('common.retry') })).not.toBeInTheDocument();
   });
 
+  it('shows status in the compact header and never repeats a matching endpoint', () => {
+    renderView({ ...ready, detail: { ...ready.detail, monitor: { ...ready.detail.monitor, instance: 'checkout' } } });
+    const header = document.querySelector('[data-hb-operational-page-header]') as HTMLElement;
+    expect(header.closest('[data-hb-operational-page]')).toHaveAttribute('data-inset', 'compact');
+    expect(within(header).getAllByText('checkout')).toHaveLength(1);
+    expect(header).toHaveTextContent(i18n.t('monitor.status.available'));
+    expect(header).toHaveTextContent('website');
+  });
+
   it('renders strict ready evidence and passes embedded metrics through', () => {
     renderView(ready);
     expect(document.querySelector('[data-hb-operational-page][data-mode="workspace"]')).toBeInTheDocument();

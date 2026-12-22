@@ -36,6 +36,10 @@ for (const width of [1331, 390]) {
       await route.fallback();
     });
     await page.goto('/monitors/7?history=30m&returnTo=%2Fmonitors%3Fsearch%3Dcheckout');
+    const header = page.locator('[data-hb-operational-page-header]');
+    await expect(header.getByText('Available', { exact: true })).toBeVisible();
+    await expect(header.getByRole('heading', { name: 'Example', exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
     const retry = page.getByRole('button', { name: 'Retry', exact: true });
     await expect(retry).toBeVisible();
     expect([summary, network, catalog]).toEqual([0, 0, 1]);
@@ -70,4 +74,33 @@ test('cancel monitor edit returns to the original search without sending a write
   await page.getByRole('button', { name: 'Cancel', exact: true }).first().press('Enter');
   await expect(page).toHaveURL(url => url.pathname === '/monitors' && url.searchParams.get('search') === 'checkout');
   expect(writes).toEqual([]);
+});
+
+test('a non-admin session cannot open monitoring details or reach metric operations', async ({ page }) => {
+  await prepareVisualPage(page, 'monitor-detail', 'en-US');
+  const requests: string[] = [];
+  const readSession = page.waitForResponse(response => new URL(response.url()).pathname === '/api/ui/session');
+  await page.route(/\/api\/ui\/session(?:\/refresh)?(?:\?|$)/u, route =>
+    route.fulfill({
+      json: {
+        code: 0,
+        data: {
+          authenticated: true,
+          username: 'reader',
+          roles: ['guest'],
+          workspaceId: 'default',
+          expiresAt: null
+        },
+        msg: null
+      }
+    })
+  );
+  page.on('request', request => {
+    if (/^\/api\/(?:monitor|metrics)(?:\/|$)/u.test(new URL(request.url()).pathname)) requests.push(request.method());
+  });
+  await page.goto('/monitors/7');
+  expect(await (await readSession).json()).toMatchObject({ data: { roles: ['guest'] } });
+  await expect(page).toHaveURL(/\/passport\/login(?:\?|$)/u);
+  await expect(page.locator('[data-monitor-group]')).toHaveCount(0);
+  expect(requests).toEqual([]);
 });

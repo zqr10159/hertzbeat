@@ -18,9 +18,10 @@
 import { DashboardConfiguredResults } from './dashboard-configured-results';
 import { selectableDashboardTable } from '../model/dashboard-table-display';
 import { DashboardLogAnalysis } from './dashboard-log-analysis';
+import { DashboardMonitorSamples } from './dashboard-monitor-samples';
 import { DashboardPanelActions } from './dashboard-panel-actions';
 import { useTranslation } from 'react-i18next';
-import { dashboardLogDisplay, dashboardTraceDisplay } from '../model/dashboard-table-display';
+import { dashboardLogDisplay, dashboardTraceDisplay, dashboardTracePalette } from '../model/dashboard-table-display';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { DashboardTraceAnalytics } from './dashboard-trace-analytics';
 import { DashboardMetricPanel } from './dashboard-metric-panel';
@@ -113,7 +114,12 @@ function QueryPanelRuntime(props: DashboardPanelRuntimeProps) {
   else if (resolution.state === 'invalid') content = state(props.messages.failures['perses.query.invalid'], true);
   else if (result.isError) content = state(props.messages.failures[panelFailureKey(resolution, result.error)], true);
   else if (result.isFetching || !result.data) content = state(props.messages.loading);
-  else content = <ResolvedDashboardPanel props={props} result={result.data} runtimeIdentity={runtimeIdentity} />;
+  else
+    content = (
+      <DashboardMonitorSamples result={result.data} plugin={props.panel.spec.plugin} timeZone={props.timeZone}>
+        <ResolvedDashboardPanel props={props} result={result.data} runtimeIdentity={runtimeIdentity} />
+      </DashboardMonitorSamples>
+    );
   return (
     <>
       {props.actions && panelActionsEnabled(props, resolution.state) && (
@@ -148,15 +154,13 @@ function panelActionsEnabled(props: DashboardPanelRuntimeProps, resolution: stri
   return resolution === 'ready' && (props.enabled || props.actions?.cancelled);
 }
 
-function ResolvedDashboardPanel({
-  props,
-  result,
-  runtimeIdentity
-}: {
+type ResolvedProps = {
   props: DashboardPanelRuntimeProps;
-  result: NonNullable<ReturnType<typeof useDashboardPanelQuery>['result']['data']>;
+  result: PanelResult;
   runtimeIdentity: string;
-}) {
+};
+
+function ResolvedDashboardPanel({ props, result: data, runtimeIdentity }: ResolvedProps) {
   const { t } = useTranslation();
   const title = props.panel.spec.display.name;
   const common = {
@@ -167,7 +171,6 @@ function ResolvedDashboardPanel({
     runtimeIdentity,
     variant: 'fill' as const
   };
-  const data = result;
   const plugin = props.panel.spec.plugin;
   if (usesPluginSnapshot(plugin, data))
     return <DashboardConfiguredResults props={props} results={[data, ...data.additional]} />;
@@ -203,7 +206,14 @@ function ResolvedDashboardPanel({
       />
     );
   if (data.kind === 'trace-spans' || data.kind === 'trace-groups')
-    return <DashboardTraceAnalytics {...data} display={dashboardTraceDisplay(plugin)} timeZone={props.timeZone} />;
+    return (
+      <DashboardTraceAnalytics
+        {...data}
+        display={dashboardTraceDisplay(plugin)}
+        timeZone={props.timeZone}
+        paletteMode={dashboardTracePalette(plugin)}
+      />
+    );
   return <HertzBeatTracingGanttChartResult {...common} query={data.query} outcome={data.outcome} />;
 }
 

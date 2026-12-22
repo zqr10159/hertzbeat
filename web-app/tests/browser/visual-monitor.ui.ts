@@ -18,7 +18,7 @@
 import { expect, test, type Route } from '@playwright/test';
 import { installMonitorHistory } from './production-operational-fixtures';
 import { expectReachable, rect, resize, responseGate } from './visual-interactions';
-import { openVisualPage, settleVisualPage } from './visual-page';
+import { openVisualPage, prepareVisualPage, settleVisualPage } from './visual-page';
 import { focusIssues } from './visual-focus';
 import { checkActionSurface, checkFieldHints, checkLegibility } from './visual-styles';
 import tokens from '../../src/shared/theme/visual-tokens.json' with { type: 'json' };
@@ -171,3 +171,35 @@ for (const theme of ['default', 'dark'] as const) {
     }
   });
 }
+
+test('clearing a field keeps the other monitor filter draft separate from the active query', async ({ page }) => {
+  await prepareVisualPage(page, 'monitors', 'zh-CN');
+  const reads: URLSearchParams[] = [];
+  await page.route(endpoint, route => {
+    reads.push(new URL(route.request().url()).searchParams);
+    return sendPage(route, [monitor(7)]);
+  });
+  await page.goto('/monitors?search=checkout&app=website&status=1&labels=env%3Ademo&sort=name&order=asc&pageSize=20');
+  const bar = page.getByRole('search');
+  const fields = bar.getByRole('textbox');
+  await expect(page.locator('tr[data-row-key="7"]')).toBeVisible();
+  await expect(fields.first()).toHaveValue('checkout');
+  await fields.last().fill('env:pending');
+  const clear = (i: number) =>
+    bar
+      .locator('.ant-input-affix-wrapper')
+      .filter({ has: page.getByRole('textbox') })
+      .nth(i)
+      .locator('.ant-input-clear-icon')
+      .click();
+  await clear(0);
+  await expect(fields.first()).toHaveValue('');
+  await expect(fields.last()).toHaveValue('env:pending');
+  await expect(page).toHaveURL(url => !url.searchParams.has('search') && url.searchParams.get('labels') === 'env:demo');
+  await expect.poll(() => reads.length).toBe(2);
+  await clear(1);
+  await expect(page).toHaveURL(url => !url.searchParams.has('labels') && url.searchParams.get('sort') === 'name');
+  await expect.poll(() => reads.length).toBe(3);
+  expect(reads.some(q => q.toString().includes('pending'))).toBe(false);
+  for (const url of reads) expect(url.get('app')).toBe('website');
+});

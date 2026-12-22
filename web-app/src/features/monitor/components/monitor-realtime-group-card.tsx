@@ -41,7 +41,11 @@ export function RealtimeGroupCard({
 }) {
   return (
     <article className={styles.realtimeGroup} data-monitor-group={group.group}>
-      <RealtimeGroupHeader group={group} labels={state.metricLabels} onToggle={onToggleGroup} />
+      <RealtimeGroupHeader
+        group={group}
+        labels={state.metricLabels}
+        onToggle={state.readOnly ? undefined : onToggleGroup}
+      />
       {collapsed ? null : (
         <RealtimeGroupBody retry={retry} group={group} state={state} onSelectMetric={onSelectMetric} />
       )}
@@ -56,7 +60,7 @@ function RealtimeGroupHeader({
 }: {
   group: MonitorMetricWorkbenchController['state']['realtimeGroups'][number];
   labels: MonitorMetricLabels | undefined;
-  onToggle: MonitorMetricWorkbenchController['actions']['toggleRealtimeFavorite'];
+  onToggle: MonitorMetricWorkbenchController['actions']['toggleRealtimeFavorite'] | undefined;
 }) {
   const { t } = useTranslation();
   return (
@@ -67,7 +71,7 @@ function RealtimeGroupHeader({
       </div>
       <div className={styles.realtimeGroupActions}>
         <span>{t('monitorMetrics.itemCount', { count: group.result.rows.length })}</span>
-        <RealtimeFavoriteButton group={group} onToggle={onToggle} />
+        {onToggle && <RealtimeFavoriteButton group={group} onToggle={onToggle} />}
       </div>
     </header>
   );

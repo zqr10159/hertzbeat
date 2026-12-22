@@ -76,6 +76,37 @@ function chartOption(input: MonitorHistoryChartRenderInput) {
 }
 
 describe('monitor history chart runtime', () => {
+  it('keeps sparse source samples inside the applied window and sorts copies only', () => {
+    const series = [
+      {
+        name: 'host-a',
+        points: [
+          [1589, 22],
+          [571, 19]
+        ] as [number, number][]
+      }
+    ];
+    const option = chartOption({ title: 'Response time', unit: 'ms', timeWindow: { from: 100, to: 2100 }, series });
+    expect(option.xAxis).toMatchObject({ min: 100, max: 2100 });
+    expect(option.yAxis).toMatchObject({ name: 'ms' });
+    expect(option.series[0]).toMatchObject({
+      data: [
+        [571, 19],
+        [1589, 22]
+      ]
+    });
+    expect(series[0]!.points[0]).toEqual([1589, 22]);
+  });
+  it('preserves every aggregate, including a single observation', () => {
+    const series = ['Max', 'Min', 'Mean'].map((name, i) => ({
+      name,
+      points: [[1234, [30, 10, 18][i]!]] as [number, number][]
+    }));
+    const option = chartOption({ title: 'Duration', series, timeWindow: { from: 100, to: 2100 } });
+    expect(option.xAxis).toMatchObject({ min: 100, max: 2100 });
+    expect(option.legend.show).toBe(true);
+    expect(option.series).toMatchObject(series.map(item => ({ name: item.name, data: item.points, showSymbol: true })));
+  });
   it('uses the verified Next.js sparse time-axis labels', () => {
     const timestamp = new Date(2026, 7, 3, 23, 4).getTime();
 
