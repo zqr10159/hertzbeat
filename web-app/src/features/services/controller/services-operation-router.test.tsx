@@ -24,6 +24,8 @@ import { parseServicesQuery } from '@/shared/navigation/services-path';
 import { parseExploreQuery } from '../../explore/model/explore-url-model';
 import { exploreHandoffState } from '../../explore/model/explore-query';
 import { buildSignalApiPath } from '../../explore/api/explore-api';
+import { loadEntityRedSignal } from '@/features/entity/queries';
+import { loadServiceDetail } from '../api/services-api';
 import { ServicesPage } from '../pages/services-page';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
@@ -154,6 +156,112 @@ it('navigates once from the operation button to a lazy Explore route and restore
     start: 1750000000000,
     end: 1750000060000
   });
+  router.dispose();
+});
+
+it.each([
+  ['metrics', 'openMetrics', 'incomplete'],
+  ['logs', 'openLogs', 'complete'],
+  ['traces', 'openTraces', 'ambiguous'],
+  ['traces', 'errorAction', 'incomplete']
+] as const)('keeps the registered %s investigation scoped with %s (%s identity)', async (signal, button, kind) => {
+  const identities = [
+    { identityType: 'otel_resource', identityKey: 'service.name', identityValue: 'checkout-api' },
+    { identityType: 'otel_resource', identityKey: 'service.namespace', identityValue: 'shop' },
+    { identityType: 'otel_resource', identityKey: 'deployment.environment.name', identityValue: 'prod' }
+  ];
+  if (kind === 'incomplete') identities.pop();
+  if (kind === 'ambiguous') identities.push({ ...identities[1]!, identityValue: 'other' });
+  vi.mocked(loadServiceDetail).mockResolvedValueOnce({
+    entity: { id: 7, type: 'service', name: 'catalog-7' },
+    identities,
+    relations: [],
+    monitorPreview: { items: [], total: 0, complete: true }
+  });
+  let ready = () => {};
+  const pending = new Promise<void>(resolve => {
+    ready = resolve;
+  });
+  vi.mocked(loadEntityRedSignal).mockImplementationOnce(async () => {
+    await pending;
+    return {
+      state: 'empty',
+      source: 'greptime_flow',
+      resolutionSeconds: 60,
+      window: { start: 1750000000000, end: 1750000060000 },
+      summary: null,
+      series: [],
+      identity: {
+        workspaceId: 'default',
+        entityId: '7',
+        entityType: 'service',
+        serviceName: 'checkout-api',
+        serviceNamespace: 'shop',
+        deploymentEnvironment: 'prod'
+      }
+    };
+  });
+  const router = createMemoryRouter(
+    [
+      {
+        path: '/observability/services',
+        element: (
+          <RouteTimeProvider policy="route_owned">
+            <ServicesPage />
+          </RouteTimeProvider>
+        )
+      },
+      { path: '/explore', element: <ExploreDestination /> }
+    ],
+    {
+      initialEntries: [
+        '/observability/services?view=registered&search=check&entityId=7&start=1750000000000&end=1750000060000&timeZone=UTC'
+      ]
+    }
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <GlobalTimeProvider>
+        <RouterProvider router={router} />
+      </GlobalTimeProvider>
+    </QueryClientProvider>
+  );
+  const errors = await screen.findByRole('button', { name: 'services.errorAction' });
+  const target = screen.getByRole('button', { name: 'services.' + button });
+  if (kind !== 'complete') {
+    for (const action of [
+      errors,
+      screen.getByRole('button', { name: 'GET /failure' }),
+      ...['openMetrics', 'openLogs', 'openTraces'].map(name => screen.getByRole('button', { name: 'services.' + name }))
+    ]) {
+      expect(action).toBeDisabled();
+    }
+    expect(screen.getByRole('button', { name: 'common.refresh' })).toBeEnabled();
+    act(() => ready());
+  }
+  await waitFor(() => expect(target).toBeEnabled());
+  fireEvent.click(target);
+  await waitFor(() => expect(router.state.location.pathname).toBe('/explore'));
+  const query = parseExploreQuery(new URLSearchParams(router.state.location.search));
+  const expected = {
+    entityId: '7',
+    serviceName: 'checkout-api',
+    serviceNamespace: 'shop',
+    environment: 'prod',
+    start: 1750000000000,
+    end: 1750000060000,
+    timeZone: 'UTC'
+  };
+  expect(query).toMatchObject({ signal, ...expected });
+  expect(parseServicesQuery(new URL(query.servicesReturnTo!, 'https://hertzbeat.local').searchParams)).toMatchObject({
+    ...expected,
+    view: 'registered',
+    search: 'check'
+  });
+  if (button === 'errorAction') expect(query).toMatchObject({ errorOnly: true, query: 'GET /failure' });
+  ready();
+  client.clear();
   router.dispose();
 });
 
