@@ -261,3 +261,26 @@ it('keeps an Explore link for each applied metric, with the original query lette
     expect(path.searchParams.get('end')).toBe(String(input.state.timeWindow!.to));
   }
 });
+
+it('renders a stored metric panel even when its complete plan exceeds the Explore URL limit', () => {
+  const input = props();
+  const next = structuredClone(document);
+  const panel = next.spec.panels.jvm!;
+  const metricFilter = `cluster = "${'x%'.repeat(500)}"`;
+  const queries = ['a', 'b', 'c', 'd'].map(refId => ({ refId, metric: 'queue', metricFilter, alias: refId }));
+  panel.spec.queries[0]!.spec.plugin.spec.query = {
+    signal: 'metrics',
+    queryKind: 'composition',
+    plan: { version: 1, queries, formulas: [] }
+  };
+  input.state.document = next;
+  input.state.preview = next;
+  render(
+    <I18nextProvider i18n={i18n}>
+      <SignalDashboardPanel {...input} panelId="jvm" select={vi.fn()} selected={undefined} />
+    </I18nextProvider>
+  );
+  expect(runtime('jvm').enabled).toBe(true);
+  expect(screen.queryByRole('link', { name: i18n.t('signalDashboard.openExplore') })).not.toBeInTheDocument();
+  expect(screen.getByTestId('jvm')).toHaveTextContent(metricFilter.slice(13, 100));
+});

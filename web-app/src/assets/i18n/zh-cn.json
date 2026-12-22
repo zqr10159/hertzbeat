@@ -1040,6 +1040,7 @@
     },
     "defaultSum": "求和（默认）",
     "defaultRaw": "原始样本（默认）",
+    "windowLimit": "最长 {{duration}}",
     "panelWindowDays": "请选择不超过 {{count}} 天的面板时间范围。",
     "identityGroupingHint": "聚合保留服务和实体身份；分组可追加标签。",
     "temporalWindowHint": "速率、增量和差值使用固定 5 分钟回看窗口；步长控制取点间隔。",

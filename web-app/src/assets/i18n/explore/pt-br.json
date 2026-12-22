@@ -587,6 +587,7 @@
       "states": "Um resultado vazio indica que não há evidências correspondentes no período: confira escopo, tempo e filtros. Uma falha indica que a consulta não foi concluída: examine o erro e tente novamente."
     },
     "timeControl": {
+      "invalidInterval": "Informe um início anterior ao fim e respeite o limite de tempo abaixo.",
       "limit": "Até 24 horas",
       "zone": "Fuso horário: {{zone}}",
       "apply": "Aplicar período",

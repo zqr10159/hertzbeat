@@ -587,6 +587,7 @@
       "states": "Empty means no matching evidence in this window: check the scope, time and filters. Failed means the query did not complete: inspect the error and retry."
     },
     "timeControl": {
+      "invalidInterval": "Enter a start before the end and stay within the time limit below.",
       "limit": "Up to 24 hours",
       "zone": "Time zone: {{zone}}",
       "apply": "Apply time",

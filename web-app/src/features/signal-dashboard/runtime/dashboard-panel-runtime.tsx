@@ -32,6 +32,8 @@ import {
   HertzBeatTracingGanttChartResult
 } from '@/platform/perses';
 import type { DashboardPanelRuntimeProps } from '../model/dashboard-panel-runtime-model';
+import { formatMetricWindowLimit, metricDayMs } from '@/shared/time/metric-calendar-range';
+import { dashboardPanelWindowLimit } from '../model/dashboard-panel-window';
 import { useDashboardPanelQuery } from './use-dashboard-panel-query';
 
 const EmbeddedServiceMap = lazy(async () => ({ default: (await import('@/features/topology')).EmbeddedServiceMap }));
@@ -41,6 +43,8 @@ const EmbeddedEndpointChart = lazy(async () => ({
 
 export function DashboardPanelRuntime(props: DashboardPanelRuntimeProps) {
   const plugin = props.panel.spec.plugin;
+  const maximum = exceededLimit(props);
+  if (maximum !== undefined) return <PanelWindowLimit maximum={maximum} />;
   if (plugin.kind === 'Markdown')
     return props.enabled ? (
       <DashboardConfiguredResults props={props} results={[]} />
@@ -75,6 +79,22 @@ export function DashboardPanelRuntime(props: DashboardPanelRuntimeProps) {
       )}
     </div>
   );
+}
+
+function exceededLimit({ enabled, panel, timeWindow }: DashboardPanelRuntimeProps) {
+  if (!enabled) return undefined;
+  const limit = dashboardPanelWindowLimit(panel);
+  return timeWindow.to - timeWindow.from > limit ? limit : undefined;
+}
+
+function PanelWindowLimit({ maximum }: { maximum: number }) {
+  const { t, i18n } = useTranslation();
+  const days = maximum / metricDayMs;
+  const label =
+    Number.isInteger(days) && days > 1
+      ? t('exploreMetric.panelWindowDays', { count: days })
+      : t('exploreMetric.windowLimit', { duration: formatMetricWindowLimit(maximum, i18n.language) });
+  return <p role="status">{label}</p>;
 }
 
 /** Query actions follow runtime state; the dashboard owns headings and the containing surface. */

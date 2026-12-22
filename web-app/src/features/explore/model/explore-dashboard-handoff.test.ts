@@ -469,6 +469,7 @@ describe('Trace panel population persistence', () => {
       traceView: encodeTraceView({
         ...DEFAULT_TRACE_VIEW,
         population: 'matched_spans',
+        spanPageSize: 73,
         mode,
         groupBy: 'operationName',
         density: 'comfortable'
@@ -477,6 +478,7 @@ describe('Trace panel population persistence', () => {
     const result = ready(query);
     expect(result.query).toMatchObject({
       queryKind: mode === 'groups' ? 'groups' : 'spans',
+      limit: mode === 'groups' ? 20 : 73,
       resourceFilter: query.resourceFilter,
       attributeFilter: query.attributeFilter,
       endExclusive: true

@@ -1040,6 +1040,7 @@
     },
     "defaultSum": "合計（既定）",
     "defaultRaw": "元のサンプル（既定）",
+    "windowLimit": "最大 {{duration}}",
     "panelWindowDays": "このパネルには {{count}} 日以内の期間を選択してください。",
     "identityGroupingHint": "集約でもサービスとエンティティを区別します。グループ化でラベルを追加できます。",
     "temporalWindowHint": "レート・増分・差分の参照期間は5分固定です。ステップは評価間隔です。",

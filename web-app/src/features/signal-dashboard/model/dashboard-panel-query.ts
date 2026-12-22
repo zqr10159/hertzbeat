@@ -166,8 +166,13 @@ export function buildDashboardPanelExploreLink(
   const set = (key: string, value: string | number | boolean | undefined) => {
     if (value !== undefined && value !== false) url.searchParams.set(key, String(value));
   };
-  for (const [key, value] of Object.entries(panelExploreFields(query))) set(key, value);
-  for (const [key, value] of Object.entries(panelDisplayFields(query, plugin))) set(key, value);
+  // A valid stored panel can exceed the size allowed for an Explore link.
+  try {
+    for (const [key, value] of Object.entries(panelExploreFields(query))) set(key, value);
+    for (const [key, value] of Object.entries(panelDisplayFields(query, plugin))) set(key, value);
+  } catch {
+    return { state: 'unsupported', reason: 'query' };
+  }
   set('dashboardReturnTo', dashboardReturnTo);
   return { state: 'ready', path: `${url.pathname}?${url.searchParams}` };
 }
@@ -239,6 +244,7 @@ function panelTraceView(
     ...(plugin ? dashboardTraceDisplay(plugin) : {}),
     mode: group ? 'groups' : 'list',
     population: group?.population ?? (query.queryKind === 'spans' ? 'matched_spans' : 'matched_traces'),
+    ...(query.queryKind === 'spans' && query.limit !== undefined && { spanPageSize: query.limit }),
     groupBy: group?.groupBy ?? 'serviceName'
   });
 }
