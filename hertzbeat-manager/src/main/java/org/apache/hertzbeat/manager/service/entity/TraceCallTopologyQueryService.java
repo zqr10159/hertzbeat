@@ -18,6 +18,7 @@
 package org.apache.hertzbeat.manager.service.entity;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -651,9 +652,14 @@ public class TraceCallTopologyQueryService {
                 defaultText(readText(row, "sample_trace_id"), readText(row, "trace_id")),
                 defaultText(readText(row, "sample_span_id"), readText(row, "span_id")),
                 defaultText(readText(row, "sample_span_name"), readText(row, "span_name")),
-                readText(row, "first_seen"),
-                readText(row, "last_seen"),
+                observationTime(row, "first_seen"),
+                observationTime(row, "last_seen"),
                 defaultText(readText(row, "sample_status_code"), readText(row, "span_status_code")));
+    }
+
+    private String observationTime(Map<String, Object> row, String field) {
+        Long nanos = readLong(row, field + "_ns");
+        return nanos == null ? readText(row, field) : Instant.ofEpochSecond(0L, nanos).toString();
     }
 
     private Double readDurationMs(Map<String, Object> row) {
