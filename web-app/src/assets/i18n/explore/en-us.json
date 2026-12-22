@@ -130,6 +130,9 @@
     "errorSpansOnly": "Error spans only",
     "errorTracesOnly": "Error traces only",
     "facets": {
+      "pending": "Pending filters",
+      "pendingClear": "Clear {{field}}",
+      "removePending": "Remove pending filter {{filter}}",
       "mode": "Facet match mode",
       "include": "Include",
       "exclude": "Exclude",

@@ -130,6 +130,9 @@
     "errorSpansOnly": "仅错误 Span",
     "errorTracesOnly": "仅错误链路",
     "facets": {
+      "pending": "待查询条件",
+      "pendingClear": "清除{{field}}",
+      "removePending": "移除待查询条件 {{filter}}",
       "mode": "分类匹配方式",
       "include": "包含",
       "exclude": "排除",

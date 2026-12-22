@@ -24,6 +24,7 @@ import type { LogSearchSuggestions } from '../model/explore-log-search-authoring
 import type { ExploreQuery, ExploreQueryPatch } from '../model/explore-model';
 import type { RecentLogSearchesViewModel } from '../model/explore-recent-log-searches';
 import type { ExploreSubmissionViewModel, LogExploreSubmissionDraft } from '../model/explore-submission-model';
+import { TracePendingFilters } from './trace-pending-filters';
 import { ExploreActiveFilters } from './explore-active-filters';
 import { ExploreLogOrderRecovery } from './explore-log-order-recovery';
 import { type LogQueryEditorMode } from './explore-log-query-builder';
@@ -83,6 +84,7 @@ export function ExploreQueryBar(props: Props) {
       </form>
       <ExploreLogOrderRecovery query={query} submission={submission} t={t} />
       {query.signal !== 'logs' && activeFilters}
+      {!traceRail.visible && <TracePendingFilters {...{ query, submission, queryRef, t }} />}
       {props.logAuthoring}
       {props.logTrend}
       <ExploreQueryBody

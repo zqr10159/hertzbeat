@@ -130,6 +130,9 @@
     "errorSpansOnly": "エラー Span のみ",
     "errorTracesOnly": "エラートレースのみ",
     "facets": {
+      "pending": "未適用のフィルター",
+      "pendingClear": "{{field}} をクリア",
+      "removePending": "未適用のフィルター {{filter}} を削除",
       "mode": "分類の一致モード",
       "include": "含める",
       "exclude": "除外",
