@@ -73,7 +73,7 @@ function MetricSplitChart({
   view,
   domain
 }: Props & { title: string; domain: { min: number; max: number } | undefined }) {
-  const result = createExploreMetricPersesResult(query, data, timeWindow, revision, series);
+  const result = createExploreMetricPersesResult(query, data, timeWindow, revision, series, t);
   return (
     <section className={styles.group}>
       <h4>{title}</h4>

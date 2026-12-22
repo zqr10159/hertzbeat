@@ -958,6 +958,16 @@
     "failed": "無法完成調查發現請求。"
   },
   "exploreMetric": {
+    "sampleSemantics": {
+      "cumulative": "累計值",
+      "increase": "5 分鐘增量",
+      "rate": "每秒速率（5 分鐘回看）",
+      "delta": "5 分鐘差值"
+    },
+    "units": {
+      "transactions": "筆",
+      "transactionsPerSecond": "筆/秒"
+    },
     "distribution": "分布",
     "histogram": "直方圖",
     "heatmap": "熱度圖",

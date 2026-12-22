@@ -958,6 +958,16 @@
     "failed": "Não foi possível concluir a solicitação do achado."
   },
   "exploreMetric": {
+    "sampleSemantics": {
+      "cumulative": "Acumulado",
+      "increase": "Aumento em 5 minutos",
+      "rate": "Por segundo nos últimos 5 minutos",
+      "delta": "Diferença em 5 minutos"
+    },
+    "units": {
+      "transactions": "transações",
+      "transactionsPerSecond": "transações/s"
+    },
     "distribution": "Distribuição",
     "histogram": "Histograma",
     "heatmap": "Mapa de calor",

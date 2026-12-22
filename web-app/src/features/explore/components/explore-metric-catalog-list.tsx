@@ -16,6 +16,7 @@
  */
 
 import { Tooltip } from 'antd';
+import { metricUnitLabel } from '../model/metric-sample-model';
 import type { TFunction } from 'i18next';
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 
@@ -64,7 +65,7 @@ function MetricChoice({ item, draftMetric, committedMetric, select, t }: Props &
     item.metadata?.state === 'available'
       ? t('explore.metricComposition.declaredMetadata', {
           type: item.metadata.declaredType ?? '—',
-          unit: item.metadata.declaredUnit ?? '—'
+          unit: metricUnitLabel(t, item.metadata.declaredUnit) ?? '—'
         })
       : undefined;
   const label = useRef<HTMLSpanElement>(null);

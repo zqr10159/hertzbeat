@@ -958,6 +958,16 @@
     "failed": "Could not complete the finding request."
   },
   "exploreMetric": {
+    "sampleSemantics": {
+      "cumulative": "Cumulative",
+      "increase": "5-minute increase",
+      "rate": "Per second over 5 minutes",
+      "delta": "5-minute difference"
+    },
+    "units": {
+      "transactions": "transactions",
+      "transactionsPerSecond": "transactions/s"
+    },
     "distribution": "Distribution",
     "histogram": "Histogram",
     "heatmap": "Heatmap",
