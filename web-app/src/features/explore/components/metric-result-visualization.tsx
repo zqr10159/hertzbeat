@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 
+import { useMemo } from 'react';
+import { metricSampleLabel, metricUnitLabel } from '../model/metric-sample-model';
 import type { TFunction } from 'i18next';
 import {
   NativeHistogramChart,
@@ -65,11 +67,12 @@ export function MetricResultVisualization({
   view: MetricView;
   result: ReturnType<typeof createExploreMetricPersesResult> | undefined;
 }) {
+  const readings = useMemo(() => displayReadings(series, t), [series, t]);
   return (
     <>
       {display === 'number' ? (
         <MetricNumberResult
-          series={series}
+          series={readings}
           timeZone={query.timeZone}
           calculation={view.numberCalculation ?? 'latest'}
           t={t}
@@ -92,7 +95,7 @@ export function MetricResultVisualization({
             </NativeHistogramChart>
           )
         ) : (
-          <MetricSampleTable timeZone={query.timeZone} series={series} context="explore" t={t} />
+          <MetricSampleTable timeZone={query.timeZone} series={readings} context="explore" t={t} />
         ))
       )}
       <MetricSeriesSummary
@@ -103,6 +106,18 @@ export function MetricResultVisualization({
       />
     </>
   );
+}
+
+// Keep translated units and mixed-window labels out of series identity, exports and calculations.
+function displayReadings(series: MetricSeries[], t: TFunction) {
+  const mixed = series.some(item => item.sampleSemantics !== series[0]?.sampleSemantics);
+  return series.map(item => {
+    const meaning = mixed && metricSampleLabel(t, item.sampleSemantics);
+    const unit = metricUnitLabel(t, item.unit);
+    if (!meaning) return item.unit === unit ? item : { ...item, unit };
+    const caption = [item.alias ?? item.name, meaning].join(' · ');
+    return item.alias ? { ...item, unit, alias: caption } : { ...item, unit, name: caption };
+  });
 }
 
 function MetricChart({

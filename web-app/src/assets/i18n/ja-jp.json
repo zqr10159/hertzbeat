@@ -958,6 +958,16 @@
     "failed": "調査結果のリクエストを処理できませんでした。"
   },
   "exploreMetric": {
+    "sampleSemantics": {
+      "cumulative": "累積値",
+      "increase": "5分間の増分",
+      "rate": "毎秒レート（直近5分）",
+      "delta": "5分間の差分"
+    },
+    "units": {
+      "transactions": "件",
+      "transactionsPerSecond": "件/秒"
+    },
     "distribution": "分布",
     "histogram": "ヒストグラム",
     "heatmap": "ヒートマップ",

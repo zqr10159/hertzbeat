@@ -131,3 +131,47 @@ test('keeps the chart summary separate from data rows and preserves keyboard cha
   expect(queries).toBe(requested);
   expect([...missing]).toEqual([]);
 });
+
+for (const [locale, width] of [
+  ['en-US', 1331],
+  ['zh-CN', 390]
+] as const) {
+  test(
+    'shows the returned counter window and rate unit in the chart and samples at ' + String(width),
+    async ({ page }) => {
+      const zh = locale === 'zh-CN';
+      await page.setViewportSize({ width, height: 901 });
+      const missing = await prepareVisualPage(page, 'explore-metrics', locale);
+      const { start, end, metric } = await routeMetricFrames(
+        page,
+        false,
+        '{transaction}/s',
+        undefined,
+        undefined,
+        'rate'
+      );
+      await routeMetricLabels(page);
+      const params = new URLSearchParams({
+        signal: 'metrics',
+        query: metric,
+        groupBy: 'station',
+        start: String(start),
+        end: String(end),
+        temporalAggregation: 'rate'
+      });
+      await page.goto('/explore?' + params.toString());
+      const unit = zh ? '笔/秒' : 'transactions/s';
+      const rate = zh ? '每秒速率（5 分钟回看）' : 'Per second over 5 minutes';
+      const label = page.getByText(rate + ' · ' + unit, { exact: true });
+      await expect(label).toBeVisible();
+      await page.getByRole('tab', { name: zh ? '数据' : 'Data', exact: true }).press('Enter');
+      const table = page.getByRole('table', { name: zh ? '样本数' : 'Samples', exact: true });
+      await expect(table.locator('tbody tr')).toHaveCount(2);
+      await expect(table.getByText(unit, { exact: true })).toHaveCount(2);
+      await expect(table).toContainText('2.5');
+      await expect(label).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+      expect([...missing]).toEqual([]);
+    }
+  );
+}

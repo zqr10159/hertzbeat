@@ -25,6 +25,7 @@ import { useId, useMemo, useState } from 'react';
 import { visibleMetricSeries, metricPoints, metricAxisDataExtent } from '@/platform/perses';
 import { parseMetricView, useMetricViewChange, type MetricView } from '@/platform/perses';
 import { MetricViewSelector, MetricInvalidView } from './metric-composition-result';
+import { metricUnitLabel, commonMetricSampleLabel } from '../model/metric-sample-model';
 import type { TFunction } from 'i18next';
 
 import type { ExactTimeWindow } from '@/shared/query-context';
@@ -116,12 +117,16 @@ function readMetricView(value: string | undefined): MetricView | undefined {
   }
 }
 function MetricUnitNotice({ series, t }: Pick<Props, 'series' | 't'>) {
-  const units = [...new Set(series.flatMap(item => (item.unit ? [item.unit] : [])))];
+  const units = [...new Set(series.map(item => metricUnitLabel(t, item.unit)).filter(Boolean))];
+  const meaning = commonMetricSampleLabel(t, series);
   const unknown = series.some(item => !item.unit);
-  if (units.length <= 1 && !unknown) return null;
+  if (units.length <= 1 && !unknown) {
+    return meaning ? <span className={styles.count}>{[meaning, units[0]].filter(Boolean).join(' · ')}</span> : null;
+  }
   return (
     <details className={styles.unitNotice}>
       <summary>
+        {meaning && meaning + ' · '}
         {units.length > 1 && t('explore.metricComposition.mixedUnitsShort', { units: units.join(', ') })}
         {units.length > 1 && unknown && ' · '}
         {unknown && t('explore.metricComposition.unknownUnitsShort')}
@@ -136,15 +141,16 @@ function metricSeriesExtent(series: MetricSeries[]) {
   return metricAxisDataExtent(series.flatMap(item => metricPoints(item).map(point => point.value)));
 }
 
-function useMetricPlot({ data, series: allSeries, query, revision, timeWindow }: Props) {
+function useMetricPlot({ data, series: allSeries, query, revision, timeWindow, t }: Props) {
   const view = useMemo(() => readMetricView(query.metricView), [query.metricView]);
   const series = useMemo(() => (view ? visibleMetricSeries(allSeries, view) : allSeries), [allSeries, view]);
   const received = useMemo(() => series.reduce((count, item) => count + metricPoints(item).length, 0), [series]);
   const presentation = useMemo(() => metricChartPresentation(series, view), [series, view]);
   const plotted = presentation?.series;
   const result = useMemo(
-    () => (plotted?.length ? createExploreMetricPersesResult(query, data, timeWindow, revision, plotted) : undefined),
-    [query, data, timeWindow, revision, plotted]
+    () =>
+      plotted?.length ? createExploreMetricPersesResult(query, data, timeWindow, revision, plotted, t) : undefined,
+    [query, data, timeWindow, revision, plotted, t]
   );
   return { view, series, received, presentation, result };
 }

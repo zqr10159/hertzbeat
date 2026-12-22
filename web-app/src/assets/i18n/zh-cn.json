@@ -958,6 +958,16 @@
     "failed": "未能完成调查发现请求。"
   },
   "exploreMetric": {
+    "sampleSemantics": {
+      "cumulative": "累计值",
+      "increase": "5 分钟增量",
+      "rate": "每秒速率（5 分钟回看）",
+      "delta": "5 分钟差值"
+    },
+    "units": {
+      "transactions": "笔",
+      "transactionsPerSecond": "笔/秒"
+    },
     "distribution": "分布",
     "histogram": "直方图",
     "heatmap": "热力图",

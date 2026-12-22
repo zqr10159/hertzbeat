@@ -17,6 +17,7 @@
 
 import { Button, Grid, Input } from 'antd';
 import { useEffect, useRef } from 'react';
+import { metricUnitLabel } from '../model/metric-sample-model';
 import type { TFunction } from 'i18next';
 import {
   METRIC_SEARCH_MAX_LENGTH,
@@ -160,7 +161,7 @@ function SelectedMetadata({ model, name, t }: { model: MetricInventoryViewModel;
           <p>
             {t('explore.metricComposition.declaredMetadata', {
               type: metadata.declaredType ?? '—',
-              unit: metadata.declaredUnit ?? '—'
+              unit: metricUnitLabel(t, metadata.declaredUnit) ?? '—'
             })}
           </p>
           <dl className={styles.metadataFacts}>

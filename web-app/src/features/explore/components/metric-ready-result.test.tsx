@@ -183,6 +183,62 @@ describe('metric result display', () => {
     expect(runtime.received).not.toHaveBeenCalled();
   });
 
+  it('keeps count semantics and display units in the chart and sample view', () => {
+    render(
+      <MetricReadyResult
+        data={data}
+        series={[{ ...series[0]!, unit: '{transaction}/s', sampleSemantics: 'rate' }]}
+        query={{ signal: 'metrics', timeRange: 'last-30m', query: 'payment_transactions_total' }}
+        timeWindow={{ from: 100, to: 300 }}
+        revision={0}
+        t={t}
+      />
+    );
+    expect(screen.getByText(/exploreMetric.sampleSemantics.rate/u)).toBeVisible();
+    expect(runtime.received.mock.calls.at(-1)?.[0].outcome.data.series[0]).toMatchObject({
+      unit: 'exploreMetric.units.transactionsPerSecond',
+      displayName: expect.stringContaining('exploreMetric.sampleSemantics.rate')
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'exploreMetric.table' }));
+    expect(screen.getAllByText('exploreMetric.units.transactionsPerSecond')).toHaveLength(2);
+  });
+
+  it('keeps mixed sample windows attached to each series without rewriting its name or alias', () => {
+    const input = [
+      { ...series[0]!, name: 'payments', unit: '{transaction}', sampleSemantics: 'cumulative' as const },
+      {
+        ...series[0]!,
+        key: 'cpu-2',
+        name: 'credits',
+        alias: 'Balance',
+        unit: 'credits',
+        sampleSemantics: 'delta' as const
+      }
+    ];
+    render(
+      <MetricReadyResult
+        data={data}
+        series={input}
+        query={{ signal: 'metrics', timeRange: 'last-30m', query: 'payments' }}
+        timeWindow={{ from: 100, to: 300 }}
+        revision={1}
+        t={t}
+      />
+    );
+    expect(runtime.received.mock.calls.at(-1)?.[0].outcome.data.series).toMatchObject([
+      {
+        unit: 'exploreMetric.units.transactions',
+        displayName: expect.stringContaining('exploreMetric.sampleSemantics.cumulative')
+      },
+      { unit: 'credits', displayName: expect.stringContaining('exploreMetric.sampleSemantics.delta') }
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'exploreMetric.table' }));
+    expect(screen.getByText('#1 payments · exploreMetric.sampleSemantics.cumulative')).toBeVisible();
+    expect(screen.getByText('#2 Balance · exploreMetric.sampleSemantics.delta · credits')).toBeVisible();
+    expect(input[0]).toMatchObject({ name: 'payments', unit: '{transaction}' });
+    expect(input[1]).toMatchObject({ name: 'credits', alias: 'Balance' });
+  });
+
   it('alternates chart and table using the same evidence and persists only display preference', () => {
     render(subject());
     expect(screen.getByRole('button', { name: 'Metric chart' })).toBeInTheDocument();

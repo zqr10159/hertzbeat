@@ -103,11 +103,13 @@ export async function routeMetricFrames(
   paged: boolean,
   unit: string,
   samples?: [Histogram, Histogram],
-  station?: string
+  station?: string,
+  sampleSemantics?: 'rate' | 'cumulative' | 'increase' | 'delta'
 ) {
   const start = 1_750_000_000_000;
   const end = start + 60_000;
   const metric = 'test_water_level';
+  const meta = sampleSemantics ? { sampleSemantics } : null;
   await page.route('**/api/ingestion/otlp/metrics/console?*', route => {
     const params = new URL(route.request().url()).searchParams;
     const seriesName = station ? (params.get('query') ?? metric) : metric;
@@ -148,7 +150,7 @@ export async function routeMetricFrames(
                         deployment_environment_name: 'production'
                       }
                     : { __name__: seriesName, station: station ?? 'harbor' },
-                  meta: null
+                  meta
                 },
                 data: samples
                   ? [

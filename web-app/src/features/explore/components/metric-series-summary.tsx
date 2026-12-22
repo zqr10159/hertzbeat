@@ -22,7 +22,13 @@ import { DisclosureContent } from '@/shared/disclosure/disclosure-content';
 import type { TFunction } from 'i18next';
 import { SignalResultTable, reduceMetricNumber } from '@/platform/perses';
 import type { MetricSeries } from '../model/explore-signal-model';
-import { formatMetricSampleValue, formatMetricSeriesLabels, summarizeMetricSeries } from '../model/metric-sample-model';
+import {
+  metricUnitLabel,
+  metricSampleLabel,
+  formatMetricSampleValue,
+  formatMetricSeriesLabels,
+  summarizeMetricSeries
+} from '../model/metric-sample-model';
 import { groupMetricSeriesSummary } from '../model/metric-series-summary-model';
 import styles from './metric-series-summary.module.css';
 
@@ -69,7 +75,7 @@ export function MetricSeriesSummary({
         <div className={styles.viewport} tabIndex={0}>
           <SignalResultTable tableView={{ id: 'metrics.summary', label: title }} columns={summaryColumns(t)}>
             {groups.map(({ identity, rows, common }) => {
-              const groupLabel = summaryLabel(rows[0]!.item, common);
+              const groupLabel = summaryLabel(rows[0]!.item, common, t);
               return (
                 <tbody key={identity} aria-label={groupLabel}>
                   {rows.map(({ item, number }, i) => (
@@ -85,8 +91,10 @@ export function MetricSeriesSummary({
   );
 }
 
-function summaryLabel(first: MetricSeries, common: Record<string, string>) {
-  return [first.alias, first.name, first.unit, formatMetricSeriesLabels(common)].filter(Boolean).join(' · ');
+function summaryLabel(first: MetricSeries, common: Record<string, string>, t: TFunction) {
+  return [first.alias, first.name, metricUnitLabel(t, first.unit), formatMetricSeriesLabels(common)]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 function summaryColumns(t: TFunction) {
@@ -126,7 +134,8 @@ function SummaryRow({ series, number, common, first, t }: SummaryRowProps) {
   const identity = ['#' + number, ref, series.alias, series.name, labels].filter(Boolean).join(' ');
   const varying = Object.fromEntries(Object.entries(series.labels).filter(([key]) => !Object.hasOwn(common, key)));
   const count = t('explore.metricNumber.sampleCount', { count: summary.count });
-  const reading = [identity, series.unit, count].filter(Boolean).join(' · ');
+  const unit = metricUnitLabel(t, series.unit);
+  const reading = [identity, unit, metricSampleLabel(t, series.sampleSemantics), count].filter(Boolean).join(' · ');
   return (
     <SignalResultTable.Row>
       <th scope="row" aria-label={identity} aria-describedby={countId}>
@@ -134,7 +143,7 @@ function SummaryRow({ series, number, common, first, t }: SummaryRowProps) {
           <div className={styles.group}>
             {series.alias && <strong>{series.alias} · </strong>}
             <span>{series.name}</span>
-            {series.unit && <span> ({series.unit})</span>}
+            {unit && <span> ({unit})</span>}
             <span className={styles.labels}>{formatMetricSeriesLabels(common)}</span>
           </div>
         )}
