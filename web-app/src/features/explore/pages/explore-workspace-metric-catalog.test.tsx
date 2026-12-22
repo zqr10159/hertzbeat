@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { Grid } from 'antd';
 import type { TFunction } from 'i18next';
 import type { ComponentProps } from 'react';
@@ -27,7 +27,7 @@ import { WorkspaceMetricCatalog } from './explore-workspace-metric-catalog';
 
 vi.mock('../controller/use-metric-governance', () => ({ useMetricPercentiles: () => undefined }));
 vi.mock('../controller/use-metric-label-suggestions', () => ({
-  useMetricLabelSuggestions: () => ({ state: 'ready', items: ['host', 'zone'], truncated: false })
+  useMetricLabelSuggestions: () => ({ state: 'ready', items: ['host', 'zone', 'x'], truncated: false })
 }));
 vi.mock('./metric-inventory', () => ({ MetricInventory: () => null }));
 
@@ -154,5 +154,38 @@ it('keeps the previous draft after an unencodable catalog choice and recovers on
   expect(screen.getByRole('alert')).toHaveTextContent('explore.metricComposition.tooLarge');
   fireEvent.click(screen.getByRole('button', { name: /shop_measurement/u }));
   expect(edited().queries[1]?.metric).toBe('shop_measurement');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('groups and ungroups a discovered label only on the active row without running the query', () => {
+  const { edited, updateField } = setup();
+  const labels = within(screen.getByRole('region', { name: 'exploreMetric.groupBy' }));
+  const label = (name: string) => labels.getByRole('button', { name });
+  expect(label('zone')).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(label('host'));
+  expect(edited()).toEqual({ ...base, queries: [base.queries[0], { ...base.queries[1], groupBy: 'host' }] });
+  updateField.mockClear();
+  fireEvent.click(label('zone'));
+  expect(edited().queries[1]?.groupBy).toBeUndefined();
+  updateField.mockClear();
+  fireEvent.click(screen.getByRole('button', { name: 'a' }));
+  fireEvent.click(label('zone'));
+  expect(edited()).toEqual({ ...base, queries: [{ ...base.queries[0], groupBy: 'zone' }, base.queries[1]] });
+});
+
+it('rejects an oversized grouping without losing the draft and clears the error after a valid grouping', () => {
+  const nearLimit: MetricPlan = {
+    version: 1,
+    queries: [{ refId: 'a', metric: 'cpu', metricFilter: 'host="' + 'é'.repeat(966) + '"' }],
+    formulas: []
+  };
+  const { edited, updateField } = setup(nearLimit);
+  const labels = within(screen.getByRole('region', { name: 'exploreMetric.groupBy' }));
+  expect(encodeURIComponent(encodeMetricPlan(nearLimit))).toHaveLength(5973);
+  fireEvent.click(labels.getByRole('button', { name: 'host' }));
+  expect(updateField).not.toHaveBeenCalled();
+  expect(screen.getByRole('alert')).toHaveTextContent('explore.metricComposition.tooLarge');
+  fireEvent.click(labels.getByRole('button', { name: 'x' }));
+  expect(edited().queries[0]).toEqual({ ...nearLimit.queries[0], groupBy: 'x' });
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
