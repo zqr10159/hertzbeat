@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { useMemo } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { metricSampleLabel, metricUnitLabel } from '../model/metric-sample-model';
 import type { TFunction } from 'i18next';
 import {
@@ -36,6 +36,10 @@ import { MetricSampleTable } from '@/platform/perses';
 import { explorePersesMessages } from './explore-perses-messages';
 import styles from './metric-ready-result.module.css';
 type Props = {
+  display: MetricView['mode'];
+  allSeries: MetricSeries[];
+  view: MetricView;
+  result: ReturnType<typeof createExploreMetricPersesResult> | undefined;
   series: MetricSeries[];
   data: MetricConsole;
   query: MetricExploreQuery;
@@ -47,26 +51,8 @@ type Props = {
   onTimeWindowChange?: ((window: ExactTimeWindow) => void) | undefined;
 };
 
-export function MetricResultVisualization({
-  display,
-  series,
-  allSeries,
-  view,
-  data,
-  query,
-  timeWindow,
-  revision,
-  t,
-  onViewChange,
-  onTimeWindowChange,
-  onOpenLogs,
-  result
-}: Props & {
-  display: MetricView['mode'];
-  allSeries: MetricSeries[];
-  view: MetricView;
-  result: ReturnType<typeof createExploreMetricPersesResult> | undefined;
-}) {
+export function MetricResultVisualization(props: Props) {
+  const { display, series, view, query, t, onViewChange, onOpenLogs } = props;
   const readings = useMemo(() => displayReadings(series, t), [series, t]);
   return (
     <>
@@ -80,22 +66,30 @@ export function MetricResultVisualization({
       ) : (
         series.length > 0 &&
         (display === 'split' && onViewChange ? (
-          <MetricSplitResult
-            rankingSeries={allSeries}
-            {...{ data, series, query, timeWindow, revision, t, view, onViewChange }}
-          />
-        ) : display === 'chart' ? (
-          result && (
-            <NativeHistogramChart
-              series={series}
-              mode={view.distribution}
-              onChange={onViewChange && (distribution => onViewChange({ ...view, distribution }))}
-            >
-              <MetricChart {...{ result, series, t, view, onTimeWindowChange }} />
-            </NativeHistogramChart>
-          )
+          <MetricSplitResult {...props} rankingSeries={props.allSeries} onViewChange={onViewChange} />
         ) : (
-          <MetricSampleTable timeZone={query.timeZone} series={readings} context="explore" t={t} />
+          <>
+            {props.result && (
+              <ChartLayer key={props.result.runtimeIdentity} inactive={display !== 'chart'}>
+                <NativeHistogramChart
+                  series={series}
+                  mode={view.distribution}
+                  onChange={onViewChange && (distribution => onViewChange({ ...view, distribution }))}
+                >
+                  <MetricChart
+                    result={props.result}
+                    series={series}
+                    t={t}
+                    view={view}
+                    onTimeWindowChange={props.onTimeWindowChange}
+                  />
+                </NativeHistogramChart>
+              </ChartLayer>
+            )}
+            {display !== 'chart' && (
+              <MetricSampleTable timeZone={query.timeZone} series={readings} context="explore" t={t} />
+            )}
+          </>
         ))
       )}
       <MetricSeriesSummary
@@ -105,6 +99,18 @@ export function MetricResultVisualization({
         onOpenLogs={onOpenLogs}
       />
     </>
+  );
+}
+
+function ChartLayer({ inactive, children }: { inactive: boolean; children: ReactNode }) {
+  // A table-only visit needs no chart. A different result identity resets this state.
+  const [visited, setVisited] = useState(!inactive);
+  if (!inactive && !visited) setVisited(true);
+  if (!visited) return null;
+  return (
+    <div className={styles.chartLayer} aria-hidden={inactive || undefined} inert={inactive ? '' : undefined}>
+      {children}
+    </div>
   );
 }
 
