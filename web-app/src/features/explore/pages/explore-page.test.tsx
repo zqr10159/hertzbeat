@@ -1303,6 +1303,19 @@ describe('ExplorePage instrumentation context boundary', () => {
     expect(locationParams().traceView).toBeUndefined();
   });
 
+  it('applies log visibility from the filter disclosure and preserves the requested window', async () => {
+    renderPage('/explore?signal=logs&start=1000&end=2000');
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('explore.addFilters') }));
+    const internal = screen.getByRole('checkbox', { name: i18n.t('exploreLog.hideInternal') });
+    const noise = screen.getByRole('checkbox', { name: i18n.t('exploreLog.hideNoise') });
+    expect(internal).not.toBeChecked();
+    expect(noise).not.toBeChecked();
+    fireEvent.click(noise);
+    fireEvent.click(querySubmitButton());
+    await waitFor(() => expect(locationParams()).toMatchObject({ hideNoise: 'true', start: '1000', end: '2000' }));
+    expect(locationParams().hideInternal).toBeUndefined();
+  });
+
   it('keeps an initial zero-total trace result empty without a misleading native footer', async () => {
     api.loadTraceSignal.mockResolvedValueOnce({ content: [], totalElements: 0, totalPages: 0, number: 0, size: 20 });
     renderPage('/explore?signal=traces');
