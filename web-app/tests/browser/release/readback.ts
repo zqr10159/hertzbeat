@@ -256,7 +256,7 @@ async function selectMetric(view: Page, id: string, href: URL, name: string, sou
 
 export async function selectCatalogMetric(view: Page, name: string, id?: string) {
   const catalog = view.locator('[data-metric-catalog]');
-  const target = catalog.getByRole('button').and(catalog.getByTitle(name, { exact: true }));
+  const target = catalog.getByRole('list').getByRole('button', { name, exact: true });
   await expect(target).toBeVisible();
   await target.scrollIntoViewIfNeeded();
   if (id) await capture(view, id + '-metrics-catalog');

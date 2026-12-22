@@ -69,7 +69,7 @@ test('draft scope is shared by catalog, inventory and label discovery before Que
   const missing = await prepareVisualPage(page, 'explore-metrics', 'en-US');
   const { start, end } = await routeMetricFrames(page, false, 's', undefined, 'harbor');
   await routeMetricLabels(page);
-  await routeMetricInventory(page, [longMetric]);
+  await routeMetricInventory(page, [longMetric], 'gauge');
   const reads: URL[] = [];
   page.on('request', request => {
     const url = new URL(request.url());
@@ -84,11 +84,13 @@ test('draft scope is shared by catalog, inventory and label discovery before Que
   });
   await page.goto('/explore?' + original.toString());
   const catalog = page.locator('[data-metric-catalog]');
-  const selection = catalog.getByRole('button', { name: longMetric, exact: true });
+  const selection = catalog.getByRole('list').getByRole('button', { name: longMetric, exact: true });
   await expect(selection).toBeVisible();
+  await expect(selection).toHaveAccessibleDescription(/Declared type: gauge .*unit: s/u);
   await page.getByRole('textbox', { name: 'Service name', exact: true }).fill('  harbor  ');
   await expect.poll(() => requests('inventory').at(-1)?.searchParams.get('serviceName')).toBe('harbor');
   await selection.press('Enter');
+  await expect(selection).toHaveAccessibleDescription(/Declared type: gauge .*unit: s/u);
   await expect.poll(() => requests('labels').length).toBeGreaterThan(0);
   const count = requests('inventory').length;
   await catalog.getByRole('button', { name: 'View metric inventory' }).click();

@@ -139,7 +139,10 @@ it.each([
     { ...base, queries: [base.queries[0]!, { ...base.queries[1]!, autoWeight: previous }] },
     type
   );
-  fireEvent.click(screen.getByRole('button', { name: /shop_measurement/u }));
+  const choice = screen.getByRole('button', { name: 'shop_measurement' });
+  expect(choice).toHaveAccessibleDescription('explore.metricComposition.declaredMetadata');
+  expect(choice).toHaveTextContent(type);
+  fireEvent.click(choice);
   const next = edited();
   expect(next.queries[0]).toEqual(base.queries[0]);
   expect(next.formulas).toEqual(base.formulas);
