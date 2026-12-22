@@ -107,7 +107,11 @@ export function InvestigationTraceEvidence(props: Props) {
             key: 'attributes',
             label: t('exploreInvestigation.trace.tabs.attributes'),
             children: gantt ? (
-              <TraceSpanAttributes detail={gantt.outcome.data} selectedSpanId={props.selectedSpanId} />
+              <TraceSpanAttributes
+                detail={gantt.outcome.data}
+                selectedSpanId={props.selectedSpanId}
+                evidenceCurrent={props.evidenceCurrent}
+              />
             ) : (
               <GanttState {...props} />
             )

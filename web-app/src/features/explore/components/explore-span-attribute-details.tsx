@@ -64,33 +64,47 @@ function fieldValue(value: string | null | undefined) {
   return value ?? '—';
 }
 
-export function SpanAttributeDetails({ span }: { span: Span }) {
+export function SpanAttributeDetails({ span, evidenceCurrent }: { span: Span; evidenceCurrent: boolean }) {
   const { t } = useTranslation();
   const [json, setJson] = useState(false);
   const serialized = JSON.stringify(span, null, 2);
-  const copy = useEvidenceCopy(serialized);
   return (
     <>
       <div className={styles.attributeActions}>
         <Button aria-pressed={json} onClick={() => setJson(value => !value)}>
           {json ? t('exploreInvestigation.trace.fields') : 'JSON'}
         </Button>
-        <Button
-          onClick={() => void copy.copy()}
-          aria-label={t('exploreInvestigation.trace.copySpan')}
-          icon={<CopyOutlined />}
-        />
-        <span role="status" aria-live="polite">
-          {copy.status === 'idle'
-            ? ''
-            : t(
-                copy.status === 'copied'
-                  ? 'exploreInvestigation.trace.copySuccess'
-                  : 'exploreInvestigation.trace.copyFailed'
-              )}
-        </span>
+        <SpanCopyButton serialized={serialized} disabled={!evidenceCurrent} />
       </div>
       {json ? <pre className={styles.spanJson}>{serialized}</pre> : <SpanFields span={span} />}
+    </>
+  );
+}
+
+export function SpanCopyButton({ serialized, disabled }: { serialized: string; disabled: boolean }) {
+  const { t } = useTranslation();
+  const copy = useEvidenceCopy(serialized);
+  const label = t('exploreInvestigation.trace.copySpan');
+  return (
+    <>
+      <Button
+        disabled={disabled}
+        onClick={() => void copy.copy()}
+        aria-label={label}
+        title={label}
+        icon={<CopyOutlined />}
+      />
+      <span role="status" aria-live="polite" aria-atomic="true">
+        {!disabled && copy.status !== 'idle' && (
+          <span key={copy.sequence}>
+            {t(
+              copy.status === 'copied'
+                ? 'exploreInvestigation.trace.copySuccess'
+                : 'exploreInvestigation.trace.copyFailed'
+            )}
+          </span>
+        )}
+      </span>
     </>
   );
 }

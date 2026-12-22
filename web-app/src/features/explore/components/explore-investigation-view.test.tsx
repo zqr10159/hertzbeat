@@ -328,6 +328,58 @@ describe('focused Explore investigation presentation', () => {
     expect(operation).toHaveFocus();
   });
 
+  it('expands the same inspector for full-width JSON and copying without losing selection', async () => {
+    renderTrace(traceReady());
+    const inspector = screen.getByRole('region', { name: i18n.t('exploreInvestigation.trace.spanInspector') });
+    expect(within(inspector).getByText('attributes.http.status_code')).toBeInTheDocument();
+    fireEvent.click(
+      within(inspector).getByRole('button', { name: i18n.t('exploreInvestigation.trace.expandInspector') })
+    );
+    expect(inspector).toHaveAttribute('data-inspector-wide', 'true');
+    const fieldSearch = within(inspector).getByRole('textbox', {
+      name: i18n.t('exploreInvestigation.trace.searchFields')
+    });
+    fireEvent.change(fieldSearch, { target: { value: 'status_code' } });
+    fireEvent.click(within(inspector).getByRole('button', { name: 'JSON' }));
+    expect(
+      within(inspector).getByRole('button', { name: i18n.t('exploreInvestigation.trace.copySpan') })
+    ).toBeEnabled();
+    expect(fieldSearch).toBeDisabled();
+    const raw = JSON.parse(inspector.querySelector('pre')!.textContent);
+    expect(raw).toMatchObject({
+      spanId: '0123456789abcdef',
+      startTimeUnixNano: '1750000000000000000',
+      spanAttributes: { 'http.status_code': '504' },
+      resourceAttributes: { 'service.name': 'checkout' }
+    });
+    fireEvent.click(within(inspector).getByRole('button', { name: 'JSON' }));
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Denied'));
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      const copy = within(inspector).getByRole('button', { name: i18n.t('exploreInvestigation.trace.copySpan') });
+      fireEvent.click(copy);
+      expect(await within(inspector).findByText(i18n.t('exploreInvestigation.trace.copySuccess'))).toBeVisible();
+      expect(writeText).toHaveBeenCalledExactlyOnceWith(JSON.stringify(raw, null, 2));
+      fireEvent.click(copy);
+      expect(await within(inspector).findByText(i18n.t('exploreInvestigation.trace.copyFailed'))).toBeVisible();
+    } finally {
+      if (original) Object.defineProperty(navigator, 'clipboard', original);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+    expect(fieldSearch).toBeEnabled();
+    expect(fieldSearch).toHaveValue('status_code');
+    expect(within(inspector).getByText('attributes.http.status_code')).toBeVisible();
+  });
+
+  it('disables copying stale evidence in both span views', () => {
+    renderTrace(traceReady(), { evidenceCurrent: false });
+    const copy = () => screen.getByRole('button', { name: i18n.t('exploreInvestigation.trace.copySpan') });
+    expect(copy()).toBeDisabled();
+    fireEvent.click(screen.getByRole('tab', { name: i18n.t('exploreInvestigation.trace.tabs.attributes') }));
+    expect(copy()).toBeDisabled();
+  });
+
   it('keeps waterfall compact and exact span attributes and JSON in the attributes tab', () => {
     renderTrace(traceReady());
     const inspector = screen.getByRole('region', { name: i18n.t('exploreInvestigation.trace.spanInspector') });
