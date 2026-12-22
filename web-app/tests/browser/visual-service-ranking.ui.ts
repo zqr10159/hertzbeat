@@ -17,6 +17,7 @@
 
 import { expect, test, type Page, type Locator } from '@playwright/test';
 import { prepareVisualPage } from './visual-page';
+import { installMap, serviceGraph } from './visual-service-map-fixture';
 
 const window = { start: 1796637600000, end: 1796639400000 };
 const directory = '/observability/services?start=' + window.start + '&end=' + window.end + '&timeZone=UTC';
@@ -185,5 +186,70 @@ for (const width of [1331, 390]) {
     await expect(main.getByText('shop-11', { exact: true })).toBeVisible();
     expect(reads).toEqual(['errorCount:desc:1', 'requestCount:desc:0', 'requestCount:asc:0', 'requestCount:asc:1']);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+  });
+}
+
+for (const width of [1331, 390]) {
+  test('returns from a fixed service map to its ranking at ' + width, async ({ page }) => {
+    const reads = await directoryFixture(page);
+    await installMap(page, serviceGraph());
+    await page.setViewportSize({ width, height: 901 });
+    await page.goto(directory + '&search=checkout&environmentFilter=canary&sort=errorCount&order=desc&pageIndex=1');
+    const main = page.getByRole('main');
+    const map = main.getByRole('link', { name: 'Service map', exact: true });
+    const list = main.getByRole('link', { name: 'Service directory', exact: true });
+    const range = main.getByRole('button', { name: /Investigation time range/ });
+    const scope = () => Object.fromEntries(new URL(page.url()).searchParams);
+    await expect.poll(() => reads.at(-1)).toBe('errorCount:desc:1');
+    await map.press('Enter');
+    await expect(range).toBeVisible();
+    await expect(page.getByTestId('shell-time-policy')).toHaveCount(0);
+    expect(scope()).toMatchObject({
+      environment: 'canary',
+      search: 'checkout',
+      start: String(window.start),
+      end: String(window.end),
+      timeZone: 'UTC'
+    });
+    expect(scope().pageIndex).toBeUndefined();
+    const row = main.locator('#topology-evidence-table').getByRole('row').filter({ hasText: 'checkout' });
+    await row.press('Enter');
+    await expect.poll(() => scope().nodeId).toBe('checkout');
+    if (width < 620) {
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+    await list.click();
+    await expect(map).toBeVisible();
+    expect(scope()).toMatchObject({
+      pageIndex: '1',
+      environmentFilter: 'canary',
+      sort: 'errorCount',
+      order: 'desc',
+      search: 'checkout'
+    });
+    await map.click();
+    await expect(range).toBeVisible();
+    if (width > 620) await expect.poll(() => scope().nodeId).toBe('checkout');
+    await range.click();
+    await page.getByRole('menuitem', { name: 'Range 15m', exact: true }).click();
+    await expect.poll(() => Number(scope().end) - Number(scope().start)).toBe(900000);
+    const changed = scope();
+    await expect(row).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
+    await list.click();
+    await expect(map).toBeVisible();
+    expect(scope()).toMatchObject({
+      environmentFilter: 'canary',
+      sort: 'errorCount',
+      order: 'desc',
+      search: 'checkout',
+      start: changed.start,
+      end: changed.end,
+      timeZone: 'UTC'
+    });
+    expect(scope().pageIndex).toBeUndefined();
+    await expect.poll(() => reads.at(-1)).toBe('errorCount:desc:0');
   });
 }

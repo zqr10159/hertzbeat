@@ -16,11 +16,19 @@
  */
 
 import { matchPath } from 'react-router-dom';
+import { hasFixedServiceMapWindow } from '@/shared/navigation/service-map-history';
 import { applicationRoutePaths } from '@/shared/navigation/app-paths';
 import { signalDashboardPath } from '@/shared/navigation/signal-dashboard-paths';
 
+export function fixedMapTime(pathname: string, search: string) {
+  return Boolean(
+    matchPath(applicationRoutePaths.topology, pathname) && hasFixedServiceMapWindow(new URLSearchParams(search))
+  );
+}
+
 // The same page that owns the exact URL window also renders its query controls.
-export function hasLocalTimeControls(pathname: string) {
+export function hasLocalTimeControls(pathname: string, search = '') {
+  if (fixedMapTime(pathname, search)) return true;
   return [applicationRoutePaths.explore, applicationRoutePaths.services, signalDashboardPath].some(path =>
     matchPath(path, pathname)
   );
