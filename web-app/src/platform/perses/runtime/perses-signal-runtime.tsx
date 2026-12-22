@@ -67,7 +67,6 @@ export type PersesSignalRuntimeProps =
       countAxisMax?: number | undefined;
       renderTimestamp?: ((timestamp: number) => ReactNode) | undefined;
       yDomain?: { min?: number | undefined; max?: number | undefined } | undefined;
-      panel?: { kind: 'StatChart' | 'GaugeChart' | 'Table'; max?: number } | undefined;
       onTimeWindowChange?: ((window: ExactTimeWindow) => void) | undefined;
       timeWindowChangeEnabled?: boolean | undefined;
     }
@@ -289,27 +288,6 @@ function metricPanelDefinition(
   dark: boolean
 ): PanelDefinition {
   const display = { name: props.title };
-  if (props.panel?.kind === 'StatChart')
-    return {
-      kind: 'Panel',
-      spec: {
-        display,
-        plugin: { kind: 'StatChart', spec: { calculation: 'last-number', format: { unit: 'decimal' } } }
-      }
-    };
-  if (props.panel?.kind === 'GaugeChart')
-    return {
-      kind: 'Panel',
-      spec: {
-        display,
-        plugin: {
-          kind: 'GaugeChart',
-          spec: { calculation: 'last-number', format: { unit: 'decimal' }, max: props.panel.max ?? 100 }
-        }
-      }
-    };
-  if (props.panel?.kind === 'Table')
-    return { kind: 'Panel', spec: { display, plugin: { kind: 'Table', spec: { density: 'compact' } } } };
   const axis = checkedMetricYAxis(props);
   return {
     kind: 'Panel',

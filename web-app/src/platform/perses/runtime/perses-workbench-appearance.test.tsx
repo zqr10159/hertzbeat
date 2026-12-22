@@ -26,6 +26,7 @@ vi.mock('@perses-dev/plugin-system', async original => ({
 }));
 
 import { HertzBeatMetricTimeSeriesResult } from './hertzbeat-perses-primitives';
+import PersesDashboardSnapshot from './perses-dashboard-snapshot';
 import { createHertzBeatChartsTheme } from './hertzbeat-perses-charts-theme';
 import { createHertzBeatPersesTheme } from './hertzbeat-perses-theme';
 
@@ -158,7 +159,14 @@ it.each(['default', 'dark'] as const)(
     if (mode === 'default') expect(receipt!.definition.spec.plugin.spec.visual).not.toHaveProperty('palette');
 
     view.rerender(
-      <HertzBeatMetricTimeSeriesResult {...props} timeSeriesAppearance="workbench" metricPanel={{ kind: 'Table' }} />
+      <PersesDashboardSnapshot
+        definition={{
+          kind: 'Panel',
+          spec: { display: { name: 'Readings' }, queries: [], plugin: { kind: 'Table', spec: { density: 'compact' } } }
+        }}
+        timeWindow={timeWindow}
+        samples={[]}
+      />
     );
     await waitFor(() => expect(receipt!.definition.spec.plugin.kind).toBe('Table'));
     expect(receipt!.mui.typography.body2.lineHeight).toBe('18px');

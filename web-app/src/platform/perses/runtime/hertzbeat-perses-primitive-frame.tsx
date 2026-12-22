@@ -61,7 +61,6 @@ export type SharedPrimitiveProps = {
   timeSeriesCountAxisMax?: number | undefined;
   timeSeriesTimestamp?: ((timestamp: number) => ReactNode) | undefined;
   timeSeriesYDomain?: { min?: number | undefined; max?: number | undefined } | undefined;
-  metricPanel?: { kind: 'StatChart' | 'GaugeChart' | 'Table'; max?: number } | undefined;
   variant?: 'default' | 'compact' | 'fill' | undefined;
   logDisplay?: HertzBeatLogTableDisplay | undefined;
   traceDisplay?: HertzBeatTraceDisplay | undefined;
@@ -125,7 +124,6 @@ export function HertzBeatPrimitiveFrame<T>({ state, toRuntimeProps, ...props }: 
       className={className}
       data-visualization-runtime="perses"
       data-variant={props.variant ?? 'default'}
-      data-metric-panel={props.metricPanel?.kind}
       data-log-density={props.logDisplay?.density}
       data-log-wrap={props.logDisplay?.wrap}
       data-log-show-time={props.logDisplay?.showTime}
@@ -147,7 +145,7 @@ export function HertzBeatPrimitiveFrame<T>({ state, toRuntimeProps, ...props }: 
 }
 
 function metricRuntimeRole(props: SignalRuntimeProps): 'img' | 'region' {
-  return props.kind === 'metric-time-series' && props.panel?.kind !== 'Table' ? 'img' : 'region';
+  return props.kind === 'metric-time-series' ? 'img' : 'region';
 }
 
 function PrimitiveStateFrame(props: SharedPrimitiveProps & { alert?: boolean; children: ReactNode }) {

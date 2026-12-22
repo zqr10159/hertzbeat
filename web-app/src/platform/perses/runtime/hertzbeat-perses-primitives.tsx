@@ -53,7 +53,7 @@ export function HertzBeatMetricTimeSeriesResult(
     outcome: HertzBeatQueryOutcome<HertzBeatMetricData>;
   }
 ) {
-  const collectionTimes = props.query.queryKind === 'time-series' && !!props.query.metric.monitor && !props.metricPanel;
+  const collectionTimes = props.query.queryKind === 'time-series' && !!props.query.metric.monitor;
   return renderPrimitive(props, resolvedState(props.query, props.outcome, props.runtimeIdentity), outcome => ({
     kind: 'metric-time-series' as const,
     title: props.title,
@@ -61,8 +61,8 @@ export function HertzBeatMetricTimeSeriesResult(
     data: toPersesTimeSeriesData(outcome.data.series, props.query.timeWindow, collectionTimes),
     collectionTimes,
     display: props.timeSeriesDisplay,
-    appearance: props.metricPanel ? undefined : props.timeSeriesAppearance,
-    chartStyle: props.metricPanel ? undefined : props.timeSeriesStyle,
+    appearance: props.timeSeriesAppearance,
+    chartStyle: props.timeSeriesStyle,
     stackBars: props.stackBars,
     legend: props.timeSeriesLegend,
     compact: props.timeSeriesCompact,
@@ -70,7 +70,6 @@ export function HertzBeatMetricTimeSeriesResult(
     countAxisMax: props.timeSeriesCountAxisMax,
     renderTimestamp: props.timeSeriesTimestamp,
     yDomain: props.timeSeriesYDomain,
-    panel: props.metricPanel,
     onTimeWindowChange: props.onTimeWindowChange,
     timeWindowChangeEnabled: props.timeWindowChangeEnabled
   }));
