@@ -488,7 +488,7 @@ async function installAlert(page: Page) {
     body: 'Checkout failed',
     identity: null,
     attributes: {},
-    resourceAttributes: {}
+    resourceAttributes: { 'service.version': deployed.version }
   };
   const data = {
     ...snapshot,

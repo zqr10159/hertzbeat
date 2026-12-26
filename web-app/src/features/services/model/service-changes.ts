@@ -71,6 +71,13 @@ export type Release = {
   event?: DeploymentEvent;
 };
 
+export function serviceTraffic(data: ChangeContext) {
+  if (data.state !== 'ready' || data.telemetry !== 'ready' || data.truncated) return;
+  const requests = data.trend.reduce((total, point) => total + point.requests, 0);
+  const errors = data.trend.reduce((total, point) => total + point.errors, 0);
+  if (Number.isSafeInteger(requests) && Number.isSafeInteger(errors) && errors <= requests) return { requests, errors };
+}
+
 export function sameDeployment(left: ChangeIdentity, right: ChangeIdentity) {
   return (
     left.serviceName === right.serviceName &&

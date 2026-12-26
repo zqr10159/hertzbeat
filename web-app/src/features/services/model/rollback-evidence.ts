@@ -20,6 +20,7 @@ import {
   matchesRevision,
   sameDeployment,
   selectRelease,
+  serviceTraffic,
   type ChangeContext,
   type ChangeIdentity,
   type DeploymentEvent,
@@ -107,12 +108,10 @@ function sameWindow({ row, start, end, workspaceId, entityId }: Phase, data: Cha
 }
 
 export function phaseEvidence(phase: Phase, data: ChangeContext): PhaseEvidence {
-  if (data.state !== 'ready' || data.telemetry !== 'ready' || data.truncated || !sameWindow(phase, data))
-    return { kind: 'unavailable' };
+  const traffic = serviceTraffic(data);
+  if (!traffic || !sameWindow(phase, data)) return { kind: 'unavailable' };
   if (data.deployments.length || data.events.some(item => item.status === 'SUCCESS')) return { kind: 'unavailable' };
-  const requests = data.trend.reduce((total, point) => total + point.requests, 0);
-  const errors = data.trend.reduce((total, point) => total + point.errors, 0);
-  if (!Number.isSafeInteger(requests) || errors > requests) return { kind: 'unavailable' };
+  const { requests, errors } = traffic;
   if (!requests) return { kind: 'noRequests' };
   const verified = verifyTraffic(data, phase.row.event);
   return verified ?? { kind: 'measured', requests, errors };

@@ -27,11 +27,17 @@ import { usePhaseEvidence } from '../controller/use-rollback-evidence';
 import { rollbackPair, type Phase } from '../model/rollback-evidence';
 import { useTraceInsights } from '../controller/use-service-insights';
 import { serviceProviderScope } from '../model/service-provider-scope';
-import { releases, selectRelease } from '../model/service-changes';
+import { releases, selectRelease, serviceTraffic } from '../model/service-changes';
 import { releaseSource, versionFindings, selectionMessage, windowFailure } from '../model/release-investigation';
 import { AlertReleaseSummary } from '../components/alert-release-summary';
 
-export function AlertReleaseEvidence({ query, origin }: { query: ServicesQuery; origin: ServiceLocation }) {
+type Props = {
+  query: ServicesQuery;
+  origin: ServiceLocation;
+  errorVersion?: string | undefined;
+};
+
+export function AlertReleaseEvidence({ query, origin, errorVersion }: Props) {
   const { t } = useTranslation();
   const state = useServiceChangeRead(query);
   const { data, read, workspace, deployment } = state;
@@ -47,6 +53,8 @@ export function AlertReleaseEvidence({ query, origin }: { query: ServicesQuery; 
     <ResolvedRelease
       query={deployment}
       origin={origin}
+      errorVersion={errorVersion}
+      traffic={serviceTraffic(data)}
       selected={selected}
       after={rollbackPair(data, rows, selected)?.after}
       reason={selectionMessage(rows, query.anchor)}
@@ -60,15 +68,16 @@ export function AlertReleaseEvidence({ query, origin }: { query: ServicesQuery; 
 function ResolvedRelease({
   query,
   origin,
+  errorVersion,
+  traffic,
   selected,
   source,
   after,
   reason,
   entityId,
   workspace
-}: {
-  query: ServicesQuery;
-  origin: ServiceLocation;
+}: Props & {
+  traffic: ReturnType<typeof serviceTraffic>;
   selected: ReturnType<typeof selectRelease>;
   reason: string;
   source: ReturnType<typeof releaseSource>;
@@ -83,6 +92,9 @@ function ResolvedRelease({
   const findings = insights.kind === 'ready' ? insights.data.findings : [];
   const finding = versionFindings(findings, selected)[0];
   const other = finding?.kind === 'ERROR_RATE' ? undefined : windowFailure(findings, selected);
+  const hasError =
+    (errorVersion && errorVersion === selected?.version) ||
+    (finding?.kind === 'ERROR_RATE' && finding.cohort.errors > 0);
   return (
     <AlertReleaseSummary
       {...{ query, selected, source }}
@@ -91,7 +103,12 @@ function ResolvedRelease({
       reason={reason}
       finding={finding}
       other={other}
-      inspect={source.signals?.includes('logs') && selected ? inspectionTarget(query, selected.key, origin) : undefined}
+      traffic={traffic}
+      inspect={
+        hasError && source.signals?.includes('logs') && selected
+          ? inspectionTarget(query, selected.key, origin)
+          : undefined
+      }
       failedTrace={failedTraceTarget(query, other ?? finding, origin)}
       loading={insights.kind === 'loading' || settings.isFetching}
     />

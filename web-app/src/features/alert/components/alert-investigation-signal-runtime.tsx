@@ -74,6 +74,11 @@ export function AlertLogsSection({
     <InvestigationSection title={t('alertInvestigation.sections.logs')} evidenceCurrent>
       {state.snapshot.logs.state === 'ready' && panel?.outcome.state === 'ready' ? (
         <div className={styles.signalBody}>
+          {state.snapshot.logs.truncated && (
+            <div className={styles.sampleNote}>
+              {t('alertInvestigation.sampledLogs', { size: state.snapshot.logs.records.length })}
+            </div>
+          )}
           <HertzBeatLogsTableResult
             title={t('alertInvestigation.sections.logs')}
             ariaLabel={t('alertInvestigation.logs.records')}

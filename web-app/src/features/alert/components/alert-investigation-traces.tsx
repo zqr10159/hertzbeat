@@ -37,6 +37,11 @@ export function AlertTracesSection({ state, onOpen }: { state: ReadyState; onOpe
     <InvestigationSection title={t('alertInvestigation.sections.traces')} evidenceCurrent>
       {state.snapshot.traces.state === 'ready' ? (
         <div className={styles.tableScroll}>
+          {state.snapshot.traces.truncated && (
+            <div className={styles.sampleNote}>
+              {t('alertInvestigation.sampledTraces', { size: state.snapshot.traces.traces.length })}
+            </div>
+          )}
           <table className={styles.evidenceTable}>
             <thead>
               <tr>

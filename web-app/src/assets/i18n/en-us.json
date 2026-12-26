@@ -6030,7 +6030,9 @@
       "last": "Latest in window",
       "failure": "Failed",
       "success": "Succeeded"
-    }
+    },
+    "sampledLogs": "Showing the {{size}} logs closest to the alert trigger.",
+    "sampledTraces": "Showing the {{size}} traces that started closest to the alert trigger."
   },
   "aiSchedules": {
     "title": "Scheduled tasks",
@@ -6178,7 +6180,8 @@
       "rolledBackTo": "Rolled back to {{version}}",
       "afterErrors": "Service errors / requests after rollback",
       "rollbackErrors": "Errors observed after rollback",
-      "reviewNumber": "Code review #{{number}}"
+      "reviewNumber": "Code review #{{number}}",
+      "windowRequests": "Service errors / requests in this window"
     },
     "noHealthEvidence": "No health evaluation is available. A linked monitor, an active alert, or a service incident can provide evidence.",
     "deliverySettings": {

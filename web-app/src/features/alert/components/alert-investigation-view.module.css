@@ -72,6 +72,13 @@
   padding: var(--hb-space-3);
 }
 
+.sampleNote {
+  padding: var(--hb-space-2) var(--hb-space-3);
+  color: var(--hb-text-secondary);
+  border-bottom: 1px solid var(--hb-border-subtle);
+  font-size: var(--hb-font-size-secondary);
+}
+
 .signalBody {
   max-width: 100%;
   min-width: 0;

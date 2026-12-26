@@ -33,6 +33,7 @@ import {
   buildAlertInvestigationTopologyPath,
   buildAlertInvestigationTracePath
 } from '../model/alert-investigation-handoff';
+import { alertErrorSample } from '../model/alert-error-sample';
 import { readAlertInvestigationRoute } from '../model/alert-investigation-route';
 
 export function AlertInvestigationPage() {
@@ -53,7 +54,13 @@ export function AlertInvestigationPage() {
         state={state}
         onBack={() => void navigate(state.route.returnTo)}
         changeEvidence={
-          changes && <AlertReleaseEvidence query={changes.query} origin={{ state: changes.state, owner }} />
+          changes && (
+            <AlertReleaseEvidence
+              query={changes.query}
+              errorVersion={alertErrorSample(state.snapshot)?.version}
+              origin={{ state: changes.state, owner }}
+            />
+          )
         }
         onOpenChanges={
           changes

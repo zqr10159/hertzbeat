@@ -110,11 +110,11 @@ function Destination() {
   const location = useLocation();
   return <output>{JSON.stringify(location.state)}</output>;
 }
-function view(q = query) {
+function view(q = query, errorVersion?: string) {
   return (
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <AlertReleaseEvidence query={q} origin={origin} />
+        <AlertReleaseEvidence query={q} origin={origin} errorVersion={errorVersion} />
         <Destination />
       </MemoryRouter>
     </QueryClientProvider>
@@ -210,6 +210,23 @@ it('opens the incident deployment and commit in one step with the original alert
   expect(screen.getByRole('status')).toHaveTextContent('team-user');
 });
 
+it('keeps a collection failure separate from 27 error-free requests with ordinary logs', async () => {
+  const traffic = { time: 3100, requests: 27, errors: 0 };
+  setup({ ...evidence, events: [deploy], trend: [traffic] }, { ...insights, findings: [], totalFindings: 0 });
+  render(view());
+  const block = await screen.findByText(/services.changes.windowRequests/);
+  expect(block).toHaveTextContent('0 / 27');
+  expect(screen.queryByRole('link', { name: 'services.changes.inspectCommit' })).toBeNull();
+});
+it('allows a matched error log without a trace comparison and removes the shortcut for another version', async () => {
+  setup({ ...evidence, events: [deploy] }, { ...insights, findings: [], totalFindings: 0 });
+  const result = render(view(query, deploy.version));
+  const name = 'services.changes.inspectCommit';
+  expect(await screen.findByRole('link', { name })).toBeVisible();
+  result.rerender(view(query, '2.4.0'));
+  expect(screen.queryByRole('link', { name })).toBeNull();
+  expect(screen.queryByText(/services.changes.windowRequests/)).toBeNull();
+});
 it('goes from the alert to the failed span and preserves the service and original alert', async () => {
   setup(evidence);
   render(view());

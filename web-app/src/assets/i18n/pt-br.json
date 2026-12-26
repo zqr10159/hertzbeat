@@ -6030,7 +6030,9 @@
       "last": "Última no período",
       "failure": "Falhou",
       "success": "Com êxito"
-    }
+    },
+    "sampledLogs": "Exibindo os {{size}} logs mais próximos do disparo do alerta.",
+    "sampledTraces": "Exibindo os {{size}} traces iniciados mais perto do disparo do alerta."
   },
   "aiSchedules": {
     "title": "Tarefas agendadas",
@@ -6178,7 +6180,8 @@
       "rolledBackTo": "Reversão para {{version}} concluída",
       "afterErrors": "Falhas / requisições do serviço após a reversão",
       "rollbackErrors": "Ainda há erros após a reversão",
-      "reviewNumber": "Revisão de código #{{number}}"
+      "reviewNumber": "Revisão de código #{{number}}",
+      "windowRequests": "Erros do serviço / requisições no período"
     },
     "noHealthEvidence": "Ainda não há uma avaliação de saúde. Um monitor vinculado, um alerta ativo ou um incidente do serviço pode fornecer evidências.",
     "deliverySettings": {

@@ -40,6 +40,11 @@
 .line a {
   color: color-mix(in srgb, var(--hb-brand-accent) 67%, var(--hb-text-primary));
 }
+.inspect {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .line a:hover {
   text-decoration: underline;
 }

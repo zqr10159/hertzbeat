@@ -114,6 +114,8 @@ describe('AlertInvestigationView', () => {
       atAlert: { ...snapshot.collection.event!, observedAt: 1499, outcome: 'FAILURE' },
       event: { ...snapshot.collection.event!, observedAt: 1800, outcome: 'SUCCESS' }
     };
+    snapshot.logs.truncated = true;
+    snapshot.traces.truncated = true;
     const onOpenTrace = vi.fn();
     const onOpenLog = vi.fn();
     render(
@@ -130,6 +132,8 @@ describe('AlertInvestigationView', () => {
       />
     );
     const focus = screen.getByRole('region', { name: 'alertInvestigation.focus.title' });
+    expect(screen.getByText('alertInvestigation.sampledLogs')).toBeVisible();
+    expect(screen.getByText('alertInvestigation.sampledTraces')).toBeVisible();
     expect(focus).toHaveTextContent('example.QuoteFailure');
     expect(focus).toHaveTextContent('HTTP 500');
     expect(focus).toHaveTextContent('2.8.0');

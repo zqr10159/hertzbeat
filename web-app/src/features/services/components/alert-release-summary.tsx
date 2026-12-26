@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { DeploymentUnitOutlined } from '@ant-design/icons';
+import { BugOutlined, DeploymentUnitOutlined } from '@ant-design/icons';
 import { Link, type LinkProps } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { ServicesQuery } from '@/shared/navigation/services-path';
@@ -23,7 +23,7 @@ import type { DeliverySettings } from '../model/delivery-settings';
 import { deliveryLinks } from '../model/delivery-links';
 import { formatMeasure } from '../model/insight-measure';
 import type { releaseSource } from '../model/release-investigation';
-import type { Release } from '../model/service-changes';
+import type { Release, serviceTraffic } from '../model/service-changes';
 import type { ServiceInsight } from '../model/service-insights';
 import type { PhaseResult } from '../model/rollback-evidence';
 import { PhaseCount, PhaseRun } from './rollback-review';
@@ -38,6 +38,7 @@ type Props = {
   source: ReturnType<typeof releaseSource>;
   settings: DeliverySettings | undefined;
   finding: ServiceInsight | undefined;
+  traffic: ReturnType<typeof serviceTraffic>;
   loading: boolean;
   after: PhaseResult | undefined;
   inspect: Pick<LinkProps, 'to' | 'state'> | undefined;
@@ -45,8 +46,9 @@ type Props = {
 };
 
 export function AlertReleaseSummary(props: Props) {
-  const { t } = useTranslation();
-  const { query, selected, finding, loading } = props;
+  const { t, i18n } = useTranslation();
+  const { query, selected, finding, loading, traffic } = props;
+  const number = new Intl.NumberFormat(i18n.language);
   return (
     <div className={styles.summary} aria-busy={loading} aria-live="polite">
       {selected ? (
@@ -60,8 +62,20 @@ export function AlertReleaseSummary(props: Props) {
           {finding?.kind === 'ERROR_RATE' && props.failedTrace && (
             <Link {...props.failedTrace}>{t('serviceMap.context.openFailedTrace')}</Link>
           )}
+          {!loading && !props.other && finding?.kind !== 'ERROR_RATE' && traffic && traffic.requests > 0 && (
+            <span>
+              {t('services.changes.windowRequests')}{' '}
+              <strong>
+                {number.format(traffic.errors)} / {number.format(traffic.requests)}
+              </strong>
+            </span>
+          )}
           <CodeEvidence {...props} />
-          {props.inspect && <Link {...props.inspect}>{t('services.changes.inspectCommit')}</Link>}
+          {props.inspect && (
+            <Link className={styles.inspect} {...props.inspect}>
+              <BugOutlined aria-hidden /> {t('services.changes.inspectCommit')}
+            </Link>
+          )}
         </div>
       )}
       {props.after && <AfterRollback phase={props.after} settings={props.settings} />}

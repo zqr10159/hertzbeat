@@ -6030,7 +6030,9 @@
       "last": "窗口内最新",
       "failure": "采集失败",
       "success": "采集成功"
-    }
+    },
+    "sampledLogs": "仅显示最接近触发时间的 {{size}} 条日志。",
+    "sampledTraces": "仅显示开始时间最接近告警触发时间的 {{size}} 条链路。"
   },
   "aiSchedules": {
     "title": "定时任务",
@@ -6178,7 +6180,8 @@
       "rolledBackTo": "已回滚到 {{version}}",
       "afterErrors": "回滚后服务错误请求 / 总请求",
       "rollbackErrors": "回滚后仍有错误",
-      "reviewNumber": "代码评审 #{{number}}"
+      "reviewNumber": "代码评审 #{{number}}",
+      "windowRequests": "窗口内服务错误请求 / 总请求"
     },
     "noHealthEvidence": "尚无可用的健康评估。已关联的监控、活动告警或服务事件可提供依据。",
     "deliverySettings": {

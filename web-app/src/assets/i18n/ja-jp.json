@@ -6030,7 +6030,9 @@
       "last": "期間内の最新",
       "failure": "収集失敗",
       "success": "収集成功"
-    }
+    },
+    "sampledLogs": "アラート発生時刻に近いログを {{size}} 件表示しています。",
+    "sampledTraces": "開始時刻がアラート発生時刻に近いトレースを {{size}} 件表示しています。"
   },
   "aiSchedules": {
     "title": "定期タスク",
@@ -6178,7 +6180,8 @@
       "rolledBackTo": "{{version}} にロールバック済み",
       "afterErrors": "復旧操作後のサービスの失敗件数 / リクエスト総数",
       "rollbackErrors": "ロールバック後もエラーを検出",
-      "reviewNumber": "コードレビュー #{{number}}"
+      "reviewNumber": "コードレビュー #{{number}}",
+      "windowRequests": "期間内のサービスのエラー数 / リクエスト総数"
     },
     "noHealthEvidence": "ヘルス評価はまだありません。関連付けた監視、発生中のアラート、またはサービスのインシデントが評価の根拠になります。",
     "deliverySettings": {

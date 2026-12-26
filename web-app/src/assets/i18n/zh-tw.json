@@ -6030,7 +6030,9 @@
       "last": "期間內最新",
       "failure": "採集失敗",
       "success": "採集成功"
-    }
+    },
+    "sampledLogs": "僅顯示最接近觸發時間的 {{size}} 筆日誌。",
+    "sampledTraces": "僅顯示開始時間最接近告警觸發時間的 {{size}} 條追蹤。"
   },
   "aiSchedules": {
     "title": "定時任務",
@@ -6178,7 +6180,8 @@
       "rolledBackTo": "已回滾至 {{version}}",
       "afterErrors": "回滾後服務錯誤請求 / 總請求",
       "rollbackErrors": "回滾後仍有錯誤",
-      "reviewNumber": "程式碼審查 #{{number}}"
+      "reviewNumber": "程式碼審查 #{{number}}",
+      "windowRequests": "時間範圍內服務錯誤請求 / 總請求"
     },
     "noHealthEvidence": "尚無可用的健康評估。已關聯的監控、作用中的警報或服務事件可提供依據。",
     "deliverySettings": {
