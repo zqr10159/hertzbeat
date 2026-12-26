@@ -15,9 +15,10 @@
  * limitations under the License.
  */
 
-import { Button, Space, Tag } from 'antd';
+import { Button, Tag } from 'antd';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatShortLocalTime, formatZonedTimeRange } from '@/shared/time';
 
 import type { AlertInvestigationSnapshot } from '../model/alert-investigation-contract';
 import type { AlertInvestigationRoute } from '../model/alert-investigation-route';
@@ -28,22 +29,19 @@ type ReadyRoute = Extract<AlertInvestigationRoute, { kind: 'ready' }>;
 export function AlertInvestigationHeader({
   route,
   snapshot,
-  onOpenChanges,
   onBack
 }: {
   route: ReadyRoute;
   snapshot: AlertInvestigationSnapshot;
-  onOpenChanges?: (() => void) | undefined;
   onBack: () => void;
 }) {
   const { t } = useTranslation();
+  const status = snapshot.alert.status;
+  const known = status && ['resolved', 'firing', 'acknowledged', 'pending', 'unknown'].includes(status);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
-  const formatter = new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'short',
-    timeStyle: 'medium',
-    timeZone: route.window.timeZone
-  });
+  const { from, to, timeZone } = route.window;
+  const { anchor } = snapshot.window;
   return (
     <header className={styles.contextBand}>
       <div className={styles.headerCopy}>
@@ -51,19 +49,22 @@ export function AlertInvestigationHeader({
           {snapshot.alert.name ?? t('alertInvestigation.unnamedAlert')}
         </h1>
         <div className={styles.headerMeta}>
-          <Tag>{snapshot.alert.status ?? t('alertInvestigation.notRecorded')}</Tag>
+          <Tag color={status === 'firing' ? 'error' : status === 'resolved' ? 'success' : 'default'}>
+            {known ? t('alert.status.' + status) : (status ?? t('alertInvestigation.notRecorded'))}
+          </Tag>
           <Tag>{snapshot.alert.severity?.toUpperCase() ?? t('alertInvestigation.notRecorded')}</Tag>
-          <span>{t('alertInvestigation.exactWindow')}</span>
-          <time>{`${formatter.format(route.window.from)} – ${formatter.format(route.window.to)}`}</time>
-          <span>{t('alertInvestigation.anchor')}</span>
-          <time>{formatter.format(snapshot.window.anchor)}</time>
+          <span>
+            {t('alertInvestigation.exactWindow')}{' '}
+            <time>{formatZonedTimeRange(from, to, { timeZone, date: true })}</time>
+          </span>
+          <span>
+            {t('alertInvestigation.anchor')}{' '}
+            <time>{formatShortLocalTime(anchor, { timeZone, date: true, milliseconds: anchor % 1000 !== 0 })}</time>
+          </span>
         </div>
         {snapshot.alert.summary ? <p>{snapshot.alert.summary}</p> : null}
       </div>
-      <Space wrap>
-        {onOpenChanges && <Button onClick={onOpenChanges}>{t('services.openChanges')}</Button>}
-        <Button onClick={onBack}>{t('alertInvestigation.actions.back')}</Button>
-      </Space>
+      <Button onClick={onBack}>{t('alertInvestigation.actions.back')}</Button>
     </header>
   );
 }

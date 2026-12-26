@@ -81,6 +81,7 @@ export function ExploreFocusedTracePage({
       <OperationalResultRegion>
         {state.kind === 'ready' ? (
           <ExploreTraceInvestigationView
+            runtimeCommit={investigation.runtimeCommit}
             supportingEvidence={investigation.supportingEvidence}
             drawerPresentation={common.embedded === true}
             onAddSpanFilter={common.onAddSpanFilter}

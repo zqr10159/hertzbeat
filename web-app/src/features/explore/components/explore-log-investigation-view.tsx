@@ -145,7 +145,8 @@ function LogEvidenceSection({
             {nearbyPanel ? (
               <HertzBeatLogsTableResult
                 title={t('exploreInvestigation.sections.nearbyLogs')}
-                ariaLabel={t('exploreInvestigation.sections.nearbyLogs')}
+                ariaLabel={t('exploreInvestigation.logs.nearbyScope')}
+                logDisplay={{ timeZone: state.route.window.timeZone, density: 'compact', wrap: false, showTime: true }}
                 messages={messages}
                 query={nearbyPanel.query}
                 outcome={nearbyPanel.outcome}

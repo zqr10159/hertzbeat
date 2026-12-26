@@ -267,7 +267,7 @@ test('Explore live logs owns one native stream through pause, reconnect, and sco
   });
   await page.goto('/explore?' + initial.toString());
 
-  await expect(page.getByRole('heading', { level: 2, name: 'Logs', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Logs', exact: true })).toBeVisible();
   await expect.poll(async () => (await readLiveLogSseState()).active).toBe(1);
   await expect(page.getByText('Log stream connected')).toBeVisible();
   await emitLiveLogEvent('LOG_EVENT', liveLogRow('checkout ready'));

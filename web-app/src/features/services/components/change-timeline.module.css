@@ -21,11 +21,30 @@
   border-block: 1px solid var(--hb-border-subtle);
 }
 .tools {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
+}
+.tools,
+.title,
+.current {
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--hb-space-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.current {
+  color: var(--hb-text-secondary);
+  font-size: var(--hb-font-size-secondary);
+  font-variant-numeric: tabular-nums;
+  margin-inline-start: var(--hb-space-2);
+}
+.current::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  background: var(--hb-brand-accent);
+  transform: rotate(45deg);
 }
 .tools h3 {
   margin: 0;

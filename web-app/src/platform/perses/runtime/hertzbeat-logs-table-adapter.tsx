@@ -35,6 +35,7 @@ import {
   logIndex,
   resolveRovingIndex,
   decorateRow,
+  decorateReadOnlyRow,
   decorateLogRowGroup,
   formatVisibleTimestamp,
   setRovingFocus,
@@ -484,7 +485,7 @@ function synchronizeLogRows(
     if (columns) decorateLogColumns(row, index, columns, rowHeight, showContent, showTime);
     animateLogArrival(row, getArrival?.(index));
   }
-  if (metadata.getAriaLabel) decorateLogRowGroup(root);
+  decorateLogRowGroup(root);
   clearHighlights.current();
   clearHighlights.current = highlightLogMessages(root, messageSearch);
 }
@@ -494,6 +495,7 @@ function decorateSelectableLogRow(
   index: number,
   rovingIndex: number | undefined,
   {
+    columns,
     controlsId,
     inspectionDisabled,
     getAriaLabel,
@@ -513,5 +515,6 @@ function decorateSelectableLogRow(
       showService: getServiceLabel != null,
       showTime
     });
-  else row.setAttribute('role', 'row');
+  else if (columns) row.setAttribute('role', 'row');
+  else decorateReadOnlyRow(row, showTime);
 }

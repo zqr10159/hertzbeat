@@ -21,6 +21,7 @@ import type { ExactTimeWindow } from '@/shared/query-context';
 import { useLogPreferenceScope } from '../controller/use-log-preference-scope';
 import { issueRequest } from '../controller/log-issue-request';
 import { LogIssueDisclosure } from '../components/log-issue-disclosure';
+import type { IssueSourceResolver } from '@/features/services';
 import type { LogExploreQuery } from '../model/explore-query';
 
 const IssueList = lazy(async () => ({ default: (await import('./log-issue-list')).IssueList }));
@@ -29,12 +30,16 @@ export function ExploreErrorIssues({
   query,
   window,
   revision,
-  release
+  release,
+  sourceFor,
+  inspectCommit = false
 }: {
   query: LogExploreQuery;
   window: ExactTimeWindow;
   revision: number;
   release?: string | undefined;
+  sourceFor?: IssueSourceResolver | undefined;
+  inspectCommit?: boolean | undefined;
 }) {
   const { t } = useTranslation();
   const actor = useLogPreferenceScope();
@@ -50,9 +55,15 @@ export function ExploreErrorIssues({
   const request = issueRequest(actor, query, window, revision);
   const origin = { ...query, start: window.from, end: window.to, windowMode: undefined, autoRefreshMs: undefined };
   return (
-    <LogIssueDisclosure key={JSON.stringify([request, release])}>
+    <LogIssueDisclosure key={JSON.stringify([request, release, inspectCommit])} initiallyOpen={inspectCommit}>
       <Suspense fallback={<span role="status">{t('common.loading')}</span>}>
-        <IssueList query={origin} request={request} release={release} />
+        <IssueList
+          query={origin}
+          request={request}
+          release={release}
+          sourceFor={sourceFor}
+          inspectCommit={inspectCommit}
+        />
       </Suspense>
     </LogIssueDisclosure>
   );

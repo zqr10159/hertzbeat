@@ -16,7 +16,7 @@
  */
 
 import { Button } from 'antd';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { IssueFilters, LogIssue } from '../model/log-error-issues';
 import { useLogErrorIssues } from '../controller/use-log-error-issues';
@@ -26,17 +26,26 @@ import { LogIssueMonitorAction } from './log-issue-monitor-action';
 import { LogIssueFilters } from '../components/log-issue-filters';
 import { PatternPager } from '../components/log-pattern-controls';
 import { LogIssueMembers } from './log-issue-members';
+import type { IssueSourceResolver } from '@/features/services';
 import type { LogExploreQuery } from '../model/explore-query';
 
-type Props = { request: IssueRequest; query: LogExploreQuery; release?: string | undefined };
+type Props = {
+  request: IssueRequest;
+  query: LogExploreQuery;
+  release?: string | undefined;
+  sourceFor?: IssueSourceResolver | undefined;
+  inspectCommit: boolean;
+};
 const initial: IssueFilters = { order: 'users', release: '', filter: '' };
-export function IssueList({ request, query, release = '' }: Props) {
-  const { t } = useTranslation();
+export function IssueList({ request, query, release = '', sourceFor, inspectCommit }: Props) {
   const [filters, setFilters] = useState({ ...initial, release }),
     [page, setPage] = useState(0);
-  const [selected, setSelected] = useState<ReturnType<typeof selectIssue>>();
+  const [choice, setSelected] = useState<ReturnType<typeof selectIssue> | null>();
+  const results = useRef<HTMLDivElement>(null);
   const read = useLogErrorIssues(request, filters, page);
-  const data = read.data;
+  const only = inspectCommit && release && choice === undefined ? singleIssue(read) : undefined;
+  const selected = only ?? choice?.issue;
+  const focusFirst = () => results.current?.querySelector<HTMLButtonElement>('tbody button')?.focus();
   return (
     <>
       <LogIssueMonitorAction scope={request.scope} filters={filters} />
@@ -44,49 +53,76 @@ export function IssueList({ request, query, release = '' }: Props) {
         filters={filters}
         onApply={v => {
           setPage(0);
-          setSelected(undefined);
+          setSelected(null);
           setFilters(v);
         }}
       />
-      {read.isError && (
-        <p role="status">
-          {t('explore.logIssues.failed')} <Button onClick={() => void read.refetch()}>{t('common.retry')}</Button>
-        </p>
-      )}
-      {read.isPending && <p role="status">{t('common.loading')}</p>}
-      {!read.isError &&
-        data &&
-        (data.state === 'ready' ? (
-          <>
-            <p>
-              {t('explore.logIssues.coverage', {
-                errors: data.errors,
-                ungrouped: data.ungrouped,
-                issues: data.matchedIssues
-              })}
-            </p>
-            {data.items.length > 0 && (
-              <LogIssueTable
-                items={data.items}
-                zone={query.timeZone}
-                select={(issue, trigger) => setSelected(selectIssue(issue, trigger))}
-              />
-            )}
-            <PatternPager page={page} size={20} total={data.matchedIssues} onPage={setPage} t={t} />
-          </>
-        ) : (
-          <p role="status">{t('explore.logIssues.budget')}</p>
-        ))}
+      <div ref={results}>
+        <IssueResults
+          {...{ read, page, setPage }}
+          inspectCommit={inspectCommit && !selected}
+          zone={query.timeZone}
+          select={(issue, trigger) => setSelected(selectIssue(issue, trigger))}
+        />
+      </div>
       {selected && (
         <LogIssueMembers
-          issue={selected.issue}
-          {...{ request, filters, query }}
+          key={selected.id}
+          issue={selected}
+          {...{ request, filters, query, sourceFor, inspectCommit }}
           close={() => {
-            setSelected(undefined);
-            requestAnimationFrame(() => selected.restoreFocus());
+            setSelected(null);
+            requestAnimationFrame(choice?.restoreFocus ?? focusFirst);
           }}
         />
       )}
+    </>
+  );
+}
+
+function singleIssue(read: ReturnType<typeof useLogErrorIssues>) {
+  if (read.isFetching || read.isError || read.data?.state !== 'ready') return;
+  const { matchedIssues, items, ungrouped } = read.data;
+  if (matchedIssues === 1 && ungrouped === 0 && items[0]?.occurrences) return items[0];
+}
+
+type ResultsProps = {
+  read: ReturnType<typeof useLogErrorIssues>;
+  page: number;
+  setPage: (page: number) => void;
+  inspectCommit: boolean;
+  zone: string | undefined;
+  select: (issue: LogIssue, trigger: HTMLElement) => void;
+};
+
+function IssueResults({ read, page, setPage, inspectCommit, zone, select }: ResultsProps) {
+  const { t } = useTranslation();
+  if (read.isFetching || read.isPending) return <p role="status">{t('common.loading')}</p>;
+  if (read.isError)
+    return (
+      <p role="status">
+        {t('explore.logIssues.failed')} <Button onClick={() => void read.refetch()}>{t('common.retry')}</Button>
+      </p>
+    );
+  const data = read.data;
+  if (data.state !== 'ready') return <p role="status">{t('explore.logIssues.budget')}</p>;
+  return (
+    <>
+      <p>
+        {t('explore.logIssues.coverage', {
+          errors: data.errors,
+          ungrouped: data.ungrouped,
+          issues: data.matchedIssues
+        })}
+        {inspectCommit && (
+          <>
+            {' '}
+            · {t(data.items.length ? 'explore.logIssues.suspect.chooseIssue' : 'explore.logIssues.suspect.noMatches')}
+          </>
+        )}
+      </p>
+      {data.items.length > 0 && <LogIssueTable items={data.items} zone={zone} select={select} />}
+      <PatternPager page={page} size={20} total={data.matchedIssues} onPage={setPage} t={t} />
     </>
   );
 }

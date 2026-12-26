@@ -72,12 +72,12 @@ export function ExploreQueryBody({
         data-mobile-open={compactLogFilters ? filtersOpen : undefined}
         onSubmit={submit}
       >
-        {showFilterHeading(Boolean(results), query, facets, draft) && <h3>{t('explore.addFilters')}</h3>}
+        {showFilterHeading(Boolean(results), query, facets, draft) && <h2>{t('explore.addFilters')}</h2>}
         {activeFilters}
         {traceFilters ? (
           <>
             <section className={layout.traceBasics} aria-label={t('exploreTrace.layout.basicFilters')}>
-              <h3>{t('exploreTrace.layout.basicFilters')}</h3>
+              <h2>{t('exploreTrace.layout.basicFilters')}</h2>
               {children}
             </section>
             {facets}

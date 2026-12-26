@@ -23,7 +23,11 @@ import { LeftOutlined, RightOutlined } from '@ant-design/icons';
 import type { TFunction } from 'i18next';
 
 import type { useExplorePageController } from '../controller/use-explore-page-controller';
-import { traceBackgroundPath, traceSiblingPaths } from '../model/explore-detail-workspace-model';
+import {
+  traceBackgroundPath,
+  traceChangesReturnPath,
+  traceSiblingPaths
+} from '../model/explore-detail-workspace-model';
 import styles from '../components/explore-trace-drawer.module.css';
 import { lazy, Suspense } from 'react';
 
@@ -42,12 +46,14 @@ export function ExploreTraceDrawer({
   const query = controller.focusedQuery;
   if (query.signal !== 'traces') return null;
   const siblings = traceSiblingPaths(controller.query, query, controller.result);
+  const changes = traceChangesReturnPath(query);
   return (
     <Drawer
       open
       closable={{ placement: 'end' }}
       rootClassName={styles.drawer ?? ''}
       title={t('exploreTrace.detail')}
+      extra={changes && <BackToChanges t={t} onBack={() => controller.openPath(changes)} />}
       width="min(1280px, calc(100vw - 32px))"
       styles={{ body: { padding: 20 }, mask: { opacity: 0.2 }, wrapper: { maxWidth: '100vw' } }}
       onClose={() => controller.openPath(traceBackgroundPath(query))}
@@ -82,5 +88,13 @@ export function ExploreTraceDrawer({
         />
       </Suspense>
     </Drawer>
+  );
+}
+
+function BackToChanges({ t, onBack }: { t: TFunction; onBack: () => void }) {
+  return (
+    <Button type="link" size="small" className={styles.changes ?? ''} onClick={onBack}>
+      {t('exploreInvestigation.trace.backToChanges')}
+    </Button>
   );
 }

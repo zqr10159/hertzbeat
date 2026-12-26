@@ -17,9 +17,9 @@
 
 import { z } from 'zod';
 import { apiMessageDelete, apiMessageGet, apiMessagePut } from '@/core/http/api-message';
+import { normalizeDeliveryUrl } from '@/shared/service-catalog/delivery-url';
 import {
   deliveryLimit,
-  normalizeDeliveryUrl,
   validDeliveryPath,
   validPipelineId,
   type DeliverySettingsSnapshot,

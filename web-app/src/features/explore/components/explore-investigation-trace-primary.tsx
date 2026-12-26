@@ -27,6 +27,7 @@ import {
 import type { InvestigationPersesResults } from '../model/explore-investigation-contract';
 import { investigationDurationNanoToMillis } from '../model/explore-investigation-model';
 import { InvestigationSpanInspector } from './explore-investigation-span-inspector';
+import type { SpanRuntimeCommit } from '../model/trace-span-runtime';
 import { TraceErrorAction } from './explore-trace-error-action';
 import { SpanAttributeDetails } from './explore-span-attribute-details';
 import { LOADED_SPAN_LIMIT } from '../model/trace-operation-statistics';
@@ -37,6 +38,8 @@ type GanttPanel = NonNullable<InvestigationPersesResults['gantt']> & {
   outcome: Extract<HertzBeatTraceGanttQueryOutcome, { state: 'ready' }>;
 };
 type Props = SpanFilterControls & {
+  timeZone: string;
+  runtimeCommit?: SpanRuntimeCommit | undefined;
   panel: GanttPanel;
   selectedSpanId?: string | undefined;
   inspectorInitiallyOpen?: boolean | undefined;
@@ -68,7 +71,7 @@ export function InvestigationTracePrimary(props: Props) {
           title={
             detail.rootSpanName ?? detail.representativeSpan?.spanName ?? t('exploreInvestigation.sections.traces')
           }
-          ariaLabel={t('exploreInvestigation.sections.traces')}
+          ariaLabel={t('exploreInvestigation.trace.tabs.waterfall')}
           messages={props.messages}
           query={{ ...props.panel.query, ...(props.selectedSpanId ? { spanId: props.selectedSpanId } : {}) }}
           outcome={props.panel.outcome}
@@ -78,6 +81,8 @@ export function InvestigationTracePrimary(props: Props) {
         <div className={styles.inspectorSlot} data-investigation-inspector-slot data-open={open && !!selected}>
           {open && selected ? (
             <InvestigationSpanInspector
+              timeZone={props.timeZone}
+              runtimeCommit={props.runtimeCommit}
               onAddSpanFilter={props.evidenceCurrent ? props.onAddSpanFilter : undefined}
               onApplySpanFilters={props.evidenceCurrent ? props.onApplySpanFilters : undefined}
               spanFilterDisabledReason={props.spanFilterDisabledReason}

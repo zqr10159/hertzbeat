@@ -26,6 +26,7 @@ import {
   investigationUnixNanoToEpochMillis
 } from '@/features/explore';
 import { HertzBeatLogsTableResult } from '@/platform/perses';
+import { formatShortLocalTime } from '@/shared/time';
 
 import type { AlertInvestigationViewState } from '../model/alert-investigation-contract';
 import styles from './alert-investigation-view.module.css';
@@ -50,7 +51,7 @@ export function AlertMetricsSection({ state, onOpen }: { state: ReadyState; onOp
       actionLabel={t('alertInvestigation.actions.openMetrics')}
       evidenceCurrent
     >
-      <AnchorMarker state={state} />
+      {panels.length > 0 && <AnchorMarker state={state} />}
       <InvestigationMetricPanels
         metricBlock={state.snapshot.metrics}
         panels={panels}
@@ -75,8 +76,9 @@ export function AlertLogsSection({
         <div className={styles.signalBody}>
           <HertzBeatLogsTableResult
             title={t('alertInvestigation.sections.logs')}
-            ariaLabel={t('alertInvestigation.sections.logs')}
+            ariaLabel={t('alertInvestigation.logs.records')}
             messages={investigationPrimitiveMessages(t, messageScope)}
+            logDisplay={{ timeZone: state.route.window.timeZone, density: 'compact', wrap: false, showTime: true }}
             query={panel.query}
             outcome={panel.outcome}
           />
@@ -129,5 +131,5 @@ function formatLogTime(value: string, timeZone: string, t: (key: string) => stri
   const millis = investigationUnixNanoToEpochMillis(value);
   return millis == null
     ? t('alertInvestigation.notRecorded')
-    : new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'medium', timeZone }).format(millis);
+    : formatShortLocalTime(millis, { timeZone, date: true, milliseconds: true });
 }

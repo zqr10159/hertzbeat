@@ -266,6 +266,13 @@ Only the following type and context combinations are accepted. Send the full eve
 
 For a structured CloudEvent wrapper, put this entire object in `data`. Match the outer `id`, `source`, `type` and `time` to the context's `id`, `source`, `type` and `timestamp`, and set the outer `subject` to `subject.id`.
 
+## Follow an alert to a revision
+
+1. Open the alert investigation. Check the service, namespace, environment, time zone and alert time. For a unique match the summary shows the last successful deployment at or before the alert. If several deployments match, use **View service changes** and select the right one.
+2. When a version stands out, check the failed request count and total. **Other requests** means the remaining requests in the same service scope and time window. A rollback can put a healthy version back in service while the window still contains failures from a different version.
+3. Choose **Open trace for failed request** when available. Check the failed span's version, repository and commit against the deployment. The span can link to a commit when the same version and revision pair is confirmed by trace observations and the repository is trusted. Choose **Back to releases & changes** to continue with the same window.
+4. Check the linked monitor's last collection at or before the alert and compare the metrics, traces and logs. A check measures the service's availability. Use the telemetry and the delivery record to identify the running code. If you switch to a different deployment, choose **Back to deployment at alert time** to restore the original selection.
+
 ## Interpret the timeline
 
 - The page selects the latest success at or before the alert time, or the window end when there is no alert. If multiple successes share that millisecond, select a record yourself, even when the version tags match. Select another marker or history row to inspect a failure or rollback. `previous` is the last successful delivery API event strictly before the window. If several successes share that timestamp, the API omits the preceding release. Expand the window to inspect those events.
@@ -279,15 +286,23 @@ For a structured CloudEvent wrapper, put this entire object in `data`. Match the
 
 Choose **Compare versions**, then select a **Baseline version** and a **Comparison version**. Check version totals, endpoint changes and observed error types. The action needs two distinct versions observed in traces in the same window. Version labels for comparison are limited to 128 characters. A version found only in logs or metrics still appears under **Observed versions**. Request totals and latency require SERVER spans.
 
+The comparison prefers the previous successful deployment of a different version as the baseline when both versions have trace data. Otherwise, check the two selectors before interpreting the results. You can inspect both commits individually when the corresponding revisions are unambiguous and trusted.
+
 **View Git diff** additionally requires one unambiguous full SHA per version, different SHAs in the same confirmed repository and an untruncated result. A version comparison can still be useful without a Git link.
 
 If metrics are missing from `signals`, check that the metric series retains `service_version` and the matching service, namespace and environment labels. For revision evidence, the same sample must also retain `vcs_repository_url_full` and `vcs_ref_head_revision` or `git_commit_sha`.
 
 ## Investigate errors in one version
 
-Select a deployment, then open **Related evidence → Logs → Error issues**. Check the **Release** filter against the selected version. This panel filters error records by the resource's `service.version`. Without a version, or if the version exceeds the panel's 256-character limit, check the filter before interpreting the results. Other service findings can cover the whole window.
+For a successful deployment with observed logs, choose **Find suspect commit**. One matching issue opens directly. If several issues match, select the one whose error and stack trace correspond to the failed request.
+
+You can also open **Related evidence → Logs → Error issues**. Check the **Release** filter against the selected version. This panel filters error records by the resource's `service.version`. Without a version, or if the version exceeds the panel's 256-character limit, check the filter before interpreting the results. Other service findings can cover the whole window.
 
 **Suspect commit** in the issue details uses the first retained occurrence of the issue, which may predate the selection. To enable line attribution, an administrator must separately provide Git and a trusted, complete local repository of the original application on the HertzBeat server. Confirming a web link does not clone, update or authorize a local repository.
+
+Compare the deployment commit, the file and line in that revision, and the candidate commit that last changed the line. A line can be unchanged between a working and a failing deployment. Check the inputs, configuration and dependencies before assigning a cause. Code links require a confirmed repository, a unique revision corroborated by logs for the selected release, and the same first occurrence in the filtered results. If an earlier occurrence falls outside the filter, inspect that original sample separately.
+
+Run `git --no-lazy-fetch --version` as the HertzBeat service user to check that its Git installation supports local-only history lookup.
 
 Merge a binding like this into the server configuration. Replace `default` with the authenticated workspace ID. The source is the log source kind, usually `external`, independent of the CI event's `source`.
 

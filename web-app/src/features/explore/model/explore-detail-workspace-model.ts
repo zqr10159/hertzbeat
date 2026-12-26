@@ -16,11 +16,19 @@
  */
 
 import { applicationRoutePaths } from '@/shared/navigation/app-paths';
+import { canonicalServicesReturnPath } from '@/shared/navigation/services-path';
+import { servicePathQuery } from '@/shared/navigation/service-visit';
 import { exploreInvestigationRoute } from './explore-investigation-model';
 import { buildExplorePath, mergeExploreQuery, normalizeExploreReturnTo, parseExploreQuery } from './explore-model';
 import { createTraceNavigation } from './explore-trace-navigation';
 import type { ExplorePageResultState } from './explore-result-model';
 import type { ExploreQuery } from './explore-query';
+
+export function traceChangesReturnPath(query: ExploreQuery) {
+  if (query.signal !== 'traces' || query.source === 'self') return;
+  const path = canonicalServicesReturnPath(query.servicesReturnTo);
+  if (path && servicePathQuery(path)?.section === 'changes') return path;
+}
 
 export function traceBackgroundQuery(query: ExploreQuery): ExploreQuery {
   if (exploreInvestigationRoute(query).kind !== 'trace') return query;

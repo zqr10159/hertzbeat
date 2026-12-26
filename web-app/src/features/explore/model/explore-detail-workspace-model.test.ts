@@ -16,15 +16,40 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { buildServicesPath } from '@/shared/navigation/services-path';
 import { buildExplorePath, parseExploreQuery } from './explore-model';
 import { buildSignalApiPath } from '../api/explore-api';
 import type { TraceRow } from './explore-signal-contract';
-import { traceBackgroundQuery, traceSiblingPaths } from './explore-detail-workspace-model';
+import { traceBackgroundQuery, traceChangesReturnPath, traceSiblingPaths } from './explore-detail-workspace-model';
 
 const focused = 'signal=traces&traceId=0123456789abcdef0123456789abcdef&start=1000&end=2000&timeZone=UTC';
 const parse = (value: string) => parseExploreQuery(new URLSearchParams(value));
 
 describe('Trace detail background context', () => {
+  it('returns to the exact originating release selection on direct entry and after switching spans', () => {
+    const source = buildServicesPath({
+      serviceName: 'checkout',
+      observed: true,
+      section: 'changes',
+      deploymentEvent: JSON.stringify(['service', 'release']),
+      start: 500,
+      end: 3000,
+      timeZone: 'UTC'
+    });
+    const detail = parse(focused + '&serviceName=checkout&servicesReturnTo=' + encodeURIComponent(source));
+    if (detail.signal !== 'traces') throw new Error('Expected traces');
+    expect(traceChangesReturnPath(detail)).toBe(source);
+    const next = parse(buildExplorePath({ ...detail, spanId: '0123456789abcdef' }).split('?')[1]!);
+    expect(traceChangesReturnPath(next)).toBe(source);
+    expect(
+      traceChangesReturnPath(parse(focused + '&serviceName=other&servicesReturnTo=' + encodeURIComponent(source)))
+    ).toBeUndefined();
+    expect(
+      traceChangesReturnPath({ ...detail, servicesReturnTo: source.replace('&section=changes', '') })
+    ).toBeUndefined();
+    expect(traceChangesReturnPath({ ...detail, servicesReturnTo: 'https://example.org' + source })).toBeUndefined();
+  });
+
   it('uses the frozen source filters, page and window rather than the narrower detail window', () => {
     const source = buildExplorePath(
       parse('signal=traces&serviceName=checkout&errorOnly=true&page=2&sort=duration_desc&start=500&end=3000')

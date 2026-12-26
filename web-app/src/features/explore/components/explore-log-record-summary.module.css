@@ -40,10 +40,10 @@
 .recordSummary [data-severity='ERROR'],
 .recordSummary [data-severity='FATAL'],
 .httpFailure {
-  color: var(--ant-color-error);
+  color: color-mix(in srgb, var(--hb-status-unavailable) 56%, var(--hb-text-primary));
 }
 .recordSummary [data-severity='WARN'] {
-  color: var(--ant-color-warning);
+  color: color-mix(in srgb, var(--hb-status-degraded) 50%, var(--hb-text-primary));
 }
 .recordMessage {
   margin: 0;

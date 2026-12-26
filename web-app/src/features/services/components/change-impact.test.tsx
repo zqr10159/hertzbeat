@@ -79,3 +79,51 @@ it('does not attribute old, other-version or unrelated findings to this deploy',
   rerender(<ChangeImpact query={query} selected={{ ...selected, status: 'FAILED' }} findings={[sample]} />);
   expect(container).toBeEmptyDOMElement();
 });
+
+it('can pivot from a rollback to the release serving the failed request without reassigning the error', () => {
+  const rollback = { ...selected, time: 30000, version: '1', key: '24' };
+  const select = vi.fn();
+  const { rerender } = render(
+    <MemoryRouter>
+      <ChangeImpact
+        query={{ ...query, anchor: 32000 }}
+        selected={rollback}
+        findings={[sample]}
+        rows={[rollback, selected]}
+        select={select}
+      />
+    </MemoryRouter>
+  );
+  expect(screen.queryByText('services.changes.versionWindow')).toBeNull();
+  expect(screen.getByText('services.changes.windowFailure')).toBeVisible();
+  screen.getByRole('button', { name: 'services.changes.investigateVersion' }).click();
+  expect(select).toHaveBeenCalledWith(selected.key);
+  rerender(
+    <MemoryRouter>
+      <ChangeImpact
+        query={{ ...query, anchor: 32000 }}
+        selected={rollback}
+        findings={[sample]}
+        rows={[rollback, selected, { ...selected, key: 'conflict' }]}
+        select={select}
+      />
+    </MemoryRouter>
+  );
+  expect(screen.getByRole('link')).toHaveAttribute('href', expect.stringContaining(sample.traceId));
+  expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('leads with the failing request and tells it apart from the latency sample', () => {
+  const latency = { ...sample, kind: 'LATENCY' as const, traceId: 'f'.repeat(32) };
+  render(
+    <MemoryRouter>
+      <ChangeImpact query={query} selected={selected} findings={[latency, sample]} />
+    </MemoryRouter>
+  );
+  expect(screen.getByText('10 / 50')).toBeVisible();
+  const [first, second] = screen.getAllByRole('link');
+  expect(first).toHaveAccessibleName('serviceMap.context.openFailedTrace');
+  expect(first?.getAttribute('href')).toContain(sample.traceId);
+  expect(second).toHaveAccessibleName('services.changes.latencySample');
+  expect(second?.getAttribute('href')).toContain(latency.traceId);
+});

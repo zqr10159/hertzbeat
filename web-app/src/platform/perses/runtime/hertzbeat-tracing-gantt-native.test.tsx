@@ -90,6 +90,7 @@ afterEach(() => {
 });
 describe('official Gantt host controls', () => {
   it('announces zero search matches while retaining all 17 spans and selection', () => {
+    const reactErrors = vi.spyOn(console, 'error');
     const forest = structuredClone(trace);
     const spans = forest.resourceSpans[0]!.scopeSpans[0]!.spans;
     for (let i = 2; i < 17; i++)
@@ -102,6 +103,7 @@ describe('official Gantt host controls', () => {
         </ChartsProvider>
       </ThemeProvider>
     );
+    expect(reactErrors.mock.calls.flat().join(' ')).not.toContain('Static children should always be an array');
     const input = screen.getByPlaceholderText('Search spans...');
     fireEvent.change(input, { target: { value: 'impossible-match' } });
     expect(screen.getByRole('status')).toHaveTextContent(en.explore.traceTools.searchNoMatches);

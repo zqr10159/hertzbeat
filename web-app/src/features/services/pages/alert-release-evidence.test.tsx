@@ -1,0 +1,217 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { apiMessageGet } from '@/core/http/api-message';
+import { AlertReleaseEvidence } from './alert-release-evidence';
+
+vi.mock('@/core/auth/session-context', () => ({ useSession: () => ({ session: { workspaceId: 'shop' } }) }));
+vi.mock('@/core/http/api-message', async original => ({
+  ...(await original<typeof import('@/core/http/api-message')>()),
+  apiMessageGet: vi.fn()
+}));
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({
+    i18n: { language: 'en-US' },
+    t: (key: string, options?: Record<string, unknown>) => [key, ...Object.values(options ?? {})].join(' ')
+  })
+}));
+
+const identity = { serviceName: 'checkout', environment: 'seoul-dev', serviceNamespace: 'orders' };
+const query = { ...identity, start: 2000, end: 5000, timeZone: 'UTC', observed: true, resolve: true, anchor: 3200 };
+const repo = 'https://github.com/acme/shop';
+const deploy = {
+  ...identity,
+  version: '2.4.1',
+  status: 'SUCCESS',
+  rollback: false,
+  time: 2700,
+  eventId: '2',
+  source: 'ci',
+  repositoryUrl: repo,
+  commitSha: 'a'.repeat(40)
+};
+const versions = [
+  {
+    version: deploy.version,
+    firstSeen: 2850,
+    lastSeen: 3500,
+    signals: ['traces', 'logs', 'metrics'],
+    revisions: [{ repositoryUrl: repo, commitSha: deploy.commitSha, signals: ['traces', 'logs'] }]
+  }
+];
+const evidence = {
+  identity,
+  start: 2000,
+  end: 5000,
+  workspaceId: 'shop',
+  state: 'ready',
+  entityId: '23',
+  versions,
+  deployments: [],
+  trend: [],
+  monitors: [],
+  truncated: false,
+  candidates: [],
+  telemetry: 'ready',
+  events: [{ ...deploy, eventId: '3', time: 4000, version: '2.4.0', rollback: true, commitSha: 'b'.repeat(40) }, deploy]
+};
+const settings = {
+  revision: 'c'.repeat(64),
+  locations: [{ repositoryUrl: repo, provider: 'github', id: 'web', paths: [] }],
+  pipelines: [],
+  suggestions: [],
+  fingerprints: []
+};
+const error = {
+  kind: 'ERROR_RATE',
+  dimension: 'service.version',
+  value: deploy.version,
+  cohort: { requests: 73, errors: 24, meanLatencyMs: 80 },
+  comparison: { requests: 107, errors: 0, meanLatencyMs: 10 },
+  traceId: 'b'.repeat(32),
+  spanId: 'a'.repeat(16),
+  seenAt: 3100
+};
+const insights = { start: 2000, end: 5000, requests: 180, comparableGroups: 2, totalFindings: 1, findings: [error] };
+const read = vi.mocked(apiMessageGet);
+let client: QueryClient;
+const origin = {
+  owner: 'team-user',
+  state: {
+    serviceInvestigation: {
+      kind: 'alert',
+      alertId: 8,
+      returnTo: '/alerts?status=firing',
+      start: 2000,
+      end: 5000,
+      timeZone: 'UTC'
+    }
+  }
+} as const;
+function Destination() {
+  const location = useLocation();
+  return <output>{JSON.stringify(location.state)}</output>;
+}
+function view(q = query) {
+  return (
+    <QueryClientProvider client={client}>
+      <MemoryRouter>
+        <AlertReleaseEvidence query={q} origin={origin} />
+        <Destination />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+beforeEach(() => {
+  client = new QueryClient();
+});
+afterEach(() => {
+  cleanup();
+  client.clear();
+  vi.resetAllMocks();
+});
+function setup(data: unknown, measurements: unknown = insights) {
+  read.mockImplementation(path => {
+    if (path.includes('/context/changes?')) return Promise.resolve(data);
+    if (path.endsWith('/23/code-locations')) return Promise.resolve(settings);
+    if (path.includes('/context/insights?')) return Promise.resolve(measurements);
+    throw new Error('Unexpected read');
+  });
+}
+
+it('shows the pre-alert release, measured errors and one confirmed commit before the rollback, then clears the old scope', async () => {
+  setup(evidence);
+  const result = render(view());
+  const commit = await screen.findByRole('link', { name: /aaaaaaaa/ });
+  expect(commit).toHaveAttribute('href', repo + '/commit/' + deploy.commitSha);
+  expect(commit).toHaveAttribute('rel', 'noopener noreferrer');
+  expect(screen.getByRole('link', { name: /acme\/shop/ })).toHaveAttribute('href', repo);
+  await screen.findByText('32.88%');
+  expect(result.container).toHaveTextContent('24 / 73');
+  expect(result.container).toHaveTextContent('2.4.1');
+  expect(result.container).toHaveTextContent('seoul-dev');
+  expect(result.container).not.toHaveTextContent('2.4.0');
+  expect(read).toHaveBeenCalledTimes(3);
+  expect(read.mock.calls[0]?.[0]).toContain('resolve=true');
+  result.rerender(view({ ...query, environment: 'test' }));
+  expect(screen.queryByRole('link')).toBeNull();
+  expect(result.container).not.toHaveTextContent('32.88%');
+  await screen.findByText('services.changes.unavailable');
+});
+it('goes from the alert to the failed span and preserves the service and original alert', async () => {
+  setup(evidence);
+  render(view());
+  const link = await screen.findByRole('link', { name: 'serviceMap.context.openFailedTrace' });
+  const params = new URL(link.getAttribute('href')!, window.location.origin).searchParams;
+  expect(params.get('traceId')).toBe(error.traceId);
+  expect(params.get('spanId')).toBe(error.spanId);
+  expect(params.get('servicesReturnTo')).toContain('anchor=3200');
+  fireEvent.click(link);
+  expect(screen.getByRole('status')).toHaveTextContent('/alerts?status=firing');
+  expect(screen.getByRole('status')).toHaveTextContent('team-user');
+});
+it('does not claim one commit for a conflicting version and does not invent a 0% rate on insight failure', async () => {
+  setup(
+    { ...evidence, events: [...evidence.events, { ...deploy, time: 2100, eventId: '1', commitSha: 'e'.repeat(40) }] },
+    null
+  );
+  const viewResult = render(view());
+  await screen.findByText('services.changes.ambiguousRevision');
+  expect(screen.queryByRole('link')).toBeNull();
+  expect(viewResult.container).not.toHaveTextContent('0%');
+});
+it('keeps the rollback and elevated error version distinct even if the alert fired late', async () => {
+  setup(evidence);
+  render(view({ ...query, anchor: 4200 }));
+  expect(await screen.findByText('2.4.0')).toBeVisible();
+  expect(await screen.findByText(/services.changes.windowFailure 2.4.1/)).toBeVisible();
+  expect(screen.getByText('32.88%')).toBeVisible();
+  expect(screen.getByRole('link', { name: /bbbbbbbb/ })).toHaveAttribute('href', repo + '/commit/' + 'b'.repeat(40));
+});
+it('can show elevated runtime errors without claiming a deployment when CI is absent', async () => {
+  setup({ ...evidence, events: [] });
+  render(view());
+  await screen.findByText('services.changes.noDeployments');
+  expect(await screen.findByText(/services.changes.windowFailure 2.4.1/)).toBeVisible();
+  expect(screen.getByText('32.88%')).toBeVisible();
+  expect(screen.queryByText('services.changes.preAlert')).toBeNull();
+});
+it('provides a selection prompt without fetching any repository for an ambiguous service', async () => {
+  setup({
+    ...evidence,
+    state: 'ambiguous',
+    identity: null,
+    entityId: null,
+    candidates: [identity, { ...identity, environment: 'test' }],
+    versions: [],
+    events: []
+  });
+  render(view());
+  await screen.findByText('services.changes.chooseHint');
+  expect(read).toHaveBeenCalledTimes(1);
+});
+it('does not silently select a co-timed deployment or show a post-alert version as the incumbent', async () => {
+  setup({ ...evidence, events: [...evidence.events, { ...deploy, eventId: 'coincident' }] });
+  const { container } = render(view());
+  await waitFor(() => expect(container).toHaveTextContent('services.changes.chooseRelease'));
+  expect(screen.queryByRole('link', { name: /aaaaaaaa|bbbbbbbb/ })).toBeNull();
+  expect(container).not.toHaveTextContent('2.4.0');
+});

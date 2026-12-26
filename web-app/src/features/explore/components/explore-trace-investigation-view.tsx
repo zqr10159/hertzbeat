@@ -26,6 +26,7 @@ import type {
   TraceInvestigationViewState
 } from '../model/explore-investigation-contract';
 import type { TraceServiceEvidenceControls } from '../model/trace-service-evidence';
+import type { SpanRuntimeCommit } from '../model/trace-span-runtime';
 import { TraceSupportingEvidence } from './explore-trace-supporting-evidence';
 import { investigationPrimitiveMessages } from './explore-investigation-messages';
 import { InvestigationTraceEvidence } from './explore-investigation-trace-evidence';
@@ -36,6 +37,7 @@ import { ExploreTraceDetailContext } from './explore-trace-detail-context';
 
 type ReadyState = Extract<TraceInvestigationViewState, { kind: 'ready' }>;
 type Props = SpanFilterControls & {
+  runtimeCommit?: SpanRuntimeCommit | undefined;
   supportingEvidence?: TraceServiceEvidenceControls | undefined;
   drawerPresentation?: boolean;
   state: ReadyState;
@@ -78,6 +80,8 @@ export function ExploreTraceInvestigationView(props: Props) {
         {!evidenceCurrent ? t('exploreInvestigation.trace.updatingSelection') : ''}
       </span>
       <InvestigationTraceEvidence
+        timeZone={state.route.window.timeZone}
+        runtimeCommit={props.runtimeCommit}
         showSummary={!props.drawerPresentation}
         onAddSpanFilter={props.onAddSpanFilter}
         onApplySpanFilters={props.onApplySpanFilters}

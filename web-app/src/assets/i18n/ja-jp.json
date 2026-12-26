@@ -42,7 +42,6 @@
     "unsavedChangesConfirm": "保存していない変更を破棄しますか？",
     "discardChanges": "変更を破棄",
     "save": "保存",
-    "close": "閉じる",
     "delete": "削除",
     "back": "戻る",
     "retry": "再試行",
@@ -198,7 +197,10 @@
       "days": "{{count}} 日間",
       "component": "公開ステータスコンポーネント",
       "componentError": "コンポーネントの読み込みに失敗しました",
-      "conflict": "設定が更新されました。再度開いて最新の設定を確認してください。"
+      "conflict": "設定が更新されました。再度開いて最新の設定を確認してください。",
+      "gitDiffUnavailable": "比較できる Git コミットがありません",
+      "errorRateIncreased": "エラー率が上昇",
+      "openFailedTrace": "失敗したリクエストのトレースを開く"
     },
     "allBoundMonitors": "関連モニターをすべて表示",
     "callerOperation": "呼び出し元の操作",
@@ -5978,6 +5980,7 @@
       "after": "後"
     },
     "logs": {
+      "records": "アラートのログレコード",
       "focusActions": "フォーカスするログ"
     },
     "traces": {
@@ -6125,7 +6128,23 @@
       "partialTelemetry": "一部の実行時データを取得できません",
       "chooseRelease": "対象を特定できません。履歴からデプロイを選択してください。",
       "serviceMetrics": "バージョン別のサービスメトリクス",
-      "noMetrics": "選択期間にこのサービスのメトリクスはありません。"
+      "noMetrics": "選択期間にこのサービスのメトリクスはありません。",
+      "preAlert": "アラート時点で直近の成功したデプロイ",
+      "runtimeCommit": "実行中のコミット",
+      "noCommit": "コミット情報がありません。バージョンと一緒にリポジトリ URL と完全な SHA を送信してください。",
+      "registeredRepositories": "登録済みリポジトリ",
+      "commitMatch": "{{signals}} のリポジトリとコミットはこのデプロイと一致します。",
+      "runtimeOnly": "リポジトリとコミットは {{signals}} で確認。デプロイ記録には完全な情報がありません。",
+      "attemptOnly": "この記録だけでは稼働を確認できません。パイプラインの実行を確認してください。",
+      "reportedOnly": "デプロイ記録のコミットです。実行中のコミットとの一致は未確認です。",
+      "copyCommit": "コミットの完全な SHA をコピー",
+      "copied": "SHA をコピーしました",
+      "inspectCommit": "原因候補のコミットを調査",
+      "restoreAtAlert": "アラート時のデプロイに戻る",
+      "latencySample": "レイテンシのサンプルを表示",
+      "windowFailure": "この期間にエラー率が高いバージョン · {{version}}",
+      "investigateVersion": "{{version}} のデプロイを確認",
+      "failedRequests": "失敗したリクエスト"
     },
     "noHealthEvidence": "ヘルス評価はまだありません。関連付けた監視、発生中のアラート、またはサービスのインシデントが評価の根拠になります。",
     "deliverySettings": {

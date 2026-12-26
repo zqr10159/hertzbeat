@@ -19,7 +19,7 @@ import { Button, Flex } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { type ServicesQuery } from '@/shared/navigation/services-path';
 import { ServiceDetailHeader } from './service-detail-header';
-import { OperationalPage, OperationalStatePanel } from '@/shared/operational-page';
+import { OperationalPage, OperationalPageHeading, OperationalStatePanel } from '@/shared/operational-page';
 import { useServiceChanges } from '../controller/use-service-changes';
 import { ServiceSections } from '../components/service-sections';
 import { exactChangeQuery } from '../model/service-changes';
@@ -32,6 +32,7 @@ type Props = ChangeSlots & ServiceRuntimeSlot & { query: ServicesQuery };
 type State = ReturnType<typeof useServiceChanges>;
 
 export function ServiceChangesPage({ query, ...slots }: Props) {
+  const { t } = useTranslation();
   const state = useServiceChanges(query);
   const { open, data, deployment } = state;
   const identity = data?.identity;
@@ -39,6 +40,7 @@ export function ServiceChangesPage({ query, ...slots }: Props) {
   return (
     <div className={styles.pageInset}>
       <OperationalPage mode="workspace" inset="compact" alignControls>
+        <OperationalPageHeading level={1}>{t('services.changes.title')}</OperationalPageHeading>
         <ServiceDetailHeader query={query} identity={identity} loading={state.read.isFetching} />
         <ServiceSections query={tabQuery} open={open} />
         {data?.state === 'ready' && identity && deployment ? (

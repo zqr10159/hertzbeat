@@ -19,6 +19,7 @@ import { Button, Tag } from 'antd';
 import { useTranslation } from 'react-i18next';
 
 import type { InvestigationTimeWindow } from '@/shared/query-context';
+import { formatZonedTimeRange } from '@/shared/time';
 
 import type { InvestigationBlock, InvestigationEvidenceState } from '../model/explore-investigation-contract';
 import styles from './explore-investigation-view.module.css';
@@ -39,17 +40,12 @@ export function InvestigationContextBand({
   onRefresh: () => void;
 }) {
   const { t } = useInvestigationTranslation();
-  const formatter = new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'short',
-    timeStyle: 'medium',
-    timeZone: window.timeZone
-  });
   return (
     <header className={styles.contextBand} data-investigation-context>
       <div>
         <strong>{t('exploreInvestigation.title')}</strong>
         <span>{t('exploreInvestigation.exactWindow')}</span>
-        <time>{`${formatter.format(window.from)} – ${formatter.format(window.to)}`}</time>
+        <time>{formatZonedTimeRange(window.from, window.to, { timeZone: window.timeZone, date: true })}</time>
       </div>
       <div className={styles.contextActions}>
         <Button onClick={onBack}>{t('exploreInvestigation.actions.backToResults')}</Button>

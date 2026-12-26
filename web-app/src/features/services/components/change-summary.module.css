@@ -57,6 +57,7 @@
 .observed details[open] {
   padding-bottom: var(--hb-space-2);
 }
+.note,
 .head > time,
 .label,
 .values small {
@@ -65,7 +66,7 @@
 }
 .details {
   display: grid;
-  grid-template-columns: 1fr 1.35fr 1fr;
+  grid-template-columns: 1.25fr 0.85fr 1fr;
   column-gap: var(--hb-space-4);
   row-gap: var(--hb-space-3);
 }
@@ -129,6 +130,9 @@
   align-items: baseline;
   flex-wrap: wrap;
   gap: var(--hb-space-1) var(--hb-space-2);
+}
+.measure a {
+  font-size: var(--hb-font-size-body);
 }
 .measure strong {
   font-size: var(--hb-font-size-body);

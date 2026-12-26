@@ -150,13 +150,19 @@ function decorateService(content: HTMLElement, label: string | undefined, show: 
   setAttribute(service, 'title', text);
 }
 
-function decorateCells(content: HTMLElement, showTime: boolean) {
+export function decorateReadOnlyRow(row: HTMLElement, showTime: boolean) {
+  setAttribute(row, 'role', 'row');
+  const content = row.firstElementChild;
+  if (content instanceof HTMLElement) decorateCells(content, showTime, 'cell');
+}
+
+function decorateCells(content: HTMLElement, showTime: boolean, role: 'gridcell' | 'cell' = 'gridcell') {
   setAttribute(content, 'role', 'presentation');
   let column = 1;
   for (const cell of content.children) {
     if (!(cell instanceof HTMLElement)) continue;
     const hidden = cell.tagName === 'TIME' && !showTime;
-    setAttribute(cell, 'role', hidden ? null : 'gridcell');
+    setAttribute(cell, 'role', hidden ? null : role);
     setAttribute(cell, 'aria-hidden', hidden ? 'true' : null);
     setAttribute(cell, 'aria-colindex', hidden ? null : String(column++));
   }

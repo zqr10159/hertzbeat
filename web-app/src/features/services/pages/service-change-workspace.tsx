@@ -21,8 +21,8 @@ import { useTranslation } from 'react-i18next';
 import { buildServicesPath, type ServicesQuery } from '@/shared/navigation/services-path';
 import { useServiceInsights } from '../controller/use-service-insights';
 import { useDeliverySettings } from '../controller/use-delivery-settings';
-import { releases, selectRelease, type ChangeContext, type ChangeIdentity } from '../model/service-changes';
-import { versionDiff } from '../model/delivery-links';
+import type { ChangeContext, ChangeIdentity } from '../model/service-changes';
+import { useReleaseInspection } from '../controller/use-release-inspection';
 import type { ServiceRuntimeSlot } from '../components/service-runtime-section';
 import type { ChangeSlots } from '../model/change-slots';
 import { ChangeSummary } from '../components/change-summary';
@@ -48,16 +48,22 @@ export function ServiceChangeWorkspace(props: Props) {
   const read = useDeliverySettings(data.workspaceId, data.entityId ?? undefined);
   const settings = verifiedSettings(read);
   const insights = useServiceInsights({ query }, data.workspaceId, false);
-  const rows = releases(data);
-  const selected = selectRelease(rows, query.anchor ?? data.end, query.deploymentEvent, data.truncated);
+  const inspection = useReleaseInspection(data, query, settings);
+  const { rows, selected, version, diffUrl, restoreKey, inspectCommit } = inspection;
   const timeZone = query.timeZone ?? 'UTC';
 
-  const diff = comparisonLink(data, rows, settings);
   return (
     <div className={styles.workspace}>
       <div className={styles.heading}>
-        <h3>{t('services.changes.selection')}</h3>
-        <ChangeActions {...props} selectedVersion={selected?.version ?? undefined} diff={diff} />
+        <Flex align="center" wrap gap="small">
+          <h3>{t('services.changes.selection')}</h3>
+          {restoreKey && (
+            <Button size="small" onClick={() => select(restoreKey)}>
+              {t('services.changes.restoreAtAlert')}
+            </Button>
+          )}
+        </Flex>
+        <ChangeActions {...props} inspection={inspection} />
       </div>
       {read.isError && (
         <Alert
@@ -68,21 +74,29 @@ export function ServiceChangeWorkspace(props: Props) {
         />
       )}
       {!data.entityId && <p className={styles.hint}>{t('services.changes.registerHint')}</p>}
-      <ChangeSummary anchor={query.anchor} {...{ rows, selected, data, timeZone, settings }} />
+      <ChangeSummary
+        anchor={query.anchor}
+        loadingSettings={read.isFetching}
+        {...{ rows, selected, data, timeZone, settings, diffUrl }}
+      />
       {insights.result.kind === 'ready' && (
-        <ChangeImpact query={query} selected={selected} findings={insights.result.data.findings} />
+        <ChangeImpact
+          {...{ query, selected, select }}
+          rows={data.truncated ? undefined : rows}
+          findings={insights.result.data.findings}
+        />
       )}
       <ChangeTimeline
-        start={data.start}
-        end={data.end}
+        {...{ start: data.start, end: data.end, trend: data.trend }}
         anchor={query.anchor}
-        trend={data.trend}
         {...{ rows, selected, select, timeZone }}
       />
       <ChangeHistory {...{ query, rows, selected, select, settings }} truncated={data.truncated} />
       <ChangeEvidence
-        {...{ query, insights, MonitorEvidence, RuntimeMetrics, LogIssues, data }}
-        selectedVersion={selected?.status === 'SUCCESS' ? (selected.version ?? undefined) : undefined}
+        key={inspection.inspectionId}
+        {...{ query, insights, MonitorEvidence, RuntimeMetrics, LogIssues, data, inspectCommit }}
+        sourceFor={inspection.compared.sourceFor}
+        selectedVersion={version}
       />
     </div>
   );
@@ -92,23 +106,10 @@ function verifiedSettings(read: ReturnType<typeof useDeliverySettings>) {
   return read.isError || read.isFetching ? undefined : read.data;
 }
 
-function comparisonLink(
-  data: ChangeContext,
-  rows: ReturnType<typeof releases>,
-  settings: ReturnType<typeof verifiedSettings>
-) {
-  return (from: string, to: string) =>
-    data.truncated || data.telemetry === 'unavailable'
-      ? undefined
-      : versionDiff(rows, settings, from, to, data.versions);
-}
+type ActionsProps = Props & { inspection: ReturnType<typeof useReleaseInspection> };
 
-type ActionsProps = Props & {
-  selectedVersion: string | undefined;
-  diff: (from: string, to: string) => string | undefined;
-};
-
-function ChangeActions({ data, identity, query, selectedVersion, diff, CompareVersions }: ActionsProps) {
+function ChangeActions({ data, identity, query, inspection, CompareVersions, LogIssues }: ActionsProps) {
+  const { selected, compared, inspect } = inspection;
   const { start, end, workspaceId, entityId, monitors } = data;
   const { t } = useTranslation();
   const scope = {
@@ -128,11 +129,14 @@ function ChangeActions({ data, identity, query, selectedVersion, diff, CompareVe
       ) : (
         <UnassignedServiceActions scope={{ ...identity, start, end }} query={query} />
       )}
+      {LogIssues && inspect && <Button onClick={inspect}>{t('services.changes.inspectCommit')}</Button>}
       {CompareVersions && (
         <Suspense fallback={<span role="status">{t('common.loading')}</span>}>
           <CompareVersions
             {...scope}
-            {...{ start, end, timeZone, selectedVersion, diff }}
+            {...{ start, end, timeZone }}
+            {...compared}
+            selectedVersion={selected?.version ?? undefined}
             versions={data.versions.filter(item => item.signals.includes('traces')).map(item => item.version)}
             returnPath={buildServicesPath({ ...query, timeZone })}
           />

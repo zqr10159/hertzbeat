@@ -50,7 +50,7 @@
 .mobileFiltersToggle {
   display: none;
 }
-.filterRail h3 {
+.filterRail :is(h2, h3) {
   margin: 0 0 var(--hb-space-3);
   font-size: 13px;
   font-weight: 600;

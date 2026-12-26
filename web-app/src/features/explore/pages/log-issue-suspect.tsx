@@ -15,74 +15,157 @@
  * limitations under the License.
  */
 
-import { Button } from 'antd';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { formatShortLocalTime } from '@/shared/time';
 import { LogIssueSampleLink } from './log-issue-sample-link';
-import { LogIssueSuspectDisclosure } from '../components/log-issue-suspect';
-import { useLogIssueSuspect, type MatchedCommit } from '../controller/use-log-issue-suspect';
+import type { IssueSourceResolver, IssueSourceLinks } from '@/features/services';
+import { AttributionNotice, CodeLink, CommitSha } from '../components/log-issue-suspect';
+import type { useLogIssueSuspect, MatchedCommit } from '../controller/use-log-issue-suspect';
 import type { LogExploreQuery } from '../model/explore-query';
-import type { IssueRequest } from '../controller/log-issue-request';
+import type { IssueSample } from '../model/log-error-issues';
+import styles from '../components/log-issue-suspect.module.css';
 
-export function LogIssueSuspect({ id, request, query }: { id: string; request: IssueRequest; query: LogExploreQuery }) {
+export function LogIssueSuspect({
+  read,
+  query,
+  sourceFor,
+  firstNs,
+  samples
+}: {
+  read: ReturnType<typeof useLogIssueSuspect>;
+  query: LogExploreQuery;
+  firstNs: string | null;
+  sourceFor?: IssueSourceResolver | undefined;
+  samples: IssueSample[] | undefined;
+}) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const read = useLogIssueSuspect(id, request, open);
+  if (read.isFetching || read.isPending) return <p role="status">{t('common.loading')}</p>;
+  if (!read.isError && read.data.state === 'matched') {
+    // The server requires a unique occurrence at this nanosecond within the issue.
+    const links = firstNs === read.data.firstNs ? sourceFor?.(read.data) : undefined;
+    return <CommitEvidence evidence={read.data} query={query} links={links} />;
+  }
+  const state = read.isError ? 'failed' : read.data.state;
+  const sample = samples?.find(isAvailableSample);
   return (
-    <LogIssueSuspectDisclosure onToggle={setOpen}>
-      {open &&
-        (read.isError ? (
-          <p role="status">
-            {t('explore.logIssues.suspect.unavailable')}{' '}
-            <Button onClick={() => void read.refetch()}>{t('common.retry')}</Button>
-          </p>
-        ) : !read.data ? (
-          <p role="status">{t('common.loading')}</p>
-        ) : read.data.state === 'matched' ? (
-          <CommitEvidence evidence={read.data} query={query} />
-        ) : (
-          <p role="status">{t('explore.logIssues.suspect.' + read.data.state)}</p>
-        ))}
-    </LogIssueSuspectDisclosure>
+    <AttributionNotice
+      message={t('explore.logIssues.suspect.' + state)}
+      unconfigured={state === 'unconfigured'}
+      retry={['failed', 'unavailable'].includes(state) ? () => void read.refetch() : undefined}
+    >
+      {sample?.uid && (
+        <LogIssueSampleLink
+          query={query}
+          uid={sample.uid}
+          nanos={sample.nanos}
+          label={t('explore.logIssues.suspect.windowSample', { release: sample.release })}
+        />
+      )}
+    </AttributionNotice>
   );
 }
 
-function CommitEvidence({ evidence, query }: { evidence: MatchedCommit; query: LogExploreQuery }) {
+function isAvailableSample(row: IssueSample) {
+  return row.destination === 'ready' && row.uid && row.release?.trim();
+}
+
+function CommitEvidence({
+  evidence,
+  query,
+  links
+}: {
+  evidence: MatchedCommit;
+  query: LogExploreQuery;
+  links: IssueSourceLinks | undefined;
+}) {
   const { t } = useTranslation();
+  const options = { date: true, year: true, timeZone: query.timeZone };
+  const first = Number(BigInt(evidence.firstNs) / 1_000_000n);
   return (
-    <dl>
-      <dt>{t('explore.logIssues.suspect.deployment', { release: evidence.release })}</dt>
-      <dd>
-        <code>{evidence.revision}</code>
-        <br />
-        <code>
-          {evidence.path}:{evidence.line}
-        </code>
-      </dd>
-      <dt>{t('explore.logIssues.suspect.lineOwner')}</dt>
-      <dd>
-        <code>{evidence.commit}</code>
-        <br />
-        <time dateTime={evidence.authored}>{evidence.authored}</time>
-      </dd>
-      <dt>{t('explore.logIssues.suspect.occurrence')}</dt>
-      <dd>
-        <LogIssueSampleLink query={query} uid={evidence.uid} nanos={evidence.firstNs} />
-      </dd>
+    <>
+      {!links && <p className={styles.hint}>{t('explore.logIssues.suspect.scope')}</p>}
+      <dl className={styles.evidence}>
+        <dt>{t('explore.logIssues.suspect.occurrence')}</dt>
+        <dd className={styles.sample}>
+          <time dateTime={new Date(first).toISOString()}>
+            {formatShortLocalTime(first, { ...options, milliseconds: true })}
+          </time>
+          <LogIssueSampleLink
+            query={query}
+            uid={evidence.uid}
+            nanos={evidence.firstNs}
+            label={t('explore.logIssues.suspect.viewSample')}
+          />
+        </dd>
+        <dt>{t('explore.logIssues.suspect.release')}</dt>
+        <dd>
+          <bdi>{evidence.release}</bdi>
+        </dd>
+        <SourceDetails evidence={evidence} links={links} timeZone={query.timeZone} />
+      </dl>
+      <p className={styles.hint}>{t('explore.logIssues.suspect.candidateHint')}</p>
       {evidence.nearby.length > 0 && (
+        <details className={styles.nearby}>
+          <summary>{t('explore.logIssues.suspect.nearby')}</summary>
+          {evidence.nearby.map(sha => (
+            <CommitSha
+              key={sha}
+              sha={sha}
+              label={t('explore.logIssues.suspect.copyNearby', { sha: sha.slice(0, 12) })}
+            />
+          ))}
+        </details>
+      )}
+    </>
+  );
+}
+
+function SourceDetails({
+  evidence,
+  links,
+  timeZone
+}: {
+  evidence: MatchedCommit;
+  links: IssueSourceLinks | undefined;
+  timeZone: string | undefined;
+}) {
+  const { t } = useTranslation();
+  const options = { date: true, year: true, timeZone };
+  const filenameStart = evidence.path.lastIndexOf('/') + 1;
+  return (
+    <>
+      {links && (
         <>
-          <dt>{t('explore.logIssues.suspect.nearby')}</dt>
+          <dt>{t('services.changes.repository')}</dt>
           <dd>
-            <ul>
-              {evidence.nearby.map(sha => (
-                <li key={sha}>
-                  <code>{sha}</code>
-                </li>
-              ))}
-            </ul>
+            <CodeLink href={links.repository}>{links.repository.replace(/^https:\/\//u, '')}</CodeLink>
           </dd>
         </>
       )}
-    </dl>
+      <dt>{t('explore.logIssues.suspect.deployment')}</dt>
+      <dd>
+        <CommitSha
+          href={links?.deployment}
+          sha={evidence.revision}
+          label={t('explore.logIssues.suspect.copyDeployment')}
+        />
+      </dd>
+      <dt>{t('explore.logIssues.suspect.location')}</dt>
+      <dd>
+        <CodeLink href={links?.line} label={`${evidence.path}:${evidence.line}`}>
+          <code dir="ltr" className={styles.location}>
+            {evidence.path.slice(0, filenameStart)}
+            <strong>
+              {evidence.path.slice(filenameStart)}:{evidence.line}
+            </strong>
+          </code>
+        </CodeLink>
+      </dd>
+      <dt>{t('explore.logIssues.suspect.lineOwner')}</dt>
+      <dd>
+        <CommitSha href={links?.candidate} sha={evidence.commit} label={t('explore.logIssues.suspect.copyCandidate')} />
+        <time dateTime={evidence.authored}>{formatShortLocalTime(Date.parse(evidence.authored), options)}</time>
+      </dd>
+    </>
   );
 }

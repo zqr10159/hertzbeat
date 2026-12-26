@@ -23,6 +23,14 @@
   container-type: inline-size;
 }
 
+.drawer .changes {
+  color: color-mix(in srgb, var(--hb-brand-accent) 65%, var(--hb-text-primary));
+  max-width: 50vw;
+  height: auto;
+  white-space: normal;
+  line-height: var(--hb-line-height-body);
+}
+
 .drawer :global([data-trace-waterfall] > div:has([data-inspector-wide='true'])) {
   grid-template-columns: minmax(0, 1fr);
 }

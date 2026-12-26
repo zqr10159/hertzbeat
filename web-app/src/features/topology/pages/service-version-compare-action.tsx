@@ -20,7 +20,12 @@ import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ServiceVersionComparisonDrawer } from '../components/service-version-comparison';
 import { useServiceVersionComparison } from '../controller/use-service-version-comparison';
-import { comparableVersions, versionDiffUrl } from '../model/service-version-comparison';
+import {
+  comparableVersions,
+  versionGitUrl,
+  versionRevision,
+  type VersionRevision
+} from '../model/service-version-comparison';
 
 type Props = {
   serviceName: string;
@@ -31,6 +36,8 @@ type Props = {
   timeZone: string;
   versions: string[];
   selectedVersion?: string | undefined;
+  baselineVersion?: string | undefined;
+  revisionFor?: ((version: string) => VersionRevision | undefined) | undefined;
   diff?: ((baseline: string, comparison: string) => string | undefined) | undefined;
   returnPath: string;
 };
@@ -41,7 +48,12 @@ export function ServiceVersionCompareAction(props: Props) {
   const scope = { serviceName, serviceNamespace, environment, window: { from: start, to: end }, zone: timeZone };
   const versions = comparableVersions(props.versions);
   const trigger = useRef<HTMLButtonElement>(null);
-  const { open, close, pair, ...comparison } = useServiceVersionComparison(scope, versions, selectedVersion);
+  const { open, close, pair, ...comparison } = useServiceVersionComparison(
+    scope,
+    versions,
+    selectedVersion,
+    props.baselineVersion
+  );
   return (
     <>
       <Button
@@ -63,7 +75,12 @@ export function ServiceVersionCompareAction(props: Props) {
           scope={scope}
           versions={versions}
           pair={pair}
-          changes={{ returnPath, diffUrl: versionDiffUrl(diff?.(pair.baseline, pair.comparison)) }}
+          changes={{
+            returnPath,
+            diffUrl: versionGitUrl(diff?.(pair.baseline, pair.comparison)),
+            baseline: versionRevision(props.revisionFor?.(pair.baseline)),
+            comparison: versionRevision(props.revisionFor?.(pair.comparison))
+          }}
         />
       )}
     </>

@@ -15,7 +15,8 @@
  * limitations under the License.
  */
 
-import { normalizeDeliveryUrl, type DeliverySettings } from './delivery-settings';
+import { normalizeDeliveryUrl } from '@/shared/service-catalog/delivery-url';
+import type { DeliverySettings } from './delivery-settings';
 import { candidateRevisions, type DeploymentEvent, type ObservedRelease, type Release } from './service-changes';
 
 function safeBase(value?: string | null) {
@@ -58,6 +59,28 @@ export function deliveryLinks(event: Partial<DeploymentEvent> | undefined, setti
     job: runLink(base, event.jobUrl),
     deployment: runLink(base, event.deploymentUrl)
   };
+}
+
+type IssueLocation = { release: string; revision: string; commit: string; path: string; line: number };
+export type IssueSourceLinks = { repository: string; deployment: string; candidate: string; line: string };
+export type IssueSourceResolver = (location: IssueLocation) => IssueSourceLinks | undefined;
+
+export function sourceLinks(
+  location: IssueLocation,
+  repositoryUrl: string,
+  settings: DeliverySettings
+): IssueSourceLinks | undefined {
+  const { path, line, revision, commit } = location;
+  if (!Number.isSafeInteger(line) || line < 1 || path.length > 1024 || /[\\\p{Cc}\p{Cs}]/u.test(path)) return;
+  const parts = path.split('/');
+  if (parts.some(part => !part || part === '.' || part === '..' || part === '.git')) return;
+  const git = gitLocation({ repositoryUrl }, settings);
+  const deployment = deliveryLinks({ repositoryUrl, commitSha: revision }, settings).commit;
+  const candidate = deliveryLinks({ repositoryUrl, commitSha: commit }, settings).commit;
+  if (!git || !deployment || !candidate) return;
+  // The stack names a location in the deployed tree. Blame can follow renames to an older path.
+  const file = git.base + '/blob/' + revision + '/' + parts.map(encodeURIComponent).join('/');
+  return { repository: git.url, deployment, candidate, line: file + '#L' + line };
 }
 
 export function versionDiff(

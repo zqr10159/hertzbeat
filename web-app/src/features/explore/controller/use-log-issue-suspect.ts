@@ -16,50 +16,20 @@
  */
 
 import { useQuery } from '@tanstack/react-query';
-import { z } from 'zod';
-import { apiMessageGet } from '@/core/http/api-message';
+import { issueSuspectPath, readIssueSuspect } from '../api/log-issue-suspect';
 import { issueQueryKey } from './use-log-error-issues';
 import type { IssueRequest } from './log-issue-request';
 
-const hash = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/);
-const result = z.discriminatedUnion('state', [
-  z.object({
-    state: z.literal('matched'),
-    commit: hash,
-    revision: hash,
-    release: z.string(),
-    path: z.string(),
-    line: z.number().int().positive(),
-    uid: z.string(),
-    firstNs: z.string().regex(/^[0-9]{1,19}$/),
-    authored: z.string(),
-    nearby: z.array(hash)
-  }),
-  z.object({
-    state: z.enum([
-      'missing',
-      'unconfigured',
-      'insufficient',
-      'ambiguous',
-      'unavailable',
-      'unverified_revision',
-      'over_budget'
-    ])
-  })
-]);
-export type MatchedCommit = Extract<z.infer<typeof result>, { state: 'matched' }>;
+export type { MatchedCommit } from '../api/log-issue-suspect';
 
 export function useLogIssueSuspect(id: string, request: IssueRequest, open: boolean) {
-  const url = new URL(request.scope, 'http://local');
-  const source = url.searchParams.get('source');
-  const params = new URLSearchParams();
-  if (source) params.set('source', source);
-  const path =
-    url.pathname + '/' + encodeURIComponent(id) + '/suspect-commit' + (params.size ? '?' + params.toString() : '');
+  const path = issueSuspectPath(request.scope, id);
   return useQuery({
     queryKey: issueQueryKey(request, path),
-    queryFn: async ({ signal }) => result.parse(await apiMessageGet(path, { signal, preserveErrorEnvelope: true })),
+    queryFn: ({ signal }) => readIssueSuspect(path, signal),
     enabled: open,
+    // The first retained occurrence can change when a different release of the same issue is read.
+    staleTime: 0,
     refetchOnWindowFocus: false,
     retry: false
   });

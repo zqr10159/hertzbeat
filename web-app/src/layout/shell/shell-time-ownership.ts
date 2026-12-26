@@ -18,13 +18,12 @@
 import { matchPath } from 'react-router-dom';
 import { hasFixedServiceMapWindow } from '@/shared/navigation/service-map-history';
 import { normalizeInvestigationTimeZone } from '@/shared/query-context';
-import { applicationRoutePaths, entityRoutePaths } from '@/shared/navigation/app-paths';
+import { alertRoutePaths, applicationRoutePaths, entityRoutePaths } from '@/shared/navigation/app-paths';
 import { signalDashboardPath } from '@/shared/navigation/signal-dashboard-paths';
 
 export function exactWindowTimeZone(pathname: string, search: string) {
-  const routedZone = matchPath(entityRoutePaths.detail, pathname)
-    ? normalizeInvestigationTimeZone(new URLSearchParams(search).get('timeZone'))
-    : undefined;
+  const ownsZone = matchPath(entityRoutePaths.detail, pathname) || matchPath(alertRoutePaths.investigation, pathname);
+  const routedZone = ownsZone ? normalizeInvestigationTimeZone(new URLSearchParams(search).get('timeZone')) : undefined;
   return routedZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 

@@ -273,7 +273,7 @@ for (const theme of ['default', 'dark'] as const) {
           const header = page.locator('[data-explore-page-header]');
           await checkActionSurface(header);
           const bar = await rect(header);
-          const title = header.getByRole('heading', { level: 2 });
+          const title = header.getByRole('heading', { level: 1 });
           edges.push(bar.x);
           expect(Math.abs((await rect(title)).x - bar.x), id).toBeLessThanOrEqual(1);
           expect(Math.abs((await rect(header.locator('[data-signal-view-slot]'))).x - bar.x), id).toBeLessThanOrEqual(

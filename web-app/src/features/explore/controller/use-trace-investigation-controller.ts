@@ -17,6 +17,7 @@
 
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { useSession } from '@/core/auth/session-context';
+import { useRuntimeCommit } from '@/features/services';
 
 import { useSharedTimeOptional } from '@/shared/time';
 
@@ -26,6 +27,7 @@ import type { TraceInvestigationViewState } from '../model/explore-investigation
 import { exploreInvestigationRoute } from '../model/explore-investigation-model';
 import { createTraceInvestigationPersesResults } from '../model/explore-investigation-perses-model';
 import { traceServiceScope } from '../model/trace-service-evidence';
+import { traceCommitScope } from '../model/trace-span-runtime';
 import { exploreQueryContext, type TraceExploreQuery } from '../model/explore-model';
 import { exploreQueryKeys } from './explore-query-keys';
 import { useTraceServiceEvidence } from './use-trace-service-evidence';
@@ -63,11 +65,13 @@ export function useTraceInvestigationController(query: TraceExploreQuery) {
   });
   const state = traceInvestigationState(query, route, request);
   const evidenceCurrent = authenticated && !request.isPlaceholderData && !request.isFetching && !request.error;
+  const runtimeCommit = useTraceRuntimeCommit(query, state, evidenceCurrent);
   const needs = supportingEvidenceNeeds(query, state);
   const supportingEvidence = useTraceServiceEvidence(needs, identity, refreshRevision, evidenceCurrent);
   return {
     state,
     evidenceCurrent,
+    runtimeCommit,
     supportingEvidence,
     evidenceIdentity: JSON.stringify(ownerKey),
     refetch: () => {
@@ -75,6 +79,12 @@ export function useTraceInvestigationController(query: TraceExploreQuery) {
       return traceRoute ? request.refetch().then(() => undefined) : Promise.resolve();
     }
   };
+}
+
+function useTraceRuntimeCommit(query: TraceExploreQuery, state: TraceInvestigationViewState, current: boolean) {
+  const scope = current && query.source !== 'self' ? traceCommitScope(state) : undefined;
+  const result = useRuntimeCommit(scope);
+  return scope ? result : undefined;
 }
 
 function traceEvidenceKey(

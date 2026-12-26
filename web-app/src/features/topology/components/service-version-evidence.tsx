@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { ArrowUpOutlined } from '@ant-design/icons';
 import { useTranslation } from 'react-i18next';
 import type { ServiceObservationScope } from '../model/service-trend';
 import {
@@ -40,12 +41,14 @@ type EvidenceProps = {
 };
 
 export function ServiceVersionEvidence(props: EvidenceProps) {
+  const hasFailureSamples = props.returnPath !== undefined && props.data.errorTypes.length > 0;
   return (
     <>
       <VersionTotals {...props} />
+      {hasFailureSamples && <VersionErrors {...props} />}
       <VersionTraffic {...props} />
       <VersionEndpoints {...props} />
-      <VersionErrors {...props} />
+      {!hasFailureSamples && <VersionErrors {...props} />}
     </>
   );
 }
@@ -71,9 +74,16 @@ function VersionTotals({ data, pair, returnPath }: EvidenceProps) {
   function format(name: (typeof measures)[number]['name'], value: number | null | undefined, delta = false) {
     if (value == null) return;
     if (name === 'rate') {
-      return delta
-        ? t('serviceMap.context.percentagePoints', { value: signed.format(value * 100) })
-        : percent.format(value);
+      if (!delta) return percent.format(value);
+      const points = signed.format(value * 100);
+      const change = t('serviceMap.context.percentagePoints', { value: points });
+      if (returnPath === undefined || value <= 0 || points === signed.format(0)) return change;
+      return (
+        <strong className={styles.rateIncrease}>
+          <ArrowUpOutlined aria-label={t('serviceMap.context.errorRateIncreased')} />
+          {change}
+        </strong>
+      );
     }
     return (delta ? signed : number).format(value) + (name === 'latencyP95Ms' ? ' ms' : '');
   }
@@ -192,7 +202,7 @@ function ErrorEvidence({
   sample,
   returnPath
 }: Pick<EvidenceProps, 'scope' | 'returnPath'> & { sample: VersionError }) {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (
     <span className={styles.evidence}>
       <span>{sample.requests.toLocaleString(i18n.language)}</span>
@@ -202,7 +212,9 @@ function ErrorEvidence({
         window={sampleWindow(scope.window, sample.seenAt)}
         timeZone={scope.zone}
         servicesReturnTo={returnPath}
-      />
+      >
+        {returnPath === undefined ? undefined : sample.version + ' · ' + t('serviceMap.context.openFailedTrace')}
+      </SampleTraceLink>
     </span>
   );
 }

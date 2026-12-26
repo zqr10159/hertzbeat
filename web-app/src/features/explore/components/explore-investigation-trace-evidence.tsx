@@ -41,6 +41,7 @@ import styles from './explore-investigation-trace.module.css';
 import { InvestigationTraceState } from './explore-investigation-trace-state';
 import { InvestigationBlockState, InvestigationSection } from './explore-investigation-view-primitives';
 import { TraceOperationStatistics } from './trace-operation-statistics';
+import type { SpanRuntimeCommit } from '../model/trace-span-runtime';
 
 type ReadyGantt = NonNullable<InvestigationPersesResults['gantt']> & {
   outcome: Extract<HertzBeatTraceGanttQueryOutcome, { state: 'ready' }>;
@@ -49,6 +50,8 @@ type ReadyLogs = NonNullable<InvestigationPersesResults['logs']> & {
   outcome: Extract<HertzBeatLogQueryOutcome, { state: 'ready' }>;
 };
 type Props = SpanFilterControls & {
+  timeZone: string;
+  runtimeCommit?: SpanRuntimeCommit | undefined;
   showSummary?: boolean;
   perses: InvestigationPersesResults;
   logRecords: InvestigationLogRecord[];
@@ -70,10 +73,13 @@ export function InvestigationTraceEvidence(props: Props) {
   const { t } = useTranslation();
   const gantt = readyGantt(props.perses.gantt);
   const logs = readyLogs(props.perses.logs);
+  const title = props.showSummary === false ? t('exploreTrace.detail') : t('exploreInvestigation.sections.traces');
   const waterfall = (
-    <InvestigationSection title={t('exploreInvestigation.sections.traces')} evidenceCurrent={props.evidenceCurrent}>
+    <InvestigationSection title={title} evidenceCurrent={props.evidenceCurrent}>
       {gantt ? (
         <InvestigationTracePrimary
+          timeZone={props.timeZone}
+          runtimeCommit={props.runtimeCommit}
           onAddSpanFilter={props.evidenceCurrent ? props.onAddSpanFilter : undefined}
           onApplySpanFilters={props.evidenceCurrent ? props.onApplySpanFilters : undefined}
           spanFilterDisabledReason={props.spanFilterDisabledReason}
@@ -148,8 +154,9 @@ function TraceRelatedLogs(props: Props & { logs: ReadyLogs | undefined }) {
       {props.logs ? (
         <HertzBeatLogsTableResult
           title={t('exploreInvestigation.sections.logs')}
-          ariaLabel={t('exploreInvestigation.sections.logs')}
+          ariaLabel={t('explore.relatedLogs')}
           messages={props.messages}
+          logDisplay={{ timeZone: props.timeZone, density: 'compact', wrap: false, showTime: true }}
           query={props.logs.query}
           outcome={props.logs.outcome}
         />

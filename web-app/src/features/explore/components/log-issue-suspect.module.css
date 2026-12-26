@@ -1,0 +1,128 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+.suspect {
+  container-type: inline-size;
+  min-width: 0;
+  margin-block: var(--hb-space-3);
+  border-block: 1px solid var(--hb-border-subtle);
+  overflow-wrap: anywhere;
+  line-height: var(--hb-line-height-body);
+}
+.suspect summary {
+  cursor: pointer;
+  padding-block: var(--hb-space-2);
+  font-weight: var(--hb-font-weight-strong);
+}
+.suspect summary:focus-visible {
+  outline: 2px solid var(--hb-focus-ring);
+  outline-offset: 2px;
+}
+.suspect[open] {
+  padding-block-end: var(--hb-space-2);
+}
+.suspect code {
+  font-family: var(--hb-font-family-mono);
+  font-size: var(--hb-font-size-secondary);
+  color: var(--hb-text-primary);
+}
+.suspect p {
+  margin: 0;
+}
+.notice {
+  display: grid;
+  gap: var(--hb-space-1);
+  justify-items: start;
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--hb-space-2) var(--hb-space-3);
+  background: var(--hb-bg-raised);
+  border-inline-start: 2px solid var(--hb-brand-accent);
+  color: var(--hb-text-secondary);
+}
+.notice strong {
+  color: var(--hb-text-primary);
+  font-weight: var(--hb-font-weight-medium);
+}
+.notice code,
+.sha code {
+  user-select: all;
+}
+.evidence {
+  display: grid;
+  grid-template-columns: minmax(0, 28%) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--hb-space-2) var(--hb-space-3);
+  margin-block: var(--hb-space-3);
+}
+.evidence dt,
+.hint,
+.sha [role='status'],
+.nearby summary,
+.evidence dd:not(.sample) time {
+  font-size: var(--hb-font-size-secondary);
+  line-height: var(--hb-line-height-secondary);
+  color: var(--hb-text-secondary);
+}
+.evidence dd {
+  margin: 0;
+  min-width: 0;
+}
+.sample {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hb-space-1) var(--hb-space-3);
+}
+.location strong {
+  display: inline-block;
+  max-width: 100%;
+}
+.suspect a,
+.suspect a .location strong {
+  color: color-mix(in srgb, var(--hb-brand-accent) 65%, var(--hb-text-primary));
+}
+.suspect a:hover {
+  text-decoration: underline;
+}
+.sha {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto;
+  align-items: center;
+  justify-content: start;
+  gap: var(--hb-space-1);
+}
+.sha [role='status'] {
+  grid-column: 1 / -1;
+}
+.sha [role='status']:empty {
+  display: none;
+}
+.nearby summary {
+  font-weight: var(--hb-font-weight-medium);
+}
+@container (max-width: 30rem) {
+  .evidence {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--hb-space-1);
+  }
+  .evidence dt:not(:first-child) {
+    margin-block-start: var(--hb-space-2);
+  }
+  .sha button {
+    min-width: var(--hb-control-height-touch);
+    min-height: var(--hb-control-height-touch);
+  }
+}

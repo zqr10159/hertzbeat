@@ -17,7 +17,8 @@
 
 import { Alert, Button, Input, Radio } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { deliveryUrlLength, type DeliveryEdit, type DeliverySettings } from '../model/delivery-settings';
+import { deliveryUrlLength } from '@/shared/service-catalog/delivery-url';
+import type { DeliveryEdit, DeliverySettings } from '../model/delivery-settings';
 import styles from './delivery-settings.module.css';
 
 type EditorProps = {

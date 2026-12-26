@@ -15,12 +15,13 @@
  * limitations under the License.
  */
 
-import { render, screen } from '@testing-library/react';
-import { it, expect, vi } from 'vitest';
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, it, expect, vi } from 'vitest';
 import { ChangeSummary } from './change-summary';
 import { releases, type ChangeContext } from '../model/service-changes';
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } }) }));
+afterEach(cleanup);
 const scope = { serviceName: 'cart', environment: 'prod' };
 const release = {
   ...scope,
@@ -57,4 +58,42 @@ it('keeps a reported release readable without trusting links or claiming runtime
   expect(screen.getByText('services.changes.telemetryUnavailable')).toBeVisible();
   expect(screen.queryByRole('link')).toBeNull();
   expect(screen.queryByText('services.changes.observed')).toBeNull();
+});
+
+it('shows how the selected commit is corroborated, links directly to the diff and labels a failed attempt separately', () => {
+  const event = release;
+  const revision = {
+    repositoryUrl: event.repositoryUrl,
+    commitSha: event.commitSha,
+    signals: ['logs', 'traces'] as ('logs' | 'traces')[]
+  };
+  const context: ChangeContext = {
+    ...data,
+    telemetry: 'ready',
+    versions: [
+      {
+        version: release.version,
+        firstSeen: 238,
+        lastSeen: 350,
+        signals: ['logs', 'traces', 'metrics'],
+        revisions: [revision]
+      }
+    ]
+  };
+  const settings = {
+    locations: [{ id: 'api', provider: 'gitlab' as const, repositoryUrl: event.repositoryUrl, paths: [] }],
+    pipelines: [],
+    suggestions: [],
+    fingerprints: []
+  };
+  const rows = releases(context);
+  const diff = event.repositoryUrl + '/-/compare/' + 'b'.repeat(40) + '...' + event.commitSha;
+  const props = { rows, selected: rows[0], data: context, timeZone: 'UTC', settings, diffUrl: diff };
+  const { rerender } = render(<ChangeSummary {...props} />);
+  expect(screen.getByText('services.changes.commitMatch')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'serviceMap.context.viewGitDiff' })).toHaveAttribute('href', diff);
+  rerender(<ChangeSummary {...props} selected={{ ...rows[0]!, status: 'FAILED' }} />);
+  expect(screen.queryByText('services.changes.commitMatch')).toBeNull();
+  expect(screen.getByText('services.changes.attemptOnly')).toBeVisible();
+  expect(screen.queryByRole('link', { name: 'serviceMap.context.viewGitDiff' })).toBeNull();
 });

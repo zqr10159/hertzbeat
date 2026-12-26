@@ -20,10 +20,12 @@ import { I18nextProvider } from 'react-i18next';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { i18n, initializeI18n, loadLocale } from '@/core/i18n/i18n';
+import { buildServicesPath } from '@/shared/navigation/services-path';
 
 import type { LogInvestigationViewState, TraceInvestigationViewState } from '../model/explore-investigation-contract';
 import { buildExplorePath, parseExploreQuery } from '../model/explore-model';
 import { ExploreFocusedLogPage, ExploreFocusedTracePage } from './explore-focused-investigation';
+import { ExploreTraceDrawer } from './explore-trace-drawer';
 
 const controllers = vi.hoisted(() => ({ trace: vi.fn(), log: vi.fn() }));
 
@@ -118,6 +120,36 @@ describe('Explore focused investigation page wiring', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: i18n.t('signalDashboard.back') }));
     expect(openPath).toHaveBeenCalledWith(dashboardReturnTo);
+  });
+
+  it('returns from a trace drawer to the original deployment without changing the results action', async () => {
+    controllers.trace.mockReturnValue({ state: traceReady(), evidenceCurrent: true, refetch: vi.fn() });
+    const servicesReturnTo = buildServicesPath({
+      observed: true,
+      serviceName: 'checkout',
+      section: 'changes',
+      deploymentEvent: '["ci","7"]',
+      start: window().from,
+      end: window().to,
+      timeZone: 'UTC'
+    });
+    const openPath = vi.fn();
+    const controller = {
+      focusedQuery: { ...traceQuery(), servicesReturnTo },
+      query: { signal: 'traces' },
+      submission: { draft: { signal: 'traces' } },
+      result: { kind: 'loading' },
+      openPath
+    } as unknown as React.ComponentProps<typeof ExploreTraceDrawer>['controller'];
+    renderSubject(<ExploreTraceDrawer controller={controller} t={i18n.t} />);
+    const back = screen.getByRole('button', { name: 'Back to releases & changes' });
+    back.focus();
+    expect(back).toHaveFocus();
+    fireEvent.click(back);
+    expect(openPath).toHaveBeenCalledExactlyOnceWith(servicesReturnTo);
+    fireEvent.click(await screen.findByText('trace-back'));
+    expect(lastPath(openPath)).toMatch(/^\/explore\?/u);
+    expect(pathParams(lastPath(openPath))).not.toHaveProperty('traceId');
   });
 
   it('uses route builders for Trace actions and returns without focused identities', () => {

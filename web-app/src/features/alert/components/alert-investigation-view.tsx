@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 
+import { Button } from 'antd';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { InvestigationAvailability } from '@/features/explore';
@@ -36,6 +38,7 @@ export function AlertInvestigationView({
   state,
   onBack,
   onOpenChanges,
+  changeEvidence,
   onOpenMetric,
   onOpenLog,
   onOpenTrace,
@@ -43,6 +46,7 @@ export function AlertInvestigationView({
 }: {
   state: ReadyState;
   onBack: () => void;
+  changeEvidence?: ReactNode;
   onOpenChanges?: (() => void) | undefined;
   onOpenMetric?: (() => void) | undefined;
   onOpenLog: (record: LogRecord) => void;
@@ -50,39 +54,49 @@ export function AlertInvestigationView({
   onOpenTopology?: (() => void) | undefined;
 }) {
   const { t } = useTranslation();
+  return (
+    <section className={styles.workspace} data-alert-investigation="true" aria-label={t('alertInvestigation.title')}>
+      <AlertInvestigationHeader route={state.route} snapshot={state.snapshot} onBack={onBack} />
+      {onOpenChanges && (
+        <section className={styles.changes} aria-label={t('services.changes.title')}>
+          {changeEvidence}
+          <Button type="primary" onClick={onOpenChanges}>
+            {t('services.openChanges')}
+          </Button>
+        </section>
+      )}
+      <AlertAvailability state={state} />
+      <AlertMetricsSection state={state} onOpen={onOpenMetric} />
+      <AlertLogsSection state={state} onOpenLog={onOpenLog} />
+      <AlertTracesSection state={state} onOpen={onOpenTrace} />
+      <AlertTopologySection state={state} onOpen={onOpenTopology} />
+      <AlertCollectionSection state={state} />
+    </section>
+  );
+}
+
+function AlertAvailability({ state }: { state: ReadyState }) {
+  const { t } = useTranslation();
   const stateLabels = {
     ready: t('alertInvestigation.states.available'),
     empty: t('alertInvestigation.states.empty'),
     unavailable: t('alertInvestigation.states.unavailable')
   };
   return (
-    <main className={styles.workspace} data-alert-investigation="true" aria-label={t('alertInvestigation.title')}>
-      <AlertInvestigationHeader
-        route={state.route}
-        snapshot={state.snapshot}
-        onBack={onBack}
-        onOpenChanges={onOpenChanges}
-      />
-      <InvestigationAvailability
-        ariaLabel={t('alertInvestigation.availability')}
-        stateLabels={stateLabels}
-        items={[
-          { key: 'metrics', label: t('alertInvestigation.sections.metrics'), state: state.snapshot.metrics.state },
-          { key: 'logs', label: t('alertInvestigation.sections.logs'), state: state.snapshot.logs.state },
-          { key: 'traces', label: t('alertInvestigation.sections.traces'), state: state.snapshot.traces.state },
-          { key: 'topology', label: t('alertInvestigation.sections.topology'), state: state.snapshot.topology.state },
-          {
-            key: 'collection',
-            label: t('alertInvestigation.sections.collection'),
-            state: state.snapshot.collection.state
-          }
-        ]}
-      />
-      <AlertMetricsSection state={state} onOpen={onOpenMetric} />
-      <AlertLogsSection state={state} onOpenLog={onOpenLog} />
-      <AlertTracesSection state={state} onOpen={onOpenTrace} />
-      <AlertTopologySection state={state} onOpen={onOpenTopology} />
-      <AlertCollectionSection state={state} />
-    </main>
+    <InvestigationAvailability
+      ariaLabel={t('alertInvestigation.availability')}
+      stateLabels={stateLabels}
+      items={[
+        { key: 'metrics', label: t('alertInvestigation.sections.metrics'), state: state.snapshot.metrics.state },
+        { key: 'logs', label: t('alertInvestigation.sections.logs'), state: state.snapshot.logs.state },
+        { key: 'traces', label: t('alertInvestigation.sections.traces'), state: state.snapshot.traces.state },
+        { key: 'topology', label: t('alertInvestigation.sections.topology'), state: state.snapshot.topology.state },
+        {
+          key: 'collection',
+          label: t('alertInvestigation.sections.collection'),
+          state: state.snapshot.collection.state
+        }
+      ]}
+    />
   );
 }

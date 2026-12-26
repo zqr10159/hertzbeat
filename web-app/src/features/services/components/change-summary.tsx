@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { BranchesOutlined, CodeOutlined, DeploymentUnitOutlined } from '@ant-design/icons';
+import { BranchesOutlined, DeploymentUnitOutlined } from '@ant-design/icons';
 import { Typography } from 'antd';
 import { Outbound, ReleaseHeading } from './change-release';
 import { useTranslation } from 'react-i18next';
@@ -28,8 +28,10 @@ import {
   type ObservedRelease,
   type Release
 } from '../model/service-changes';
+import { releaseSource } from '../model/release-investigation';
 import { deliveryLinks } from '../model/delivery-links';
-import { normalizeDeliveryUrl, type DeliverySettings } from '../model/delivery-settings';
+import { SourceLinks } from './change-source';
+import type { DeliverySettings } from '../model/delivery-settings';
 import styles from './change-summary.module.css';
 
 type Props = {
@@ -39,19 +41,24 @@ type Props = {
   timeZone: string;
   settings: DeliverySettings | undefined;
   anchor?: number | undefined;
+  diffUrl?: string | undefined;
+  loadingSettings?: boolean | undefined;
 };
 
 export function ChangeSummary(props: Props) {
   const { data, selected, rows, timeZone } = props;
   const { t } = useTranslation();
-  const match = versionEvidence(selected, rows, data.versions);
+  const source = releaseSource(data, rows, selected);
+  const match = source.kind === 'ambiguous' ? 'ambiguous' : versionEvidence(selected, rows, data.versions);
   return (
     <section className={styles.summary} aria-label={t('services.changes.selection')} aria-live="polite">
       <ReleaseHeading {...props} match={match} />
       <div className={styles.details}>
+        <SourceLinks {...props} source={source} />
+        <BuildLinks {...props} />
         <div>
           <span className={styles.label}>
-            <DeploymentUnitOutlined /> {t('services.changes.observedVersions')}
+            <DeploymentUnitOutlined aria-hidden /> {t('services.changes.observedVersions')}
           </span>
           <div className={styles.observed}>
             {data.versions.map(item => (
@@ -62,10 +69,8 @@ export function ChangeSummary(props: Props) {
               : !data.versions.length && t('serviceMap.context.noVersions')}
           </div>
         </div>
-        <SourceLinks {...props} />
-        <BuildLinks {...props} />
       </div>
-      {match === 'ambiguous' && <Revisions {...props} />}
+      {match === 'ambiguous' ? <Revisions {...props} /> : <SourceNote source={source} />}
     </section>
   );
 }
@@ -92,70 +97,38 @@ function VersionSources({ row, timeZone, settings }: Pick<Props, 'timeZone' | 's
   );
 }
 
-function SourceLinks({ selected, settings }: Props) {
-  const { t } = useTranslation();
-  const event = selected?.event;
-  const links = deliveryLinks(event, settings);
-  const locations = settings?.locations ?? [];
-  return (
-    <div>
-      <span className={styles.label}>
-        <CodeOutlined /> {t('services.changes.repository')}
-      </span>
-      <RepositoryNames {...{ event, links, locations }} />
-      <div className={styles.values}>
-        {event?.commitSha && (
-          <span className={styles.hash}>
-            <Outbound url={links.commit}>{event.commitSha.slice(0, 8)}</Outbound>
-            <Typography.Text copyable={{ text: event.commitSha }} />
-          </span>
-        )}
-        {event?.pullRequest && <Outbound url={links.request}>#{event.pullRequest}</Outbound>}
-        {event?.repositoryUrl && !links.repository && <small>{t('services.changes.unconfirmed')}</small>}
-      </div>
-    </div>
-  );
+type Source = ReturnType<typeof releaseSource>;
+
+function SourceNote({ source }: { source: Source }) {
+  const { t, i18n } = useTranslation();
+  const labels = source.signals?.map(signal => t('services.changes.' + signal));
+  const signals = labels && new Intl.ListFormat(i18n.language).format(labels);
+  if (source.kind === 'partial' || (source.kind === 'missing' && !source.code)) return null;
+  const kind = {
+    matched: 'commitMatch',
+    runtime: 'runtimeOnly',
+    attempt: 'attemptOnly',
+    deployment: 'reportedOnly',
+    missing: 'noCommit',
+    ambiguous: 'ambiguousRevision'
+  }[source.kind];
+  return <div className={styles.note}>{t('services.changes.' + kind, { signals })}</div>;
 }
 
-function RepositoryNames({
-  event,
-  links,
-  locations
-}: {
-  event: Release['event'];
-  links: ReturnType<typeof deliveryLinks>;
-  locations: DeliverySettings['locations'];
-}) {
-  return (
-    <div className={styles.values}>
-      {event?.repositoryUrl ? (
-        <Outbound url={links.repository}>{event.repositoryUrl.replace(/^https:\/\//u, '')}</Outbound>
-      ) : (
-        locations.map(location => (
-          <Outbound key={location.id} url={normalizeDeliveryUrl(location.repositoryUrl, location.provider)}>
-            {location.repositoryUrl.replace(/^https:\/\//u, '')}
-          </Outbound>
-        ))
-      )}
-      {!event?.repositoryUrl && !locations.length && '—'}
-    </div>
-  );
-}
-
-function BuildLinks({ selected, settings }: Props) {
+function BuildLinks({ selected, settings, loadingSettings }: Props) {
   const { t } = useTranslation();
   const event = selected?.event;
   const links = deliveryLinks(event, settings);
   return (
     <div>
       <span className={styles.label}>
-        <BranchesOutlined /> {t('services.changes.pipeline')}
+        <BranchesOutlined aria-hidden /> {t('services.changes.pipeline')}
       </span>
       <div className={styles.values}>
         <Outbound url={links.run}>{pipelineLabel(selected)}</Outbound>
         {links.job && <Outbound url={links.job}>{t('services.changes.job')}</Outbound>}
         {links.deployment && <Outbound url={links.deployment}>{t('services.changes.deployment')}</Outbound>}
-        {event?.runUrl && !links.run && <small>{t('services.changes.unconfirmed')}</small>}
+        {event?.runUrl && !links.run && !loadingSettings && <small>{t('services.changes.unconfirmed')}</small>}
       </div>
       {event?.artifact && (
         <Typography.Text className={styles.hash ?? ''} copyable>

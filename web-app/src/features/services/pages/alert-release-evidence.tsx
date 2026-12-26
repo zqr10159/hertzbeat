@@ -1,0 +1,98 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { useTranslation } from 'react-i18next';
+import type { ServicesQuery } from '@/shared/navigation/services-path';
+import { serviceEvidenceTarget } from '@/shared/navigation/service-return-state';
+import type { ServiceLocation } from '@/shared/navigation/service-visit';
+import { buildResourceSamplePath } from '../model/services-navigation';
+import type { ServiceInsight } from '../model/service-insights';
+import { useServiceChangeRead } from '../controller/use-service-changes';
+import { useDeliverySettings } from '../controller/use-delivery-settings';
+import { useTraceInsights } from '../controller/use-service-insights';
+import { serviceProviderScope } from '../model/service-provider-scope';
+import { releases, selectRelease } from '../model/service-changes';
+import { releaseSource, versionFindings, selectionMessage, windowFailure } from '../model/release-investigation';
+import { AlertReleaseSummary } from '../components/alert-release-summary';
+
+export function AlertReleaseEvidence({ query, origin }: { query: ServicesQuery; origin: ServiceLocation }) {
+  const { t } = useTranslation();
+  const state = useServiceChangeRead(query);
+  const { data, read, workspace, deployment } = state;
+  if (!workspace || read.isError || !state.scope) return <span>{t('services.changes.unavailable')}</span>;
+  if (!data || read.isFetching) return <span role="status">{t('services.state.loading')}</span>;
+  if (!deployment)
+    return (
+      <span>{t(data.state === 'ambiguous' ? 'services.changes.chooseHint' : 'services.changes.unboundHint')}</span>
+    );
+  const rows = releases(data);
+  const selected = selectRelease(rows, query.anchor ?? data.end, undefined, data.truncated);
+  return (
+    <ResolvedRelease
+      query={deployment}
+      origin={origin}
+      selected={selected}
+      reason={selectionMessage(rows, query.anchor)}
+      source={releaseSource(data, rows, selected)}
+      entityId={data.entityId ?? undefined}
+      workspace={workspace}
+    />
+  );
+}
+
+function ResolvedRelease({
+  query,
+  origin,
+  selected,
+  source,
+  reason,
+  entityId,
+  workspace
+}: {
+  query: ServicesQuery;
+  origin: ServiceLocation;
+  selected: ReturnType<typeof selectRelease>;
+  reason: string;
+  source: ReturnType<typeof releaseSource>;
+  entityId: string | undefined;
+  workspace: string;
+}) {
+  const linkable = source.kind !== 'ambiguous' && !!source.code?.repositoryUrl;
+  const settings = useDeliverySettings(workspace, linkable ? entityId : undefined);
+  const scope = serviceProviderScope({ query });
+  const insights = useTraceInsights(scope, workspace);
+  const findings = insights.kind === 'ready' ? insights.data.findings : [];
+  const finding = versionFindings(findings, selected)[0];
+  const other = finding?.kind === 'ERROR_RATE' ? undefined : windowFailure(findings, selected);
+  return (
+    <AlertReleaseSummary
+      {...{ query, selected, source }}
+      settings={linkable && !settings.isError && !settings.isFetching ? settings.data : undefined}
+      reason={reason}
+      finding={finding}
+      other={other}
+      failedTrace={failedTraceTarget(query, other ?? finding, origin)}
+      loading={insights.kind === 'loading' || settings.isFetching}
+    />
+  );
+}
+
+function failedTraceTarget(query: ServicesQuery, finding: ServiceInsight | undefined, origin: ServiceLocation) {
+  if (finding?.kind !== 'ERROR_RATE' || !finding.cohort.errors) return;
+  const target = buildResourceSamplePath(query, { ...finding, sampleTime: finding.seenAt });
+  return target ? serviceEvidenceTarget(target, query, origin) : undefined;
+}

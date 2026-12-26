@@ -37,8 +37,9 @@ export function renderTraceSpanLabel(span: Span) {
   const database = span.attributes.some(
     attribute => attribute.key === 'db.system.name' || attribute.key === 'db.system'
   );
-  return (
-    <span className={styles.spanLabel}>
+  // The Perses span trigger passes the label to React's static children renderer.
+  return [
+    <span key={span.spanId} className={styles.spanLabel}>
       <TracePaletteMark value={service} mode="categorical" />
       {database ? <DatabaseOutlined aria-hidden /> : status !== undefined && <GlobalOutlined aria-hidden />}
       <span className={styles.operation} title={span.name}>
@@ -47,5 +48,5 @@ export function renderTraceSpanLabel(span: Span) {
       {service && <strong title={service}>{service}</strong>}
       {status !== undefined && <TraceHttpStatus value={status} />}
     </span>
-  );
+  ];
 }

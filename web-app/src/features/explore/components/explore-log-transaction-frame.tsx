@@ -30,7 +30,7 @@ export function TransactionRailFrame({
   children: ReactNode;
 }) {
   const narrow = Grid.useBreakpoint().md === false;
-  const ref = useRef<HTMLElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   useLogPanelDismiss(ref, narrow ? undefined : onClose);
   useEffect(() => {
     if (!narrow) ref.current?.focus();
@@ -52,7 +52,7 @@ export function TransactionRailFrame({
       </Drawer>
     );
   return (
-    <aside
+    <div
       ref={ref}
       tabIndex={-1}
       role="dialog"
@@ -67,6 +67,6 @@ export function TransactionRailFrame({
       }}
     >
       {children}
-    </aside>
+    </div>
   );
 }

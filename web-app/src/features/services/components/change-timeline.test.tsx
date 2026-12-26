@@ -40,6 +40,8 @@ it('allows navigating a release without drawing a baseline outside the window or
       trend={[{ time: 2500, requests: 10, errors: 1, latencyP95Ms: null }]}
     />
   );
+  expect(screen.getByText('2.0')).toBeVisible();
+  expect(screen.getByText('2.0').parentElement).toHaveTextContent('00:00:09');
   fireEvent.click(screen.getByRole('button', { name: /2\.0/ }));
   expect(select).toHaveBeenCalledWith('3');
   expect(screen.queryByRole('button', { name: /1\.0/ })).toBeNull();

@@ -26,6 +26,30 @@ import { HertzBeatLogsTableAdapter } from './hertzbeat-logs-table-adapter';
 afterEach(cleanup);
 
 describe('HertzBeatLogsTableAdapter', () => {
+  it('keeps read-only evidence in a named table with rows and cells, without enabling selection', () => {
+    render(
+      <HertzBeatLogsTableAdapter ariaLabel="Alert samples">
+        <section aria-labelledby="Panel-0-header" aria-describedby="Panel-0-header">
+          <figure>
+            <div data-virtuoso-scroller="true" tabIndex={0}>
+              <div data-log-index="0">
+                <div>
+                  <time>12:03</time>
+                  <div>Timeout</div>
+                </div>
+              </div>
+            </div>
+          </figure>
+        </section>
+      </HertzBeatLogsTableAdapter>
+    );
+    const table = screen.getByRole('table', { name: 'Alert samples' });
+    const group = within(table).getByRole('rowgroup');
+    expect(group).toHaveAttribute('tabindex', '0');
+    const row = within(group).getByRole('row');
+    expect(within(row).getAllByRole('cell')).toHaveLength(2);
+    expect(row).not.toHaveAttribute('aria-selected');
+  });
   it('keeps virtual rows in the log grid when Perses renders its hidden-header panel', () => {
     render(
       <HertzBeatLogsTableAdapter

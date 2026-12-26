@@ -18,11 +18,12 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import styles from './log-issues.module.css';
-export function LogIssueDisclosure({ children }: { children: ReactNode }) {
+
+export function LogIssueDisclosure({ children, initiallyOpen }: { children: ReactNode; initiallyOpen: boolean }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initiallyOpen);
   return (
-    <details className={styles.region} onToggle={event => setOpen(event.currentTarget.open)}>
+    <details className={styles.region} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
       <summary>{t('explore.logIssues.title')}</summary>
       {open && children}
     </details>

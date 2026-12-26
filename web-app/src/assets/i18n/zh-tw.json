@@ -42,7 +42,6 @@
     "unsavedChangesConfirm": "放棄尚未儲存的變更嗎？",
     "discardChanges": "放棄變更",
     "save": "儲存",
-    "close": "關閉",
     "delete": "刪除",
     "back": "返回",
     "retry": "重試",
@@ -198,7 +197,10 @@
       "days": "{{count}} 天",
       "component": "公開狀態頁元件",
       "componentError": "狀態頁元件載入失敗",
-      "conflict": "設定已變更。重新開啟以載入最新設定。"
+      "conflict": "設定已變更。重新開啟以載入最新設定。",
+      "gitDiffUnavailable": "沒有可比較的 Git 提交",
+      "errorRateIncreased": "錯誤率上升",
+      "openFailedTrace": "開啟失敗請求的追蹤"
     },
     "allBoundMonitors": "全部關聯監控",
     "callerOperation": "呼叫端操作",
@@ -5978,6 +5980,7 @@
       "after": "之後"
     },
     "logs": {
+      "records": "告警日誌記錄",
       "focusActions": "可聚焦調查的日誌"
     },
     "traces": {
@@ -6125,7 +6128,23 @@
       "partialTelemetry": "部分執行階段觀測暫不可用",
       "chooseRelease": "無法唯一確定發布記錄，請在下方選擇一次發布。",
       "serviceMetrics": "依版本查看服務指標",
-      "noMetrics": "本時段內未上報此服務的指標。"
+      "noMetrics": "本時段內未上報此服務的指標。",
+      "preAlert": "截至告警時的最近成功發布",
+      "runtimeCommit": "執行中的提交",
+      "noCommit": "沒有提交資訊。請隨版本回報儲存庫網址和完整 SHA。",
+      "registeredRepositories": "已登記的儲存庫",
+      "commitMatch": "{{signals}}回報的儲存庫和提交與這次發布一致。",
+      "runtimeOnly": "儲存庫和提交來自{{signals}}，發布記錄缺少完整資訊。",
+      "attemptOnly": "此記錄無法確認版本已上線，請查看管線執行詳情。",
+      "reportedOnly": "提交來自發布記錄，尚未在執行資料中核實。",
+      "copyCommit": "複製完整提交 SHA",
+      "copied": "已複製 SHA",
+      "inspectCommit": "排查可疑提交",
+      "restoreAtAlert": "返回告警時的發布",
+      "latencySample": "檢視延遲樣本",
+      "windowFailure": "時段內錯誤率偏高 · {{version}}",
+      "investigateVersion": "查看 {{version}} 發布",
+      "failedRequests": "錯誤請求"
     },
     "noHealthEvidence": "尚無可用的健康評估。已關聯的監控、作用中的警報或服務事件可提供依據。",
     "deliverySettings": {

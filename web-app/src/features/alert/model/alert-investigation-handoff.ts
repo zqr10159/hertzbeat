@@ -36,7 +36,7 @@ export function buildAlertChangesLink(route: ReadyRoute, snapshot: AlertInvestig
   const scope = service.serviceName || service.entityId ? service : { monitorId };
   if (!validServiceChangeHints(scope)) return;
   const { from: start, to: end, timeZone } = route.window;
-  const path = buildServicesPath({
+  const query = {
     ...scope,
     observed: !!service.serviceName,
     section: 'changes',
@@ -45,7 +45,8 @@ export function buildAlertChangesLink(route: ReadyRoute, snapshot: AlertInvestig
     start,
     end,
     timeZone
-  });
+  } as const;
+  const path = buildServicesPath(query);
   const serviceInvestigation: ServiceInvestigationOrigin = {
     kind: 'alert',
     alertId: route.alertId,
@@ -54,7 +55,7 @@ export function buildAlertChangesLink(route: ReadyRoute, snapshot: AlertInvestig
     end,
     timeZone
   };
-  return { path, state: { serviceInvestigation } };
+  return { query, path, state: { serviceInvestigation } };
 }
 
 export function buildAlertInvestigationMetricPath(route: ReadyRoute, snapshot: AlertInvestigationSnapshot) {

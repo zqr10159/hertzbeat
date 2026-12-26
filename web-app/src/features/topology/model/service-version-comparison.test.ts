@@ -16,7 +16,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { comparableVersions, initialVersionPair, versionDiffUrl } from './service-version-comparison';
+import { comparableVersions, initialVersionPair, versionGitUrl, versionRevision } from './service-version-comparison';
 
 describe('service version choices', () => {
   it('only offers reported versions accepted by the comparison endpoint', () => {
@@ -37,9 +37,18 @@ describe('service version choices', () => {
     expect(initialVersionPair([])).toBeUndefined();
   });
 
+  it('prefers a distinct observed successful baseline over the adjacent observation', () => {
+    const versions = ['v3', 'canary', 'v2'];
+    expect(initialVersionPair(versions, 'v3', 'v2')).toEqual({ baseline: 'v2', comparison: 'v3' });
+    for (const invalid of ['v3', 'unobserved', undefined]) {
+      expect(initialVersionPair(versions, 'v3', invalid)).toEqual({ baseline: 'canary', comparison: 'v3' });
+    }
+    expect(initialVersionPair(['v3'], 'v3', 'v2')).toBeUndefined();
+  });
+
   it('renders only absolute HTTPS diffs without credentials, query strings or fragments', () => {
     const diff = 'https://git.example.com/org/project/-/compare/baseline...candidate';
-    expect(versionDiffUrl(diff)).toBe(diff);
+    expect(versionGitUrl(diff)).toBe(diff);
     for (const unsafe of [
       undefined,
       'invalid',
@@ -48,10 +57,30 @@ describe('service version choices', () => {
       '//example.org',
       'http://example.org',
       'https://name:password@example.org',
+      diff + '\u0000',
       diff + '?key=value',
       diff + '#key'
     ]) {
-      expect(versionDiffUrl(unsafe)).toBeUndefined();
+      expect(versionGitUrl(unsafe)).toBeUndefined();
+    }
+  });
+
+  it('drops unsafe or inconsistent revision links instead of guessing a destination', () => {
+    const repository = 'https://git.example.org/org/project';
+    const sha = '1234abcd'.repeat(5);
+    const commit = repository + '/commit/' + sha;
+    const valid = { repository, sha, commit };
+    expect(versionRevision(valid)).toEqual(valid);
+    for (const invalid of [
+      undefined,
+      { ...valid, repository: 'https://user@git.example.org/org/project' },
+      { ...valid, commit: 'javascript:void(0)' },
+      { ...valid, commit: commit + '?ref=foo' },
+      { ...valid, commit: repository + '-other/commit/' + sha },
+      { ...valid, sha: 'e'.repeat(40) },
+      { ...valid, sha: sha.slice(0, 8), commit: commit.slice(0, -32) }
+    ]) {
+      expect(versionRevision(invalid)).toBeUndefined();
     }
   });
 });

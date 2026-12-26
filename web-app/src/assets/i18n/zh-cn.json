@@ -42,7 +42,6 @@
     "unsavedChangesConfirm": "放弃尚未保存的更改吗？",
     "discardChanges": "放弃更改",
     "save": "保存",
-    "close": "关闭",
     "delete": "删除",
     "back": "返回",
     "retry": "重试",
@@ -198,7 +197,10 @@
       "days": "{{count}} 天",
       "component": "公共状态页组件",
       "componentError": "状态页组件加载失败",
-      "conflict": "设置已被其他人修改。重新打开以载入最新设置。"
+      "conflict": "设置已被其他人修改。重新打开以载入最新设置。",
+      "gitDiffUnavailable": "暂无可比较的 Git 提交",
+      "errorRateIncreased": "错误率上升",
+      "openFailedTrace": "打开失败链路"
     },
     "allBoundMonitors": "全部关联监控",
     "callerOperation": "调用方操作",
@@ -5978,6 +5980,7 @@
       "after": "之后"
     },
     "logs": {
+      "records": "告警日志记录",
       "focusActions": "可聚焦调查的日志"
     },
     "traces": {
@@ -6125,7 +6128,23 @@
       "partialTelemetry": "部分运行时观测暂不可用",
       "chooseRelease": "无法唯一确定发布记录，请在下方选择一次发布。",
       "serviceMetrics": "按版本查看服务指标",
-      "noMetrics": "此时间窗内没有上报该服务的指标。"
+      "noMetrics": "此时间窗内没有上报该服务的指标。",
+      "preAlert": "截至告警时的最近成功发布",
+      "runtimeCommit": "运行提交",
+      "noCommit": "未获得提交信息。请随版本上报仓库地址和完整 SHA。",
+      "registeredRepositories": "已登记仓库",
+      "commitMatch": "{{signals}}上报的仓库和提交与本次发布一致。",
+      "runtimeOnly": "仓库和提交来自{{signals}}，发布记录中缺少完整信息。",
+      "attemptOnly": "此记录不能确认版本已上线，请查看流水线运行详情。",
+      "reportedOnly": "提交来自发布记录，尚未在运行数据中核实。",
+      "copyCommit": "复制完整提交 SHA",
+      "copied": "已复制 SHA",
+      "inspectCommit": "排查可疑提交",
+      "restoreAtAlert": "返回告警时的发布",
+      "latencySample": "查看延迟样本",
+      "windowFailure": "窗口内错误率偏高 · {{version}}",
+      "investigateVersion": "查看 {{version}} 发布",
+      "failedRequests": "错误请求"
     },
     "noHealthEvidence": "尚无可用的健康评估。已关联的监控、活动告警或服务事件可提供依据。",
     "deliverySettings": {

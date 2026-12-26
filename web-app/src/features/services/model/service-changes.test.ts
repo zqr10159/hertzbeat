@@ -18,6 +18,7 @@
 import { describe, expect, it } from 'vitest';
 import { releases, selectRelease, versionEvidence, type ChangeContext, type DeploymentEvent } from './service-changes';
 import { deliveryLinks, versionDiff } from './delivery-links';
+import { compareReleases, releaseSource, versionFindings } from './release-investigation';
 import type { DeliverySettings } from './delivery-settings';
 
 const identity = { serviceName: 'checkout', environment: 'prod' };
@@ -167,5 +168,123 @@ describe('release investigation', () => {
       )
     ).toBeUndefined();
     expect(versionDiff(rows, undefined, '1.0', '2.0', context.versions)).toBeUndefined();
+  });
+});
+
+describe('code evidence for incident response', () => {
+  const revision = {
+    repositoryUrl: repo,
+    commitSha: deployed.commitSha!,
+    signals: ['traces', 'logs'] as ('traces' | 'logs')[]
+  };
+  const observed = { ...context.versions[0]!, signals: ['traces', 'logs', 'metrics'] as const, revisions: [revision] };
+  const live: ChangeContext = {
+    ...context,
+    versions: [
+      { ...observed, signals: [...observed.signals] },
+      { ...context.versions[0]!, version: '1.0' }
+    ]
+  };
+  const selected = releases(live)[0]!;
+  const source = (data: ChangeContext, row = selected) => releaseSource(data, releases(data), row);
+  it('names only signals that supplied a paired repository and revision', () => {
+    expect(source(live)).toMatchObject({
+      kind: 'matched',
+      signals: ['traces', 'logs'],
+      code: { commitSha: deployed.commitSha }
+    });
+    expect(source(context).kind).toBe('deployment');
+    const withoutCode = {
+      ...selected,
+      event: { ...deployed, repositoryUrl: null, commitSha: null, pullRequest: null }
+    };
+    expect(source({ ...live, events: [withoutCode.event] }, withoutCode)).toMatchObject({
+      kind: 'runtime',
+      code: revision
+    });
+    expect(source(live, { ...selected, status: 'FAILED' }).kind).toBe('attempt');
+  });
+  it('does not imply that a row explains errors when the runtime predates it, is incomplete or disagrees', () => {
+    expect(source({ ...live, telemetry: 'unavailable' }).kind).toBe('partial');
+    expect(source({ ...live, truncated: true }).kind).toBe('partial');
+    expect(source(live, { ...selected, time: 450 }).kind).toBe('deployment');
+    const other = { ...live.versions[0]!, revisions: [{ ...revision, commitSha: 'f'.repeat(40) }] };
+    expect(source({ ...live, versions: [other] }).kind).toBe('ambiguous');
+    const wrongRepo = { ...selected, event: { ...deployed, repositoryUrl: repo + '-other', commitSha: null } };
+    expect(source({ ...live, events: [wrongRepo.event] }, wrongRepo).kind).toBe('ambiguous');
+  });
+  it('compares the prior distinct successful version and only exposes uniquely confirmed full commits', () => {
+    const intervening = { ...previous, eventId: 'miss', time: 235, status: 'FAILED' as const, version: 'no' };
+    const later = { ...previous, eventId: 'next', time: 350, version: '3' };
+    const data = { ...live, events: [later, intervening, deployed] };
+    const comparison = compareReleases(data, releases(data), selected, settings);
+    expect(comparison.baselineVersion).toBe('1.0');
+    expect(comparison.revisionFor('2.0')).toEqual({
+      repository: repo,
+      commit: repo + '/-/commit/' + deployed.commitSha,
+      sha: deployed.commitSha
+    });
+    expect(comparison.diff('1.0', '2.0')).toContain('/-/compare/');
+    for (const partial of [
+      { ...data, truncated: true },
+      { ...data, telemetry: 'unavailable' as const }
+    ]) {
+      const result = compareReleases(partial, releases(partial), selected, settings);
+      expect(result.revisionFor('2.0')).toBeUndefined();
+      expect(result.diff('1.0', '2.0')).toBeUndefined();
+    }
+    const conflict = {
+      ...data,
+      events: [...data.events, { ...deployed, time: 220, eventId: 'conflict', commitSha: 'd'.repeat(40) }]
+    };
+    expect(compareReleases(conflict, releases(conflict), selected, settings).revisionFor('2.0')).toBeUndefined();
+    const tied = { ...live, events: [deployed, { ...previous, eventId: 'one', time: 230 }, { ...later, time: 230 }] };
+    expect(compareReleases(tied, releases(tied), selected, settings).baselineVersion).toBeUndefined();
+  });
+  it('links the deployed line and its last edit only for the selected, confirmed log revision', () => {
+    const row = { release: '2.0', revision: revision.commitSha, commit: 'b'.repeat(40), path: 'src/a b.ts', line: 31 };
+    const resolve = (data = live) => compareReleases(data, releases(data), selected, settings).sourceFor;
+    const source = resolve();
+    expect(source(row)).toEqual({
+      repository: repo,
+      deployment: repo + '/-/commit/' + row.revision,
+      candidate: repo + '/-/commit/' + row.commit,
+      line: repo + '/-/blob/' + row.revision + '/src/a%20b.ts#L31'
+    });
+    for (const change of [
+      { release: 'old' },
+      { revision: row.commit },
+      { path: '../a.ts' },
+      { path: 'a/./file' },
+      { path: 'bad\\file' },
+      { commit: 'other' },
+      { line: 0 }
+    ]) {
+      expect(source({ ...row, ...change })).toBeUndefined();
+    }
+    expect(resolve({ ...live, truncated: true })(row)).toBeUndefined();
+    expect(
+      resolve({ ...live, versions: [{ ...live.versions[0]!, revisions: [{ ...revision, signals: ['traces'] }] }] })(row)
+    ).toBeUndefined();
+    expect(resolve({ ...live, events: [deployed, { ...deployed, commitSha: row.commit }] })(row)).toBeUndefined();
+    expect(compareReleases(live, releases(live), selected, undefined).sourceFor(row)).toBeUndefined();
+  });
+  it('prioritizes the error sample without mutating evidence and drops samples preceding this rollout', () => {
+    const cohort = { requests: 40, errors: 4, meanLatencyMs: 30 };
+    const latency = {
+      dimension: 'service.version',
+      kind: 'LATENCY' as const,
+      value: '2.0',
+      cohort,
+      comparison: { ...cohort, errors: 0 },
+      traceId: 'a'.repeat(32),
+      spanId: 'b'.repeat(16),
+      seenAt: 350
+    };
+    const error = { ...latency, kind: 'ERROR_RATE' as const };
+    const rows = [latency, error, { ...error, seenAt: 240 }, { ...error, value: '1.0' }];
+    expect(versionFindings(rows, selected)).toEqual([error, latency]);
+    expect(rows[0]).toBe(latency);
+    expect(versionFindings(rows, { ...selected, status: 'FAILED' })).toEqual([]);
   });
 });

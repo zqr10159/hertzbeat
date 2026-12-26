@@ -17,6 +17,7 @@
 
 import type { ComponentType } from 'react';
 import type { ExactTimeWindow } from '@/shared/query-context';
+import type { IssueSourceResolver } from './delivery-links';
 import type { buildServiceLogPatternQuery } from './services-navigation';
 
 export type ChangeMonitorSlot = {
@@ -40,6 +41,8 @@ export type ChangeLogSlot = {
         window: ExactTimeWindow;
         revision: number;
         release?: string | undefined;
+        sourceFor?: IssueSourceResolver | undefined;
+        inspectCommit?: boolean | undefined;
       }>
     | undefined;
 };
@@ -56,6 +59,9 @@ export type ChangeSlots = ChangeMonitorSlot &
           timeZone: string;
           versions: string[];
           selectedVersion?: string | undefined;
+          baselineVersion?: string | undefined;
+          revisionFor?:
+            ((version: string) => { repository: string; commit: string; sha: string } | undefined) | undefined;
           diff?: (baseline: string, comparison: string) => string | undefined;
           returnPath: string;
         }>

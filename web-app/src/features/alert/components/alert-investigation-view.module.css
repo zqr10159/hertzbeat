@@ -22,6 +22,14 @@
   gap: var(--hb-space-4);
 }
 
+.workspace :global(.ant-tag-error) {
+  color: color-mix(in srgb, var(--hb-status-unavailable) 45%, var(--hb-text-primary));
+}
+
+.workspace :global(.ant-tag-success) {
+  color: color-mix(in srgb, var(--hb-status-available) 45%, var(--hb-text-primary));
+}
+
 .contextBand {
   display: flex;
   min-width: 0;
@@ -34,6 +42,17 @@
   background: var(--hb-surface-container);
 }
 
+.changes {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hb-space-3);
+  padding: var(--hb-space-3) var(--hb-space-4);
+  background: var(--hb-surface-container);
+  border: 1px solid var(--hb-border-subtle);
+  border-inline-start: 3px solid var(--hb-brand-accent);
+}
 .headerCopy {
   display: grid;
   min-width: 0;
@@ -75,11 +94,11 @@
   text-align: center;
 }
 
-.anchorMarker::before,
-.anchorMarker::after {
-  height: 1px;
-  background: var(--hb-border-strong);
-  content: '';
+.anchorMarker > :first-child {
+  text-align: start;
+}
+.anchorMarker > :last-child {
+  text-align: end;
 }
 
 .metricGrid {
@@ -188,8 +207,7 @@
     display: none;
   }
 
-  .contextBand,
-  .headerMeta {
+  .contextBand {
     align-items: stretch;
     flex-direction: column;
   }
@@ -203,9 +221,13 @@
     grid-template-columns: 1fr;
   }
 
-  .anchorMarker::before,
-  .anchorMarker::after {
-    display: none;
+  .changes {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .anchorMarker > :first-child,
+  .anchorMarker > :last-child {
+    text-align: center;
   }
 
   .logFocusList li {

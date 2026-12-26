@@ -23,6 +23,7 @@ import { i18n, initializeI18n, loadLocale } from '@/core/i18n/i18n';
 
 import type { LogInvestigationViewState, TraceInvestigationViewState } from '../model/explore-investigation-contract';
 import { createTraceInvestigationPersesResults } from '../model/explore-investigation-perses-model';
+import { traceCommitScope } from '../model/trace-span-runtime';
 import { ExploreLogInvestigationView } from './explore-log-investigation-view';
 import { TraceSummary } from './explore-investigation-trace-primary';
 import { ExploreTraceInvestigationView } from './explore-trace-investigation-view';
@@ -143,6 +144,131 @@ describe('focused Explore investigation presentation', () => {
       screen.getByRole('button', { name: i18n.t('exploreInvestigation.trace.inspectError', { span: 'Charge' }) })
     );
     expect(select).toHaveBeenCalledExactlyOnceWith(spanId);
+  });
+
+  it('puts only the selected span runtime above its fields without promoting a reported repository to a link', () => {
+    const ready = traceReady();
+    const outcome = ready.perses.gantt?.outcome;
+    if (outcome?.state !== 'ready') throw new Error('Expected ready fixture');
+    const span = outcome.data.spans[0]!;
+    span.statusMessage = 'Request deadline exceeded\n'.repeat(50);
+    span.resourceAttributes = {
+      'service.version': '2.4.1',
+      'vcs.repository.url.full': 'https://github.com/apache/hertzbeat.git',
+      'vcs.ref.head.revision': '0123456789abcdef'.repeat(2) + '01234567'
+    };
+    renderTrace(ready);
+    const inspector = screen.getByRole('region', { name: i18n.t('exploreInvestigation.trace.spanInspector') });
+    const summary = within(inspector).getByRole('group', { name: 'Span runtime' });
+    expect(summary).toHaveTextContent('2.4.1');
+    expect(summary).toHaveTextContent('apache/hertzbeat');
+    expect(within(summary).getByText('01234567')).toBeVisible();
+    expect(within(summary).getByRole('button', { name: 'Copy full SHA' })).toBeEnabled();
+    expect(within(summary).queryByRole('link')).toBeNull();
+    const error = within(inspector).getByLabelText(i18n.t('exploreInvestigation.errorDetail'));
+    expect(summary.compareDocumentPosition(error)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(summary.compareDocumentPosition(within(inspector).getByRole('tablist'))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING
+    );
+  });
+
+  it('scopes verification and copying to the selected child, then removes both on a pending selection', async () => {
+    const ready = traceReady();
+    const detail = ready.snapshot.gantt.detail!;
+    const root = detail.spans[0]!;
+    const repository = 'https://gitlab.com/team/checkout/payment';
+    const sha = 'fedcba98'.repeat(8);
+    const commit = repository + '/-/commit/' + sha;
+    const child = {
+      ...root,
+      parentSpanId: root.spanId,
+      spanId: '1122334455667788',
+      serviceName: 'payment',
+      serviceNamespace: 'billing',
+      deploymentEnvironment: 'stage',
+      resourceAttributes: { 'service.version': '3.1', 'vcs.repository.url.full': repository, 'git.commit.sha': sha }
+    };
+    root.resourceAttributes = { 'service.version': '1.2', 'git.commit.sha': 'a'.repeat(40) };
+    detail.spans.push(child);
+    ready.snapshot.selectedSpanId = child.spanId;
+    ready.route.spanId = child.spanId;
+    ready.perses = createTraceInvestigationPersesResults({ signal: 'traces', timeRange: 'last-30m' }, ready.snapshot);
+    expect(traceCommitScope(ready)).toEqual({
+      serviceName: 'payment',
+      serviceNamespace: 'billing',
+      environment: 'stage',
+      version: '3.1',
+      repositoryUrl: repository,
+      commitSha: sha,
+      ...ready.snapshot.window
+    });
+    const verified = { state: 'verified' as const, repository, commit };
+    const { rerender } = renderTrace(ready, { runtimeCommit: { ...verified, state: 'loading' } });
+    const summary = within(screen.getByRole('group', { name: 'Span runtime' }));
+    expect(summary.getByText('Checking commit…')).toBeVisible();
+    expect(summary.queryByRole('link')).toBeNull();
+    rerender(traceView(ready, { runtimeCommit: verified }));
+    const link = summary.getByRole('link', { name: 'View commit' });
+    expect(link).toHaveAttribute('href', commit);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(link.tabIndex).toBe(0);
+    const copy = summary.getByRole('button', { name: 'Copy full SHA' });
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Denied'));
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      copy.focus();
+      fireEvent.click(copy);
+      expect(await summary.findByText('SHA copied')).toBeVisible();
+      expect(writeText).toHaveBeenCalledExactlyOnceWith(sha);
+      expect(copy).toHaveFocus();
+      fireEvent.click(copy);
+      expect(await summary.findByText('Could not copy SHA')).toBeVisible();
+    } finally {
+      if (original) Object.defineProperty(navigator, 'clipboard', original);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+    ready.route.spanId = root.spanId;
+    expect(traceCommitScope(ready)).toBeUndefined();
+    rerender(traceView(ready, { runtimeCommit: verified, evidenceCurrent: false }));
+    expect(screen.queryByRole('group', { name: 'Span runtime' })).toBeNull();
+    expect(link).not.toBeInTheDocument();
+    expect(copy).not.toBeInTheDocument();
+    ready.snapshot.selectedSpanId = root.spanId;
+    expect(traceCommitScope(ready)).toBeUndefined();
+    rerender(traceView(ready));
+    const current = screen.getByRole('group', { name: 'Span runtime' });
+    expect(current).toHaveTextContent('1.2');
+    expect(current).not.toHaveTextContent(/payment|fedcba98|Could not copy/u);
+    expect(within(current).queryByRole('link')).toBeNull();
+  });
+
+  it('withholds verification when the resource and selected service disagree', () => {
+    const ready = traceReady();
+    const selected = ready.snapshot.gantt.detail!.spans[0]!;
+    selected.resourceAttributes = {
+      'service.version': '3.1',
+      'vcs.repository.url.full': 'https://github.com/apache/hertzbeat',
+      'vcs.ref.head.revision': 'c'.repeat(40),
+      'service.name': 'other'
+    };
+    expect(traceCommitScope(ready)).toBeUndefined();
+    selected.resourceAttributes['service.name'] = 'checkout';
+    selected.resourceAttributes['deployment.environment.name'] = 'stage';
+    expect(traceCommitScope(ready)).toBeUndefined();
+  });
+
+  it('does not infer a runtime from the trace root, span attributes or instrumentation version', () => {
+    const ready = traceReady();
+    const outcome = ready.perses.gantt?.outcome;
+    if (outcome?.state !== 'ready') throw new Error('Expected ready fixture');
+    const span = outcome.data.spans[0]!;
+    span.scopeVersion = '1.5';
+    outcome.data.resourceAttributes = { 'service.version': '1.1' };
+    span.spanAttributes = { 'service.version': '1.2', 'git.commit.sha': 'c'.repeat(40) };
+    renderTrace(ready);
+    expect(screen.queryByRole('group', { name: 'Span runtime' })).toBeNull();
   });
 
   it('shows a reported status only for a failed span and preserves inspector selection on expand', () => {
@@ -293,9 +419,18 @@ describe('focused Explore investigation presentation', () => {
     expect(screen.getByRole('region', { name: i18n.t('exploreInvestigation.sections.metrics') })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: i18n.t('exploreInvestigation.sections.topology') })).toBeInTheDocument();
     expect(screen.getByTestId('perses-gantt')).toBeInTheDocument();
-    expect(runtime.gantt.mock.calls.at(-1)?.[0]).toMatchObject({ variant: 'fill' });
+    expect(runtime.gantt.mock.calls.at(-1)?.[0]).toMatchObject({
+      variant: 'fill',
+      ariaLabel: i18n.t('exploreInvestigation.trace.tabs.waterfall')
+    });
     expect(screen.getAllByText('3.00 s').length).toBeGreaterThan(0);
     expect(screen.getByTestId('perses-logs')).toBeInTheDocument();
+    expect(runtime.logs).toHaveBeenCalledWith(
+      expect.objectContaining({
+        ariaLabel: i18n.t('explore.relatedLogs'),
+        logDisplay: expect.objectContaining({ timeZone: 'UTC' })
+      })
+    );
     expect(screen.getByTestId('perses-metric')).toBeInTheDocument();
     expect(document.querySelector('[data-timing]')).toBeNull();
   });
@@ -303,6 +438,7 @@ describe('focused Explore investigation presentation', () => {
   it('opens the Inspector from the native operation and returns keyboard focus without duplicating the span list', () => {
     const ready = traceReady();
     ready.route.spanId = undefined;
+    ready.route.window.timeZone = 'Asia/Shanghai';
     const select = vi.fn();
     renderTrace(ready, { onSelectSpan: select });
     expect(screen.queryByRole('region', { name: i18n.t('exploreInvestigation.trace.spanInspector') })).toBeNull();
@@ -319,6 +455,7 @@ describe('focused Explore investigation presentation', () => {
     expect(inspector.querySelector('time')).toHaveAttribute('data-start-time-unix-nano', '1750000000000000000');
     expect(inspector.closest('[data-investigation-inspector-slot]')).toBe(rail);
     expect(grid.children).toHaveLength(2);
+    expect(inspector.querySelector('time')).toHaveTextContent('23:06:40.000');
     expect(inspector).toHaveFocus();
     expect(select).toHaveBeenCalledWith('0123456789abcdef');
     expect(screen.queryByRole('button', { name: 'checkout POST /checkout' })).toBeNull();
@@ -575,7 +712,15 @@ describe('focused Explore investigation presentation', () => {
   it('keeps selected Log and nearby Logs together while using the controller callback for Trace focus', () => {
     const focusTrace = vi.fn();
     const openTopology = vi.fn();
-    renderLog(logReady(), { onFocusTrace: focusTrace, onOpenTopology: openTopology });
+    const ready = logReady();
+    ready.route.window.timeZone = 'Asia/Shanghai';
+    renderLog(ready, { onFocusTrace: focusTrace, onOpenTopology: openTopology });
+
+    expect(document.querySelector('[data-investigation-context] time')).toHaveTextContent('Asia/Shanghai');
+    expect(runtime.logs.mock.calls.at(-1)?.[0]).toMatchObject({
+      ariaLabel: i18n.t('exploreInvestigation.logs.nearbyScope'),
+      logDisplay: { timeZone: 'Asia/Shanghai' }
+    });
 
     expect(screen.getByRole('region', { name: i18n.t('exploreInvestigation.title') })).toHaveAttribute(
       'data-explore-investigation',
@@ -751,7 +896,14 @@ function renderTrace(
   state: ReadyTrace,
   overrides: Partial<React.ComponentProps<typeof ExploreTraceInvestigationView>> = {}
 ) {
-  return render(
+  return render(traceView(state, overrides));
+}
+
+function traceView(
+  state: ReadyTrace,
+  overrides: Partial<React.ComponentProps<typeof ExploreTraceInvestigationView>> = {}
+) {
+  return (
     <I18nextProvider i18n={i18n}>
       <ExploreTraceInvestigationView
         state={state}

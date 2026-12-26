@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 
+import { normalizeDeliveryUrl } from '@/shared/service-catalog/delivery-url';
+
 export type DeliveryIdentity = {
   serviceName: string;
   serviceNamespace?: string | undefined;
@@ -55,34 +57,6 @@ type EditError =
 type DeliveryPlan = DeliveryChange | { error: EditError };
 
 export const deliveryLimit = 32;
-export const deliveryUrlLength = 2048;
-
-type LinkKind = 'pipeline' | 'suggestion' | CodeLocation['provider'];
-
-export function normalizeDeliveryUrl(raw: string, kind: LinkKind = 'pipeline') {
-  const value = raw.trim();
-  if (value.length > deliveryUrlLength || !/^https:\/\/[^/]/iu.test(value)) return;
-  if (/[\\\s%?#@]|\p{Cc}|\/\.{1,2}(?:\/|$)|:(?:\/|$)/u.test(value.slice(8))) return;
-  try {
-    const url = new URL(value);
-    if (url.hostname.endsWith('.') || url.port === '0') return;
-    const path = url.pathname.replace(/\/$/u, '');
-    if (path && !/^(?:\/[\w.~-]+)+$/u.test(path)) return;
-    if (kind === 'pipeline') return url.origin + path;
-    const repo = path.replace(/\.git$/u, '');
-    if (validRepository(url.hostname, repo, kind)) return url.origin + repo;
-  } catch {
-    return;
-  }
-}
-
-function validRepository(host: string, path: string, kind: LinkKind) {
-  if (host === 'gitlab.com' && kind === 'github') return false;
-  if (host === 'github.com' && kind === 'gitlab') return false;
-  const parts = path.slice(1).split('/');
-  if ((host === 'github.com' || kind === 'github') && parts.length !== 2) return false;
-  return parts.length >= 2 && parts.every(part => part !== '-' && !part.endsWith('.') && /^[\w.-]+$/u.test(part));
-}
 
 export function validDeliveryPath(path: string) {
   return (

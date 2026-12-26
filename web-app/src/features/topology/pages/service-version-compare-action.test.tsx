@@ -89,6 +89,50 @@ const cells = (name: string) =>
   within(screen.getByRole('rowheader', { name }).closest('tr')!)
     .getAllByRole('cell')
     .map(cell => cell.textContent);
+const sampleLink = (version: string) =>
+  screen.getByRole<HTMLAnchorElement>('link', { name: version + ' · ' + i18n.t('serviceMap.context.openFailedTrace') });
+
+it('opens on the supplied successful baseline and uses each confirmed commit destination without another read', async () => {
+  const read = vi.spyOn(http, 'apiMessageGet').mockResolvedValue(result);
+  const repository = 'https://git.example.org/team/checkout';
+  const left = 'abcd1234' + 'a'.repeat(32);
+  const right = '0123abcd' + 'b'.repeat(56);
+  const revisionFor = (version: string) => {
+    const sha = version === 'v1' ? left : right;
+    return { repository, commit: repository + '/-/commit/' + sha, sha };
+  };
+  const diffUrl = repository + '/-/compare/' + left + '...' + right;
+  const diff = vi.fn(() => diffUrl);
+  mount(
+    <ServiceVersionCompareAction
+      {...props}
+      versions={['v2', 'canary', 'v1']}
+      baselineVersion="v1"
+      revisionFor={revisionFor}
+      diff={diff}
+    />
+  );
+  open();
+  await screen.findByRole('region', { name: 'Version totals' });
+  expect(read).toHaveBeenCalledOnce();
+  expect(read.mock.calls[0]![0]).toContain('baselineVersion=v1&comparisonVersion=v2');
+  expect(diff).toHaveBeenCalledWith('v1', 'v2');
+  for (const [version, name] of [
+    ['v1', 'Baseline version'],
+    ['v2', 'Comparison version']
+  ] as const) {
+    const choice = within(screen.getByRole('group', { name }));
+    const { commit, sha } = revisionFor(version);
+    const link = choice.getByRole('link', { name: new RegExp(sha.slice(0, 8), 'u') });
+    expect(link).toHaveTextContent('team/checkout');
+    expect(link).not.toHaveTextContent(sha);
+    expect(link).toHaveAttribute('href', commit);
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(link).toHaveAttribute('target', '_blank');
+  }
+  expect(screen.getByRole('link', { name: 'View Git diff' })).toHaveAttribute('href', diffUrl);
+  expect(screen.queryByText(i18n.t('serviceMap.context.gitDiffUnavailable'))).toBeNull();
+});
 
 it('requests only the chosen pair in the exact service scope and links each sample back to Services', async () => {
   const read = vi.spyOn(http, 'apiMessageGet').mockResolvedValue(result);
@@ -113,6 +157,7 @@ it('requests only the chosen pair in the exact service scope and links each samp
   expect(cells('Observed requests')).toEqual(['20', '10', '-10']);
   expect(cells('Error requests')).toEqual(['2', '2', '0']);
   expect(cells('Error rate')).toEqual(['10%', '20%', '+10 pp']);
+  expect(screen.getByRole('img', { name: i18n.t('serviceMap.context.errorRateIncreased') })).toBeInTheDocument();
   expect(cells('P95 latency')).toEqual(['90 ms', '100.25 ms', '+10.25 ms']);
   expect(cells('/pay')[2]).toBe('Requests -10 · Errors 0 · P95 —');
   const endpoint = within(screen.getByRole('region', { name: 'Endpoint comparison' }));
@@ -122,7 +167,7 @@ it('requests only the chosen pair in the exact service scope and links each samp
   const link = screen.getByRole<HTMLAnchorElement>('link', { name: 'View Git diff' });
   expect(link.href).toBe(diff('v1', 'v2'));
   expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-  const trace = screen.getByRole<HTMLAnchorElement>('link', { name: i18n.t('explore.perses.openTraceAction') });
+  const trace = sampleLink('v2');
   const target = new URL(trace.href);
   expect(target.pathname).toBe('/explore');
   expect(props.returnPath).toContain('section=changes');
@@ -151,18 +196,29 @@ it('swaps both sides, clears stale results while loading and updates the diff fo
     );
   const reverse = 'https://git.example.org/org/repo/-/compare/v2...v1';
   const diff = (from: string, to: string) => (from === 'v2' && to === 'v1' ? reverse : 'javascript:void(0)');
-  const view = mount(<ServiceVersionCompareAction {...props} diff={diff} />);
+  const repository = 'https://git.example.org/org/repo';
+  const sha = 'f'.repeat(40);
+  const revision = { repository, sha, commit: repository + '/-/commit/' + sha };
+  const revisionFor = (version: string) => (version === 'v2' ? revision : undefined);
+  const view = mount(<ServiceVersionCompareAction {...props} diff={diff} revisionFor={revisionFor} />);
   open();
   await screen.findByRole('region', { name: 'Version totals' });
   expect(screen.queryByRole('link', { name: 'View Git diff' })).toBeNull();
+  expect(screen.getByText(i18n.t('serviceMap.context.gitDiffUnavailable'))).toBeVisible();
+  const commitIn = (name: string) => within(screen.getByRole('group', { name })).queryByRole('link');
+  expect(commitIn('Baseline version')).toBeNull();
+  expect(commitIn('Comparison version')).toHaveAttribute('href', revision.commit);
   fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Baseline version' }));
   fireEvent.click(await screen.findByRole('option', { name: 'v2' }));
   expect(screen.queryByRole('table')).toBeNull();
   expect(screen.getByRole('status')).toHaveTextContent(i18n.t('services.state.loading'));
+  expect(commitIn('Baseline version')).toHaveAttribute('href', revision.commit);
+  expect(commitIn('Comparison version')).toBeNull();
   expect(read.mock.lastCall?.[0]).toContain('baselineVersion=v2&comparisonVersion=v1');
   finish(result);
   await screen.findByRole('region', { name: 'Version totals' });
   expect(cells('Error rate')).toEqual(['20%', '10%', '-10 pp']);
+  expect(screen.queryByRole('img', { name: i18n.t('serviceMap.context.errorRateIncreased') })).toBeNull();
   expect(screen.getByRole('link', { name: 'View Git diff' })).toHaveAttribute('href', reverse);
   view.rerender(<ServiceVersionCompareAction {...props} environment="staging" />);
   expect(screen.queryByRole('dialog')).toBeNull();
@@ -187,12 +243,13 @@ it('opens the exact error sample for each version and restores the comparison on
     </Routes>
   );
   open();
-  for (const [index, row] of [other, sample].entries()) {
+  for (const [version, row] of [
+    ['v1', other],
+    ['v2', sample]
+  ] as const) {
     await screen.findByRole('region', { name: 'Version totals' });
     expect(cells('Timeout')[2]).toBe('+1');
-    const link = screen.getAllByRole<HTMLAnchorElement>('link', { name: i18n.t('explore.perses.openTraceAction') })[
-      index
-    ]!;
+    const link = sampleLink(version);
     expect(Object.fromEntries(new URL(link.href).searchParams)).toMatchObject({
       traceId: row.traceId,
       spanId: row.spanId,
@@ -218,6 +275,7 @@ it('requires two distinct valid observations and leaves missing deltas unmeasure
   await screen.findByRole('region', { name: 'Version totals' });
   expect(cells('Observed requests')).toEqual(['—', '10', '—']);
   expect(cells('Error rate')).toEqual(['—', '20%', '—']);
+  expect(screen.queryByRole('img', { name: i18n.t('serviceMap.context.errorRateIncreased') })).toBeNull();
   expect(screen.queryByRole('link', { name: 'View Git diff' })).toBeNull();
 });
 
@@ -277,6 +335,8 @@ it('preserves the map columns, selected node, exact time window and trace return
   open();
   const totals = within(await screen.findByRole('region', { name: 'Version totals' }));
   expect(totals.getAllByRole('columnheader').map(cell => cell.textContent)).toEqual(['Measure', 'v1', 'v2']);
+  expect(screen.queryByText(i18n.t('serviceMap.context.gitDiffUnavailable'))).toBeNull();
+  expect(screen.queryByRole('img', { name: i18n.t('serviceMap.context.errorRateIncreased') })).toBeNull();
   expect(read.mock.lastCall?.[0]).toContain('baselineVersion=v1&comparisonVersion=v2');
   const params = new URL(
     screen.getByRole<HTMLAnchorElement>('link', { name: i18n.t('explore.perses.openTraceAction') }).href

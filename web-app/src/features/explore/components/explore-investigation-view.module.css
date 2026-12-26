@@ -98,6 +98,14 @@
   margin: 0;
 }
 
+.stateTag:global(.ant-tag-green) {
+  color: color-mix(in srgb, var(--hb-status-available) 45%, var(--hb-text-primary));
+}
+
+.stateTag:global(.ant-tag-gold) {
+  color: color-mix(in srgb, var(--hb-status-degraded) 45%, var(--hb-text-primary));
+}
+
 .sectionHeader {
   display: flex;
   min-height: 48px;

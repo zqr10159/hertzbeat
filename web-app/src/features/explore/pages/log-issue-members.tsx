@@ -27,48 +27,61 @@ import {
   type IssueSample
 } from '../model/log-error-issues';
 import { useLogIssueMembers } from '../controller/use-log-error-issues';
+import { useLogIssueSuspect } from '../controller/use-log-issue-suspect';
 import type { IssueRequest } from '../controller/log-issue-request';
+import type { IssueSourceResolver } from '@/features/services';
 import type { LogExploreQuery } from '../model/explore-query';
 import { PatternPager } from '../components/log-pattern-controls';
 import { TransactionRailFrame } from '../components/explore-log-transaction-frame';
+import { LogIssueSuspectDisclosure } from '../components/log-issue-suspect';
 import styles from '../components/log-issues.module.css';
 
 import { LogIssueSuspect } from './log-issue-suspect';
 import { LogIssueTriage } from './log-issue-triage';
 
-export function LogIssueMembers({
-  issue,
-  request,
-  filters,
-  query,
-  close
-}: {
+type Props = {
   issue: LogIssue;
   request: IssueRequest;
   filters: IssueFilters;
   query: LogExploreQuery;
+  sourceFor?: IssueSourceResolver | undefined;
+  inspectCommit?: boolean | undefined;
   close: () => void;
-}) {
+};
+
+export function LogIssueMembers({ issue, request, filters, query, sourceFor, inspectCommit = false, close }: Props) {
   const { t } = useTranslation();
   const [page, setPage] = useState(0);
+  const [inspect, setInspect] = useState(inspectCommit);
+  const suspect = useLogIssueSuspect(issue.id, request, inspect);
   const read = useLogIssueMembers(request, filters, page, issue.id);
-  const data = read.data;
+  const data = read.isFetching || read.isError ? undefined : read.data;
   return (
     <TransactionRailFrame label={t('explore.logIssues.samples')} onClose={close}>
       <header>
-        <h2>{issueTitle(issue)}</h2>
-        <Button onClick={close}>{t('common.close')}</Button>
+        <h2 className={styles.detailText}>{issueTitle(issue)}</h2>
+        <Button className={styles.railClose ?? ''} onClick={close}>
+          {t('common.close')}
+        </Button>
       </header>
-      <p>
+      <p className={styles.detailText}>
         {t('explore.logIssues.issueId')} <code>{issue.id}</code>
       </p>
-      {issue.frame && <p>{issue.frame}</p>}
+      {issue.frame && <p className={styles.detailText}>{issue.frame}</p>}
       {issue.explicitFingerprint !== null && (
-        <p>
+        <p className={styles.detailText}>
           {t('explore.logIssues.custom')} <code>{JSON.stringify(issue.explicitFingerprint)}</code>
         </p>
       )}
-      <LogIssueSuspect id={issue.id} request={request} query={query} />
+      <LogIssueSuspectDisclosure open={inspect} onToggle={setInspect}>
+        <LogIssueSuspect
+          firstNs={issue.firstNs}
+          sourceFor={sourceFor}
+          read={suspect}
+          query={query}
+          samples={data?.items}
+        />
+      </LogIssueSuspectDisclosure>
       <LogIssueTriage id={issue.id} request={request} zone={query.timeZone} />
       {read.isError && (
         <p role="status">
@@ -76,9 +89,7 @@ export function LogIssueMembers({
         </p>
       )}
       {read.isFetching && <p role="status">{t('common.loading')}</p>}
-      {!read.isFetching &&
-        !read.isError &&
-        data &&
+      {data &&
         (data.state === 'ready' ? (
           <>
             <p>{t('explore.logIssues.sampleCount', { count: data.occurrences })}</p>

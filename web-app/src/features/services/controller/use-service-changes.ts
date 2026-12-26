@@ -48,9 +48,8 @@ export function useServiceSections() {
   };
 }
 
-export function useServiceChanges(query: ServicesQuery) {
+export function useServiceChangeRead(query: ServicesQuery) {
   const workspace = useSession().session?.workspaceId;
-  const open = useServiceSections();
   const scope = changesParams(query);
   const window = servicesExactWindow(query);
   const read = useQuery({
@@ -60,14 +59,14 @@ export function useServiceChanges(query: ServicesQuery) {
   });
   const data = read.isError ? undefined : read.data;
   const deployment = data?.identity ? exactChangeQuery(query, data.identity) : undefined;
+  return { data, read, window, workspace, scope, deployment };
+}
+
+export function useServiceChanges(query: ServicesQuery) {
+  const open = useServiceSections();
   return {
-    read,
-    data,
+    ...useServiceChangeRead(query),
     open,
-    window,
-    workspace,
-    scope,
-    deployment,
     select: (deploymentEvent: string) => open({ ...query, deploymentEvent }, true)
   };
 }

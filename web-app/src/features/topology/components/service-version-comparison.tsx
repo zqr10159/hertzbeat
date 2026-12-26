@@ -15,18 +15,25 @@
  * limitations under the License.
  */
 
+import { ExportOutlined } from '@ant-design/icons';
 import { Button, Drawer, Select } from 'antd';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatShortLocalTimeRange } from '@/shared/time';
 import type { ServiceObservationScope } from '../model/service-trend';
 import type { TopologyFailure } from '../model/topology-model';
-import type { ServiceVersionComparison, VersionPair } from '../model/service-version-comparison';
+import type { ServiceVersionComparison, VersionPair, VersionRevision } from '../model/service-version-comparison';
 import { ServiceVersionEvidence } from './service-version-evidence';
 import styles from './service-version-comparison.module.css';
 
 type Props = {
   scope: ServiceObservationScope;
-  changes?: { returnPath: string; diffUrl: string | undefined };
+  changes?: {
+    returnPath: string;
+    diffUrl: string | undefined;
+    baseline: VersionRevision | undefined;
+    comparison: VersionRevision | undefined;
+  };
   versions: string[];
   pair: VersionPair;
   data?: ServiceVersionComparison | undefined;
@@ -61,15 +68,12 @@ export function ServiceVersionComparisonDrawer(props: Props) {
           <time>
             {formatShortLocalTimeRange(scope.window.from, scope.window.to, { date: true, timeZone: scope.zone })}
           </time>
-          {changes?.diffUrl && (
-            <a href={changes.diffUrl} target="_blank" rel="noopener noreferrer">
-              {t('serviceMap.context.viewGitDiff')}
-            </a>
-          )}
+          {changes && <GitDiff url={changes.diffUrl} />}
         </div>
         <div className={styles.versions}>
           <VersionChoice
-            label={t('serviceMap.context.baselineVersion')}
+            side="baseline"
+            changes={changes}
             value={pair.baseline}
             versions={versions}
             change={baseline =>
@@ -77,7 +81,8 @@ export function ServiceVersionComparisonDrawer(props: Props) {
             }
           />
           <VersionChoice
-            label={t('serviceMap.context.comparisonVersion')}
+            side="comparison"
+            changes={changes}
             value={pair.comparison}
             versions={versions}
             change={comparison =>
@@ -96,29 +101,66 @@ export function ServiceVersionComparisonDrawer(props: Props) {
   );
 }
 
+function GitDiff({ url }: { url: string | undefined }) {
+  const { t } = useTranslation();
+  return url ? (
+    <a href={url} target="_blank" rel="noopener noreferrer">
+      {t('serviceMap.context.viewGitDiff')} <ExportOutlined aria-hidden />
+    </a>
+  ) : (
+    <span className={styles.gitHint}>{t('serviceMap.context.gitDiffUnavailable')}</span>
+  );
+}
+
 function VersionChoice({
-  label,
+  side,
+  changes,
   value,
   versions,
   change
 }: {
-  label: string;
+  side: keyof VersionPair;
+  changes: Props['changes'];
   value: string;
   versions: string[];
   change: (version: string) => void;
 }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const label = t(side === 'baseline' ? 'serviceMap.context.baselineVersion' : 'serviceMap.context.comparisonVersion');
+  const select = (
+    <Select
+      {...(changes && { id })}
+      aria-label={label}
+      value={value}
+      options={versions.map(version => ({ value: version, label: version }))}
+      onChange={change}
+      virtual={false}
+      popupMatchSelectWidth={false}
+      classNames={{ popup: { root: styles.versionMenu ?? '' } }}
+    />
+  );
+  if (!changes) {
+    return (
+      <label className={styles.versionControl}>
+        <span>{label}</span>
+        {select}
+      </label>
+    );
+  }
+  const revision = changes[side];
   return (
-    <label className={styles.versionControl}>
-      <span>{label}</span>
-      <Select
-        aria-label={label}
-        value={value}
-        options={versions.map(version => ({ value: version, label: version }))}
-        onChange={change}
-        virtual={false}
-        popupMatchSelectWidth={false}
-        classNames={{ popup: { root: styles.versionMenu ?? '' } }}
-      />
-    </label>
+    <div className={styles.versionControl} role="group" aria-label={label}>
+      <div className={styles.versionHeading}>
+        <label htmlFor={id}>{label}</label>
+        {revision && (
+          <a href={revision.commit} target="_blank" rel="noopener noreferrer">
+            {revision.repository.replace(/^https:\/\//u, '')} · <code>{revision.sha.slice(0, 8)}</code>{' '}
+            <ExportOutlined aria-hidden />
+          </a>
+        )}
+      </div>
+      {select}
+    </div>
   );
 }

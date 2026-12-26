@@ -15,9 +15,11 @@
  * limitations under the License.
  */
 
+import { Button } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { ServiceEvidenceLink as Link } from '@/shared/navigation/service-evidence-link';
 import type { ServicesQuery } from '@/shared/navigation/services-path';
+import { versionFindings, windowFailure, releaseForFailure } from '../model/release-investigation';
 import { formatMeasure } from '../model/insight-measure';
 import { buildResourceSamplePath } from '../model/services-navigation';
 import type { ServiceInsight } from '../model/service-insights';
@@ -28,21 +30,45 @@ type Props = {
   query: ServicesQuery;
   findings: ServiceInsight[];
   selected: Release | undefined;
+  rows?: Release[] | undefined;
+  select?: ((key: string) => void) | undefined;
 };
 
-export function ChangeImpact({ query, findings, selected }: Props) {
+export function ChangeImpact(props: Props) {
+  const { query, findings, selected } = props;
   const { t } = useTranslation();
-  if (!selected?.version || selected.status !== 'SUCCESS') return null;
-  const matches = findings.filter(
-    row => row.dimension === 'service.version' && row.value === selected.version && row.seenAt >= selected.time
+  if (selected && selected.status !== 'SUCCESS') return null;
+  const matches = versionFindings(findings, selected);
+  const showOther = (query.anchor !== undefined || !selected) && matches[0]?.kind !== 'ERROR_RATE';
+  return (
+    <>
+      {matches.length > 0 && (
+        <div className={styles.impact}>
+          <span>{t('services.changes.versionWindow', { version: selected?.version })}</span>
+          {matches.map(row => (
+            <ImpactMeasure key={row.kind} query={query} row={row} />
+          ))}
+        </div>
+      )}
+      {showOther && <OtherVersion {...props} />}
+    </>
   );
-  if (!matches.length) return null;
+}
+
+function OtherVersion({ query, findings, selected, select, rows }: Props) {
+  const { t } = useTranslation();
+  const row = windowFailure(findings, selected);
+  if (!row) return null;
+  const release = rows && releaseForFailure(rows, row, query.anchor ?? row.seenAt);
   return (
     <div className={styles.impact}>
-      <span>{t('services.changes.versionWindow', { version: selected.version })}</span>
-      {matches.map(row => (
-        <ImpactMeasure key={row.kind} query={query} row={row} />
-      ))}
+      <strong>{t('services.changes.windowFailure', { version: row.value })}</strong>
+      <ImpactMeasure query={query} row={row} />
+      {select && release && (
+        <Button size="small" onClick={() => select(release.key)}>
+          {t('services.changes.investigateVersion', { version: row.value })}
+        </Button>
+      )}
     </div>
   );
 }
@@ -55,11 +81,19 @@ function ImpactMeasure({ query, row }: { query: ServicesQuery; row: ServiceInsig
     <span className={styles.measure}>
       <span>{name}</span>
       <strong>{formatMeasure(row.kind, row.cohort, i18n.language)}</strong>
+      {row.kind === 'ERROR_RATE' && (
+        <span>
+          {t('services.changes.failedRequests')}{' '}
+          <span>
+            {row.cohort.errors} / {row.cohort.requests}
+          </span>
+        </span>
+      )}
       <span>{t('services.insights.comparison')}</span>
       <span>{formatMeasure(row.kind, row.comparison, i18n.language)}</span>
       {sample && (
-        <Link to={sample} aria-label={name + ' · ' + t('exploreLog.openTrace')}>
-          {t('exploreLog.openTrace')}
+        <Link to={sample}>
+          {t(row.kind === 'ERROR_RATE' ? 'serviceMap.context.openFailedTrace' : 'services.changes.latencySample')}
         </Link>
       )}
     </span>

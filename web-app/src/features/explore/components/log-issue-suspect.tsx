@@ -15,21 +15,96 @@
  * limitations under the License.
  */
 
+import { CopyOutlined, ExportOutlined } from '@ant-design/icons';
+import { Button } from 'antd';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useEvidenceCopy } from './explore-evidence-copy';
+import styles from './log-issue-suspect.module.css';
 
-export function LogIssueSuspectDisclosure({
-  children,
-  onToggle
-}: {
+type Props = {
   children: ReactNode;
+  open: boolean;
   onToggle: (open: boolean) => void;
+};
+
+export function LogIssueSuspectDisclosure({ children, open, onToggle }: Props) {
+  const { t } = useTranslation();
+  return (
+    <details className={styles.suspect} open={open} onToggle={event => onToggle(event.currentTarget.open)}>
+      <summary>{t('explore.logIssues.suspect.title')}</summary>
+      {open && children}
+    </details>
+  );
+}
+
+export function CodeLink({
+  href,
+  label,
+  children
+}: {
+  href?: string | undefined;
+  label?: string;
+  children: ReactNode;
+}) {
+  if (!href) return <>{children}</>;
+  return (
+    <a href={href} aria-label={label} target="_blank" rel="noopener noreferrer">
+      {children} <ExportOutlined aria-hidden />
+    </a>
+  );
+}
+
+export function CommitSha({ sha, label, href }: { sha: string; label: string; href?: string | undefined }) {
+  const { t } = useTranslation();
+  const { copy, status, sequence } = useEvidenceCopy(sha);
+  return (
+    <div className={styles.sha}>
+      <CodeLink href={href}>
+        <code dir="ltr">{sha}</code>
+      </CodeLink>
+      <Button
+        type="text"
+        size="small"
+        icon={<CopyOutlined />}
+        title={label}
+        aria-label={label}
+        onClick={() => void copy()}
+      />
+      <span role="status" aria-atomic="true">
+        {status !== 'idle' && <span key={sequence}>{t('explore.logFieldMenu.' + status)}</span>}
+      </span>
+    </div>
+  );
+}
+
+export function AttributionNotice({
+  message,
+  unconfigured,
+  retry,
+  children
+}: {
+  message: string;
+  unconfigured: boolean;
+  retry: (() => void) | undefined;
+  children: ReactNode;
 }) {
   const { t } = useTranslation();
   return (
-    <details onToggle={event => onToggle(event.currentTarget.open)}>
-      <summary>{t('explore.logIssues.suspect.title')}</summary>
+    <div className={styles.notice}>
+      <strong role="status">{message}</strong>
+      {unconfigured && (
+        <p>
+          {t('explore.logIssues.suspect.configure')} <code>hertzbeat.logs.suspect-commits.repositories</code>
+        </p>
+      )}
+      <p>{t('explore.logIssues.suspect.fallback')}</p>
       {children}
-    </details>
+      {retry && (
+        <Button size="small" onClick={retry}>
+          {t('common.retry')}
+        </Button>
+      )}
+    </div>
   );
 }

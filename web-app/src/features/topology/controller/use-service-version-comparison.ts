@@ -32,7 +32,8 @@ const locationState = z.record(z.string(), z.unknown()).catch({});
 export function useServiceVersionComparison(
   scope: ServiceObservationScope,
   versions: string[],
-  selectedVersion?: string
+  selectedVersion?: string,
+  baselineVersion?: string
 ) {
   const location = useLocation();
   const viewer = useCallViewer();
@@ -65,7 +66,7 @@ export function useServiceVersionComparison(
   return {
     data,
     pair,
-    open: () => change(initialVersionPair(versions, selectedVersion)),
+    open: () => change(initialVersionPair(versions, selectedVersion, baselineVersion)),
     close: () => change(),
     change,
     retry: () => void result.refetch(),

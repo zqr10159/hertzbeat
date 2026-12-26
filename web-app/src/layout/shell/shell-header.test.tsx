@@ -80,6 +80,7 @@ describe('ShellHeader logout', () => {
 
   it.each([
     ['/entities/7', true, 'Asia/Shanghai'],
+    ['/alerts/7/investigate', true, 'Asia/Seoul'],
     ['/entities/7', true, 'Invalid/Zone'],
     ['/observability/dashboards', false, 'Asia/Shanghai'],
     ['/observability/services', false, 'Asia/Shanghai']

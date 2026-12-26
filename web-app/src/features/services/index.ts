@@ -16,6 +16,9 @@
  */
 
 export { EmbeddedEndpointChart } from './pages/embedded-endpoint-chart';
+export { AlertReleaseEvidence } from './pages/alert-release-evidence';
 export { ServicesPage } from './pages/services-page';
+export type { IssueSourceResolver, IssueSourceLinks } from './model/delivery-links';
+export { useRuntimeCommit } from './controller/use-runtime-commit';
 export { useObservedService } from './controller/use-observed-service';
 export { loadServiceDirectory, loadServiceObservation, type ServiceDirectoryPage } from './api/service-observation';

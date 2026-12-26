@@ -20,6 +20,7 @@ import { Tag } from 'antd';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatShortLocalTime } from '@/shared/time';
+import { selectionMessage } from '../model/release-investigation';
 import type { ChangeContext, Release } from '../model/service-changes';
 import styles from './change-summary.module.css';
 
@@ -34,7 +35,7 @@ type Props = {
 export function Outbound({ url, children }: { url: string | undefined; children: ReactNode }) {
   return url ? (
     <a href={url} target="_blank" rel="noopener noreferrer">
-      {children} <ExportOutlined />
+      {children} <ExportOutlined aria-hidden />
     </a>
   ) : (
     <span>{children}</span>
@@ -76,14 +77,7 @@ export function ReleaseHeading({ data, selected, rows, timeZone, anchor, match }
   );
 }
 
-function selectionMessage(rows: Release[], anchor?: number) {
-  if (!rows.length) return 'noDeployments';
-  if (rows.some(row => row.status === 'SUCCESS' && (anchor === undefined || row.time <= anchor)))
-    return 'chooseRelease';
-  return anchor === undefined ? 'noSuccess' : 'noPrior';
-}
-
-function AlertOffset({ anchor, time }: { anchor: number; time: number }) {
+export function AlertOffset({ anchor, time }: { anchor: number; time: number }) {
   const { t, i18n } = useTranslation();
   const elapsed = Math.abs(anchor - time);
   if (!elapsed) return <>{t('services.changes.atAlert')}</>;

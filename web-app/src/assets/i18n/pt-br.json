@@ -42,7 +42,6 @@
     "unsavedChangesConfirm": "Descartar as alterações não salvas?",
     "discardChanges": "Descartar alterações",
     "save": "Salvar",
-    "close": "Fechar",
     "delete": "Excluir",
     "back": "Voltar",
     "retry": "Tentar novamente",
@@ -198,7 +197,10 @@
       "days": "{{count}} dias",
       "component": "Componente público de status",
       "componentError": "Falha ao carregar os componentes públicos",
-      "conflict": "As configurações mudaram. Reabra para carregar a revisão atual."
+      "conflict": "As configurações mudaram. Reabra para carregar a revisão atual.",
+      "gitDiffUnavailable": "Não há commits do Git para comparar",
+      "errorRateIncreased": "A taxa de erros aumentou",
+      "openFailedTrace": "Abrir trace da requisição com erro"
     },
     "allBoundMonitors": "Todos os monitores vinculados",
     "callerOperation": "Operação de origem",
@@ -5978,6 +5980,7 @@
       "after": "Depois"
     },
     "logs": {
+      "records": "Registros de log do alerta",
       "focusActions": "Logs disponíveis para foco"
     },
     "traces": {
@@ -6125,7 +6128,23 @@
       "partialTelemetry": "Parte dos dados de execução está indisponível",
       "chooseRelease": "Selecione uma implantação no histórico para ver os detalhes.",
       "serviceMetrics": "Métricas do serviço por versão",
-      "noMetrics": "Nenhuma métrica deste serviço foi registrada no período selecionado."
+      "noMetrics": "Nenhuma métrica deste serviço foi registrada no período selecionado.",
+      "preAlert": "Última implantação bem-sucedida até o alerta",
+      "runtimeCommit": "Commit em execução",
+      "noCommit": "Commit não informado. Envie a URL do repositório e o SHA completo com a versão.",
+      "registeredRepositories": "Repositórios registrados",
+      "commitMatch": "Os dados de {{signals}} indicam o mesmo repositório e commit desta implantação.",
+      "runtimeOnly": "Repositório e commit informados por {{signals}}. O registro da implantação está incompleto.",
+      "attemptOnly": "Este registro não confirma a implantação. Confira a execução do pipeline.",
+      "reportedOnly": "Commit do registro de implantação. Sem confirmação nos dados de execução.",
+      "copyCommit": "Copiar SHA completo do commit",
+      "copied": "SHA copiado",
+      "inspectCommit": "Investigar commit suspeito",
+      "restoreAtAlert": "Voltar à implantação no alerta",
+      "latencySample": "Ver amostra de latência",
+      "windowFailure": "Taxa de erros mais alta nesta janela · {{version}}",
+      "investigateVersion": "Ver a implantação {{version}}",
+      "failedRequests": "Solicitações com erro"
     },
     "noHealthEvidence": "Ainda não há uma avaliação de saúde. Um monitor vinculado, um alerta ativo ou um incidente do serviço pode fornecer evidências.",
     "deliverySettings": {

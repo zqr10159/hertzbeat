@@ -32,7 +32,18 @@ vi.mock('../controller/use-log-error-issues', () => ({
 }));
 vi.mock('../controller/use-log-issue-suspect', () => ({
   useLogIssueSuspect: () => ({
-    data: { state: 'matched', uid: 'suspect', firstNs: '1256000000', nearby: [], path: 'app.js', line: 4 }
+    data: {
+      state: 'matched',
+      uid: 'suspect',
+      firstNs: '1256000000',
+      release: '1.0',
+      revision: 'a'.repeat(40),
+      commit: 'b'.repeat(40),
+      authored: '1970-01-01T00:00:01Z',
+      nearby: [],
+      path: 'app.js',
+      line: 4
+    }
   })
 }));
 afterEach(cleanup);
@@ -86,12 +97,13 @@ it.each(['member', 'suspect'])('keeps the original investigation through the %s 
   );
   render(<RouterProvider router={router} />);
   if (uid === 'suspect') fireEvent.click(screen.getByText('explore.logIssues.suspect.title'));
-  fireEvent.click(await screen.findByRole('link', { name: uid }));
+  const name = uid === 'suspect' ? 'explore.logIssues.suspect.viewSample' : uid;
+  fireEvent.click(await screen.findByRole('link', { name }));
   await screen.findByText('sample');
   const location = router.state.location;
   const record = parseExploreQuery(new URLSearchParams(location.search));
   const back = buildServicesPath({ ...source, insightSource: 'logs' });
-  expect(record).toMatchObject({ logRecordUid: uid, start: 1256, end: 1257, servicesReturnTo: back });
+  expect(record).toMatchObject({ ...scope, logRecordUid: uid, servicesReturnTo: back });
   const list = record.returnTo!;
   expect(parseExploreQuery(new URL(list, 'https://hertzbeat.local').searchParams)).toMatchObject({
     ...service,

@@ -18,6 +18,8 @@ import type { SpanFilterControls } from '../model/explore-span-filter';
 
 import { Button } from 'antd';
 import { SpanEvidenceTabs } from './explore-span-evidence-tabs';
+import { SpanRuntime } from './explore-span-runtime';
+import type { SpanRuntimeCommit } from '../model/trace-span-runtime';
 import {
   LeftOutlined,
   RightOutlined,
@@ -37,6 +39,8 @@ import { focusTraceInspector } from './explore-trace-inspector-focus';
 
 type Span = NonNullable<Extract<HertzBeatTraceGanttQueryOutcome, { state: 'ready' }>['data']['spans']>[number];
 type Props = SpanFilterControls & {
+  timeZone: string;
+  runtimeCommit?: SpanRuntimeCommit | undefined;
   span: Span;
   spans: Span[];
   focusRequest: { spanId: string } | undefined;
@@ -78,18 +82,23 @@ export function InvestigationSpanInspector(props: Props) {
       }}
     >
       <InspectorHeader {...props} index={index} wide={wide} toggleWidth={() => setWide(value => !value)} />
-      <SpanTiming span={props.span} />
-      {error && (
-        <p className={styles.spanError} aria-label={t('exploreInvestigation.errorDetail')} data-span-error-evidence>
-          {error.message}
-        </p>
-      )}
+      <SpanTiming span={props.span} timeZone={props.timeZone} />
+      <div data-span-error-evidence={error ? '' : undefined}>
+        {props.evidenceCurrent && (
+          <SpanRuntime key={span.spanId} resource={span.resourceAttributes} runtimeCommit={props.runtimeCommit} />
+        )}
+        {error && (
+          <p className={styles.spanError} aria-label={t('exploreInvestigation.errorDetail')}>
+            {error.message}
+          </p>
+        )}
+      </div>
       <SpanEvidenceTabs {...props} />
     </aside>
   );
 }
 
-function SpanTiming({ span }: { span: Span }) {
+function SpanTiming({ span, timeZone }: Pick<Props, 'span' | 'timeZone'>) {
   const { t } = useTranslation();
   const fraction = (BigInt(span.startTimeUnixNano) % 1_000_000_000n).toString().padStart(9, '0');
   const exactStart = new Date(span.startTime).toISOString().replace(/\.\d{3}Z$/, `.${fraction}Z`);
@@ -109,7 +118,7 @@ function SpanTiming({ span }: { span: Span }) {
           aria-label={exactStart}
           data-start-time-unix-nano={span.startTimeUnixNano}
         >
-          {formatShortLocalTime(span.startTime, { date: true, milliseconds: true })}
+          {formatShortLocalTime(span.startTime, { date: true, milliseconds: true, timeZone })}
         </time>
       </span>
     </div>

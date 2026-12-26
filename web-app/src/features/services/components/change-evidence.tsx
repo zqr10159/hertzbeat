@@ -15,13 +15,14 @@
  * limitations under the License.
  */
 
-import { Pagination, Segmented } from 'antd';
-import { Suspense, useState } from 'react';
+import { Segmented } from 'antd';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ServiceEvidenceLink as Link } from '@/shared/navigation/service-evidence-link';
 import type { ServicesQuery } from '@/shared/navigation/services-path';
 import type { ChangeContext } from '../model/service-changes';
 import type { ChangeLogSlot, ChangeMonitorSlot } from '../model/change-slots';
+import type { IssueSourceResolver } from '../model/delivery-links';
 import type { ServiceRead } from '../model/services-model';
 import type { ServiceInsights } from '../model/service-insights';
 import type { ServiceLogInsights } from '../model/service-log-insights';
@@ -36,6 +37,7 @@ import {
 import { buildInfrastructureSamplePath } from '../model/service-infrastructure-sample';
 import { ServiceInfrastructureInsightResults } from './service-infrastructure-insight-results';
 import { ServiceInsightResults } from './service-insight-results';
+import { BoundMonitors } from './change-monitor-evidence';
 import styles from './service-changes.module.css';
 
 type Props = ChangeMonitorSlot &
@@ -44,6 +46,8 @@ type Props = ChangeMonitorSlot &
     data: ChangeContext;
     query: ServicesQuery;
     selectedVersion: string | undefined;
+    sourceFor?: IssueSourceResolver | undefined;
+    inspectCommit?: boolean | undefined;
     insights: {
       scope: { params: string } | undefined;
       result: ServiceRead<ServiceInsights>;
@@ -56,9 +60,15 @@ type Source = (typeof sources)[number];
 
 export function ChangeEvidence(props: Props) {
   const { t } = useTranslation();
-  const { data, query, insights } = props;
+  const { data, query, insights, inspectCommit } = props;
+  const target = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!inspectCommit) return;
+    target.current?.focus({ preventScroll: true });
+    target.current?.scrollIntoView?.({ block: 'start' });
+  }, [inspectCommit]);
   const [source, select] = useState<Source>(() => {
-    if (query.insightSource === 'logs') return 'logs';
+    if (inspectCommit || query.insightSource === 'logs') return 'logs';
     if (query.insightSource === 'infrastructure') return 'metrics';
     return data.telemetry === 'unavailable' && data.monitors.length ? 'monitors' : 'traces';
   });
@@ -72,7 +82,13 @@ export function ChangeEvidence(props: Props) {
     return t('services.changes.' + key) + (count ? ' · ' + count : '');
   };
   return (
-    <section className={styles.evidence} aria-label={t('services.changes.evidence')}>
+    <section
+      ref={target}
+      tabIndex={-1}
+      data-inspect={inspectCommit && source === 'logs'}
+      className={styles.evidence}
+      aria-label={t('services.changes.evidence')}
+    >
       <div className={styles.heading}>
         <h3>{t('services.changes.evidence')}</h3>
         {signal && (
@@ -88,16 +104,21 @@ export function ChangeEvidence(props: Props) {
         options={sources.map(value => ({ value, label: label(value) }))}
       />
       <div className={styles.evidenceBody}>
-        {signal ? (
-          <>
-            <Signal {...props} source={signal} query={current} />
-            <SignalTools {...props} source={signal} query={current} />
-          </>
-        ) : (
-          <BoundMonitors {...props} />
-        )}
+        {signal ? <SignalEvidence {...props} source={signal} query={current} /> : <BoundMonitors {...props} />}
       </div>
     </section>
+  );
+}
+
+function SignalEvidence(props: Props & { source: Exclude<Source, 'monitors'> }) {
+  const tools = <SignalTools {...props} />;
+  const first = props.source === 'logs' && props.inspectCommit;
+  return (
+    <>
+      {first && tools}
+      <Signal {...props} />
+      {!first && tools}
+    </>
   );
 }
 
@@ -111,7 +132,9 @@ function SignalTools({
   source,
   selectedVersion,
   RuntimeMetrics,
-  LogIssues
+  LogIssues,
+  sourceFor,
+  inspectCommit
 }: Props & { source: Exclude<Source, 'monitors'> }) {
   const { t } = useTranslation();
   const revision = useSharedTimeOptional()?.refreshRevision ?? 0;
@@ -140,6 +163,8 @@ function SignalTools({
         window={window}
         revision={revision}
         release={release}
+        inspectCommit={inspectCommit}
+        sourceFor={sourceFor}
       />
     </Suspense>
   );
@@ -169,38 +194,5 @@ function Signal({ query, insights, source, selectedVersion }: Props & { source: 
       {first && <p className={styles.hint}>{t('services.changes.matchHint', { version: selectedVersion })}</p>}
       <ServiceInsightResults data={data} query={query} highlight={selectedVersion} />
     </>
-  );
-}
-
-function BoundMonitors({ MonitorEvidence, data, query }: Props) {
-  const { t } = useTranslation();
-  const { start, end, entityId } = data;
-  const [page, changePage] = useState(1);
-  const size = 5;
-  const current = Math.min(page, Math.ceil(data.monitors.length / size));
-  if (!entityId || !data.monitors.length || !MonitorEvidence) return <p>{t('services.changes.noMonitors')}</p>;
-  return (
-    <Suspense fallback={<p role="status">{t('services.state.loading')}</p>}>
-      <p className={styles.hint}>{t('services.changes.monitorScope')}</p>
-      {data.monitors.slice((current - 1) * size, current * size).map(monitor => (
-        <MonitorEvidence
-          key={monitor.id}
-          {...monitor}
-          {...{ start, end, entityId }}
-          anchor={query.anchor}
-          timeZone={query.timeZone ?? 'UTC'}
-        />
-      ))}
-      <Pagination
-        size="small"
-        simple
-        hideOnSinglePage
-        showSizeChanger={false}
-        total={data.monitors.length}
-        pageSize={size}
-        current={current}
-        onChange={changePage}
-      />
-    </Suspense>
   );
 }

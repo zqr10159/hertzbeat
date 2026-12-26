@@ -62,7 +62,7 @@ export function ExploreWorkbench({ query, t, openPath, actions, timeToolbar, sou
         data-signal-workbench-header
       >
         <div className={styles.headingRow} data-signal-header-level="title">
-          <h2 id={headingId}>{t(`explore.signals.${query.signal}`)}</h2>
+          <h1 id={headingId}>{t(`explore.signals.${query.signal}`)}</h1>
           <div className={styles.scopeNavigation}>
             {inRouter && <DemoOrigin t={t} />}
             {traceReturn && openPath && (

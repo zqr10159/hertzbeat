@@ -65,6 +65,15 @@
   grid-template-columns: 184px 72px minmax(0, 1fr) !important;
 }
 
+/* Without row selection, Perses renders an expander before the time instead of a severity column after it. */
+@media (width > 420px) {
+  .primitive[data-log-show-time='true']
+    .runtime
+    :global([role='table']:not([data-custom-columns]) [data-log-index] > div:first-child) {
+    grid-template-columns: 24px max-content minmax(0, 1fr) !important;
+  }
+}
+
 .primitive[data-log-show-time='false'] .runtime :global([data-log-index] > div:first-child) {
   grid-template-columns: 72px minmax(0, 1fr) !important;
 }

@@ -69,10 +69,15 @@
   margin: 0;
 }
 .evidence {
+  scroll-margin-block-start: calc(var(--hb-shell-header-height, 52px) + var(--hb-space-4));
   display: grid;
   justify-items: start;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--hb-space-3);
+}
+.evidence[data-inspect='true'] {
+  align-content: start;
+  min-height: calc(100dvh - var(--hb-shell-header-height, 52px) - var(--hb-space-5));
 }
 .evidence .heading,
 .evidenceBody {

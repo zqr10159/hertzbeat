@@ -271,7 +271,15 @@ test('a history selection scopes the comparison, Git diff and trace sample retur
     'href',
     repositoryUrl + '/compare/' + baseline.commitSha + '...' + deployed.commitSha
   );
-  const sampleLink = dialog.getByRole('link', { name: 'Open trace' });
+  await expect(dialog.getByRole('link', { name: /aaaaaaaa/u })).toHaveAttribute(
+    'href',
+    repositoryUrl + '/commit/' + baseline.commitSha
+  );
+  await expect(dialog.getByRole('link', { name: /bbbbbbbb/u })).toHaveAttribute(
+    'href',
+    repositoryUrl + '/commit/' + deployed.commitSha
+  );
+  const sampleLink = dialog.getByRole('link', { name: '2.1 · Open trace for failed request' });
   const target = new URL((await sampleLink.getAttribute('href'))!, page.url());
   expect(target.pathname).toBe('/explore');
   expect(Object.fromEntries(target.searchParams)).toMatchObject({
@@ -391,9 +399,74 @@ async function installAlert(page: Page) {
     entityType: null,
     monitorId: null
   };
-  const data = { ...snapshot, window: { start, end, anchor }, identity: { ...snapshot.identity, identity: service } };
+  const log = {
+    ...sample,
+    logRecordUid: 'failed-checkout',
+    timeUnixNano: String(minute(8)) + '123456',
+    observedTimeUnixNano: null,
+    severityNumber: 17,
+    severityText: 'ERROR',
+    body: 'Checkout failed',
+    identity: null,
+    attributes: {},
+    resourceAttributes: {}
+  };
+  const data = {
+    ...snapshot,
+    window: { start, end, anchor },
+    identity: { ...snapshot.identity, identity: service },
+    logs: { ...snapshot.logs, state: 'ready', reason: 'observed', records: [log] }
+  };
   await page.route('**' + endpoint + '?*', route => route.fulfill({ json: { code: 0, data, msg: null } }));
 }
+
+test('an alert shows a confirmed pre-alert commit with a direct path to the failed request', async ({ page }) => {
+  await installChanges(page);
+  await installAlert(page);
+  const cohort = { requests: 10, errors: 2, meanLatencyMs: 160 };
+  const finding = {
+    ...sample,
+    dimension: 'service.version',
+    value: deployed.version,
+    kind: 'ERROR_RATE',
+    seenAt: minute(8),
+    cohort,
+    comparison: { requests: 32, errors: 2, meanLatencyMs: 32 }
+  };
+  const data = { start, end, requests: 42, comparableGroups: 2, totalFindings: 1, findings: [finding] };
+  await page.route('**/context/insights?*', route => route.fulfill({ json: { code: 0, data } }));
+  const alert = { ...range, timeZone: investigation.timeZone, returnTo: '/alerts' };
+  await page.goto('/alerts/7/investigate?' + new URLSearchParams(alert).toString());
+  const lead = page.getByRole('region', { name: 'Releases & changes' });
+  await expect(lead.getByRole('link', { name: /bbbbbbbb/u })).toHaveAttribute(
+    'href',
+    repositoryUrl + '/commit/' + deployed.commitSha
+  );
+  await expect(lead).toContainText('2 / 10');
+  const timestamp = page.getByRole('region', { name: 'Alert log records' }).locator('time').first();
+  await expect(timestamp).toBeVisible();
+  expect(await timestamp.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await expect(page.getByTestId('shell-time-policy')).toContainText(investigation.timeZone);
+  await expect(lead.getByRole('link', { name: 'Open trace for failed request' })).toHaveAttribute('href', /traceId=/u);
+  await expect(lead).not.toContainText('2.2');
+  await lead.getByRole('button', { name: 'View service changes' }).press('Enter');
+  await expect(page.getByRole('heading', { level: 1, name: 'Releases & changes' })).toBeAttached();
+  await expect(details(page).getByRole('link', { name: 'View Git diff' })).toHaveAttribute(
+    'href',
+    repositoryUrl + '/compare/' + baseline.commitSha + '...' + deployed.commitSha
+  );
+  await timeline(page).getByRole('img').first().hover();
+  await expect(timeline(page).getByRole('tooltip')).toBeVisible();
+  const failedRequest = page.getByRole('link', { name: 'Open trace for failed request', exact: true });
+  await expect(failedRequest).toHaveAttribute('href', /traceId=/);
+  const request = new URL((await failedRequest.getAttribute('href'))!, page.url());
+  expect(Object.fromEntries(request.searchParams)).toMatchObject({ ...range, ...sample });
+  await deployments(page)
+    .getByRole('button', { name: /^Inspect 2\.2 deployed/u })
+    .click();
+  await page.getByRole('button', { name: 'Back to deployment at alert time' }).click();
+  await expect(deployments(page).getByRole('button', { pressed: true })).toHaveText('2.1');
+});
 
 test('an ambiguous service requires a choice and returns to the original alert investigation', async ({ page }) => {
   await installChanges(page);
@@ -405,13 +478,16 @@ test('an ambiguous service requires a choice and returns to the original alert i
     route => route.fulfill({ json: { code: 0, data: { ...empty, state: 'ambiguous', candidates }, msg: null } })
   );
   const alert = { ...range, timeZone: investigation.timeZone, returnTo: '/alerts?status=firing&pageIndex=3' };
-  await page.goto('/alerts/7/investigate?' + new URLSearchParams(alert).toString());
   const initial = page.waitForRequest('**/context/changes?*');
-  await page.getByRole('button', { name: 'View service changes' }).press('Enter');
+  await page.goto('/alerts/7/investigate?' + new URLSearchParams(alert).toString());
+  const lead = page.getByRole('region', { name: 'Releases & changes' });
+  await expect(lead).toContainText('Several deployments match');
+  await expect(lead.getByRole('link')).toHaveCount(0);
+  await lead.getByRole('button', { name: 'View service changes' }).press('Enter');
   expect(Object.fromEntries(new URL((await initial).url()).searchParams)).toEqual({ ...range, ...partial });
-  expect(new URL(page.url()).searchParams.has('returnTo')).toBe(false);
   const canary = page.getByRole('button', { name: 'checkout / commerce / canary' });
   await expect(canary).toBeVisible();
+  expect(new URL(page.url()).searchParams.has('returnTo')).toBe(false);
   await expect(page.getByRole('button', { name: 'checkout / commerce / staging' })).toBeVisible();
   await expect(deployments(page)).toHaveCount(0);
   await expect(compare(page)).toHaveCount(0);
@@ -494,7 +570,7 @@ for (const width of [390, 900, 1331]) {
         })
       )
       .toBe(true);
-    const sampleLink = dialog.getByRole('link', { name: 'Open trace' });
+    const sampleLink = dialog.getByRole('link', { name: '2.1 · Open trace for failed request' });
     await dialog.getByRole('combobox', { name: 'Comparison version' }).press('Tab');
     await expect(sampleLink).toBeFocused();
     await expect(sampleLink).toBeInViewport();

@@ -16,6 +16,7 @@
  */
 
 export type VersionPair = { baseline: string; comparison: string };
+export type VersionRevision = { repository: string; commit: string; sha: string };
 type VersionRequests = { version: string; requests: number; errors: number };
 type VersionLatency = VersionRequests & { latencyP95Ms: number | null };
 export type VersionMetrics = Omit<VersionLatency, 'version'>;
@@ -48,17 +49,32 @@ export function comparableVersions(versions: string[]) {
 }
 
 /** Observed versions arrive in descending order of last observation. */
-export function initialVersionPair(versions: string[], selectedVersion?: string): VersionPair | undefined {
+export function initialVersionPair(
+  versions: string[],
+  selectedVersion?: string,
+  baselineVersion?: string
+): VersionPair | undefined {
   const index = selectedVersion ? Math.max(0, versions.indexOf(selectedVersion)) : 0;
   const comparison = versions[index];
-  const baseline = versions[index + 1] ?? versions[0];
+  const baseline =
+    baselineVersion && baselineVersion !== comparison && versions.includes(baselineVersion)
+      ? baselineVersion
+      : (versions[index + 1] ?? versions[0]);
   if (baseline && comparison && baseline !== comparison) return { baseline, comparison };
 }
 
-export function versionDiffUrl(value: string | undefined) {
-  if (!value?.startsWith('https://') || /[\\\s?#]/u.test(value) || !URL.canParse(value)) return;
+export function versionGitUrl(value: string | undefined) {
+  if (!value?.startsWith('https://') || /[\\\s?#]|\p{Cc}/u.test(value) || !URL.canParse(value)) return;
   const url = new URL(value);
   if (!url.username && !url.password) return url.href;
+}
+
+export function versionRevision(value: VersionRevision | undefined): VersionRevision | undefined {
+  if (!value || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/iu.test(value.sha)) return;
+  const repository = versionGitUrl(value.repository);
+  const commit = versionGitUrl(value.commit);
+  if (!repository || !commit || !commit.startsWith(repository + '/') || !commit.endsWith('/' + value.sha)) return;
+  return { repository, commit, sha: value.sha };
 }
 
 export function versionMeasures(row?: VersionLatency) {

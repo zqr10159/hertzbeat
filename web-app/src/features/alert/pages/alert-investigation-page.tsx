@@ -19,6 +19,7 @@ import { Button } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
+import { AlertReleaseEvidence } from '@/features/services';
 import { OperationalPage } from '@/shared/operational-page';
 import { serviceEntryState } from '@/shared/navigation/service-visit';
 import { useServiceOwner } from '@/shared/navigation/use-catalog-location';
@@ -51,6 +52,9 @@ export function AlertInvestigationPage() {
       <AlertInvestigationView
         state={state}
         onBack={() => void navigate(state.route.returnTo)}
+        changeEvidence={
+          changes && <AlertReleaseEvidence query={changes.query} origin={{ state: changes.state, owner }} />
+        }
         onOpenChanges={
           changes
             ? () =>

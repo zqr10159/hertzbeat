@@ -18,7 +18,7 @@
 import { z } from 'zod';
 import { apiMessageGet } from '@/core/http/api-message';
 import { servicesExactWindow, type ServicesQuery } from '@/shared/navigation/services-path';
-import { normalizeDeliveryUrl } from '../model/delivery-settings';
+import { normalizeDeliveryUrl } from '@/shared/service-catalog/delivery-url';
 import { sameDeployment, type ChangeContext, type ChangeIdentity } from '../model/service-changes';
 
 const changesEndpoint = '/api/entities/services/observations/context/changes';

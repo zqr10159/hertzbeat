@@ -59,13 +59,21 @@ describe('AlertInvestigationView', () => {
         }}
         onBack={vi.fn()}
         onOpenChanges={openChanges}
+        changeEvidence={<span>2.4.1</span>}
         onOpenLog={vi.fn()}
         onOpenTrace={vi.fn()}
       />
     );
 
+    expect(screen.queryByRole('main')).toBeNull();
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
-    fireEvent.click(screen.getByRole('button', { name: 'services.openChanges' }));
+    expect(runtime.logs).toHaveBeenCalledWith(
+      expect.objectContaining({ ariaLabel: 'alertInvestigation.logs.records' })
+    );
+    const changes = screen.getByRole('region', { name: 'services.changes.title' });
+    expect(changes).toHaveTextContent('2.4.1');
+    expect(screen.getByText(/00:00:01[.,]500/u)).toHaveTextContent('UTC');
+    fireEvent.click(within(changes).getByRole('button', { name: 'services.openChanges' }));
     expect(openChanges).toHaveBeenCalledOnce();
     expect(screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual([
       'alertInvestigation.sections.metrics',
@@ -77,6 +85,9 @@ describe('AlertInvestigationView', () => {
     expect(document.querySelector('[data-alert-investigation="true"]')).toBeInTheDocument();
     expect(screen.getAllByTestId('perses-metric')).toHaveLength(1);
     expect(screen.getByTestId('perses-logs')).toBeInTheDocument();
+    expect(runtime.logs).toHaveBeenCalledWith(
+      expect.objectContaining({ logDisplay: expect.objectContaining({ timeZone: 'UTC' }) })
+    );
   });
 
   it('keeps unknown collection facts neutral while the collection block remains ready', () => {

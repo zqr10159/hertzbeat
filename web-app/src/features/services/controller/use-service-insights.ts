@@ -40,6 +40,10 @@ function useInsightRead<T>(scope: Scope, queryKey: readonly unknown[], read: Rea
   return serviceRead(query, Boolean(scope));
 }
 
+export function useTraceInsights(scope: Scope, workspaceId: string) {
+  return useInsightRead(scope, servicesQueryKeys.insightSource('apm', scope?.params, workspaceId), loadServiceInsights);
+}
+
 export function useServiceInsights(
   state: Pick<ServicesViewModel, 'query'>,
   workspaceId: string,
@@ -49,7 +53,7 @@ export function useServiceInsights(
   const key = (source: string) => servicesQueryKeys.insightSource(source, scope?.params, workspaceId);
   return {
     scope,
-    result: useInsightRead(scope, key('apm'), loadServiceInsights),
+    result: useTraceInsights(scope, workspaceId),
     logs: useInsightRead(scope, key('logs'), loadServiceLogInsights),
     profiles: useInsightRead(includeProfiling ? scope : undefined, key('profiling'), loadServiceProfileInsights),
     infrastructure: useInsightRead(scope, key('infrastructure'), loadServiceInfrastructureInsights)

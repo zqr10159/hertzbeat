@@ -48,6 +48,9 @@
 .toolbar {
   padding-block-end: var(--hb-toolbar-gap);
 }
+.toolbar :global(.ant-segmented-item:not(.ant-segmented-item-selected, .ant-segmented-item-disabled)) {
+  color: color-mix(in srgb, var(--hb-text-secondary) 70%, var(--hb-text-primary));
+}
 .toolbar > :global(.ant-select) {
   min-width: 130px;
 }

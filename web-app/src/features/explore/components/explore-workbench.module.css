@@ -54,7 +54,7 @@
   gap: var(--hb-space-3);
   min-height: 42px;
 }
-.headingRow h2 {
+.headingRow h1 {
   margin: 0;
   min-width: 0;
   font-size: var(--hb-page-title-size);

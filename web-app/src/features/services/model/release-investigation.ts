@@ -1,0 +1,139 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import type { ServiceInsight } from './service-insights';
+import {
+  candidateRevisions,
+  type ChangeContext,
+  type DeploymentEvent,
+  type ObservedRelease,
+  type Release
+} from './service-changes';
+import { deliveryLinks, sourceLinks, versionDiff, type IssueSourceResolver } from './delivery-links';
+import type { DeliverySettings } from './delivery-settings';
+
+type Code = Pick<DeploymentEvent, 'repositoryUrl' | 'commitSha'>;
+type Source = {
+  kind: 'matched' | 'runtime' | 'deployment' | 'ambiguous' | 'attempt' | 'partial' | 'missing';
+  code?: Code | undefined;
+  signals?: ObservedRelease['signals'];
+};
+
+function incomplete(data: ChangeContext) {
+  return data.truncated || data.telemetry !== 'ready';
+}
+
+function conflicts(rows: Release[], version: string, code: Code) {
+  return rows.some(
+    row =>
+      row.status === 'SUCCESS' &&
+      row.version === version &&
+      row.event?.repositoryUrl &&
+      row.event.repositoryUrl !== code.repositoryUrl
+  );
+}
+
+export function releaseSource(data: ChangeContext, rows: Release[], selected: Release | undefined): Source {
+  const code = selected?.event;
+  if (!selected) return { kind: 'missing' };
+  if (selected.status !== 'SUCCESS') return { kind: 'attempt', code };
+  const version = selected.version;
+  const candidates = candidateRevisions(rows, version, data.versions);
+  if (candidates.length > 1 || (version && candidates[0] && conflicts(rows, version, candidates[0])))
+    return { kind: 'ambiguous', code };
+  if (incomplete(data)) return { kind: 'partial', code };
+  return observedSource(data, selected, code);
+}
+
+function observedSource(data: ChangeContext, selected: Release, code: Code | undefined): Source {
+  const observation = data.versions.find(item => item.version === selected.version);
+  const runtime = observation?.revisions[0];
+  if (!runtime || !observation || observation.lastSeen < selected.time)
+    return { kind: code?.commitSha ? 'deployment' : 'missing', code };
+  const matched = code?.repositoryUrl === runtime.repositoryUrl && code.commitSha === runtime.commitSha;
+  return { kind: matched ? 'matched' : 'runtime', code: runtime, signals: runtime.signals };
+}
+
+function priorVersion(rows: Release[], selected: Release | undefined) {
+  if (!selected?.version || selected.status !== 'SUCCESS') return;
+  const earlier = rows.filter(row => row.status === 'SUCCESS' && row.time < selected.time);
+  const prior = earlier.find(row => row.version !== selected.version);
+  if (!prior || earlier.some(row => row.time === prior.time && row.key !== prior.key)) return;
+  return prior.version ?? undefined;
+}
+
+export function compareReleases(
+  data: ChangeContext,
+  rows: Release[],
+  selected: Release | undefined,
+  settings: DeliverySettings | undefined
+) {
+  function revisionFor(version: string) {
+    if (incomplete(data)) return;
+    const candidates = candidateRevisions(rows, version, data.versions);
+    const code = candidates[0];
+    if (candidates.length !== 1 || !code?.commitSha || conflicts(rows, version, code)) return;
+    const { commit, repository } = deliveryLinks(code, settings);
+    if (repository && commit) return { repository, commit, sha: code.commitSha };
+  }
+  function diff(from: string, to: string) {
+    if (revisionFor(from) && revisionFor(to)) return versionDiff(rows, settings, from, to, data.versions);
+  }
+  const sourceFor: IssueSourceResolver = evidence => {
+    if (!settings || !selected || selected.status !== 'SUCCESS' || selected.version !== evidence.release) return;
+    const release = revisionFor(evidence.release);
+    if (!release || release.sha !== evidence.revision) return;
+    const runtime = data.versions.find(item => item.version === evidence.release);
+    if (!runtime?.revisions.some(item => item.commitSha === evidence.revision && item.signals.includes('logs'))) return;
+    return sourceLinks(evidence, release.repository, settings);
+  };
+  return { revisionFor, diff, sourceFor, baselineVersion: data.truncated ? undefined : priorVersion(rows, selected) };
+}
+
+export function selectionMessage(rows: Release[], anchor?: number) {
+  if (!rows.length) return 'noDeployments';
+  if (rows.some(row => row.status === 'SUCCESS' && (anchor === undefined || row.time <= anchor)))
+    return 'chooseRelease';
+  return anchor === undefined ? 'noSuccess' : 'noPrior';
+}
+
+export function windowFailure(findings: ServiceInsight[], selected: Release | undefined) {
+  const failed = findings.filter(
+    row =>
+      row.dimension === 'service.version' &&
+      row.kind === 'ERROR_RATE' &&
+      row.value !== selected?.version &&
+      row.cohort.errors / row.cohort.requests > row.comparison.errors / row.comparison.requests
+  );
+  return failed.sort((a, b) => b.cohort.errors - a.cohort.errors)[0];
+}
+
+export function releaseForFailure(rows: Release[], failure: ServiceInsight, anchor: number) {
+  const candidates = rows.filter(
+    row => row.status === 'SUCCESS' && row.version === failure.value && row.time <= failure.seenAt
+  );
+  const release = candidates[0];
+  if (release && release.time <= anchor && release.time !== candidates[1]?.time) return release;
+}
+
+export function versionFindings(findings: ServiceInsight[], selected: Release | undefined) {
+  if (!selected?.version || selected.status !== 'SUCCESS') return [];
+  const matches = findings.filter(
+    row => row.dimension === 'service.version' && row.value === selected.version && row.seenAt >= selected.time
+  );
+  return matches.sort((a, b) => Number(b.kind === 'ERROR_RATE') - Number(a.kind === 'ERROR_RATE'));
+}

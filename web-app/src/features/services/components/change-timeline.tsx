@@ -42,6 +42,10 @@ function valueOf(row: ChangePoint, metric: Measure) {
   return row.requests ? row.errors / row.requests : null;
 }
 
+function timelineContainer(trigger: HTMLElement) {
+  return trigger.closest('section') ?? trigger;
+}
+
 function measurement(metric: Measure, locale: string) {
   const formatter = new Intl.NumberFormat(locale, {
     style: metric === 'errorRate' ? 'percent' : 'decimal',
@@ -56,7 +60,15 @@ export function ChangeTimeline(props: Props) {
   return (
     <section className={styles.timeline} aria-label={t('services.changes.timeline')}>
       <div className={styles.tools}>
-        <h3>{t('services.changes.timeline')}</h3>
+        <div className={styles.title}>
+          <h3>{t('services.changes.timeline')}</h3>
+          {props.selected && !props.selected.previous && (
+            <span className={styles.current}>
+              <strong>{props.selected.version || t('services.changes.noVersion')}</strong>
+              <time>{formatShortLocalTime(props.selected.time, { timeZone: props.timeZone })}</time>
+            </span>
+          )}
+        </div>
         <Segmented<Measure>
           aria-label={t('services.changes.timeline')}
           value={measure}
@@ -101,7 +113,7 @@ function TimelinePlot(props: Props & { measure: Measure }) {
         ))}
         {samples.length === 0 && <span className={styles.empty}>{t('services.changes.noSamples')}</span>}
         {samples.map(({ time, value }) => (
-          <Tooltip key={time} title={stamp.format(time) + ' · ' + label(value)}>
+          <Tooltip key={time} getPopupContainer={timelineContainer} title={stamp.format(time) + ' · ' + label(value)}>
             <span
               role="img"
               aria-label={stamp.format(time) + ' · ' + label(value)}
@@ -154,7 +166,7 @@ function Markers({
             data-status={row.status}
             style={{ left: position(row.time) + '%' }}
           >
-            <Tooltip title={label(row)}>
+            <Tooltip getPopupContainer={timelineContainer} title={label(row)}>
               <button
                 type="button"
                 aria-pressed={selected?.key === row.key}

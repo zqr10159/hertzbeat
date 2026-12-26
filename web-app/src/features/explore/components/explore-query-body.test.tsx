@@ -34,6 +34,7 @@ it('places trace basics before facets while retaining other signal and structure
   };
   const view = render(<ExploreQueryBody {...props} query={query} draft={draftFromQuery(query)} />);
   const basics = screen.getByRole('region', { name: 'exploreTrace.layout.basicFilters' });
+  expect(basics).toContainElement(screen.getByRole('heading', { level: 2, name: 'exploreTrace.layout.basicFilters' }));
   expect(basics).toContainElement(screen.getByText('basic-content'));
   expect(
     basics.compareDocumentPosition(screen.getByText('facet-content')) & Node.DOCUMENT_POSITION_FOLLOWING

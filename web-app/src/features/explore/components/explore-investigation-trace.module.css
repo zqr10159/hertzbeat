@@ -192,6 +192,13 @@
   }
 }
 
+@media (max-width: 540px) {
+  /* The native controls take up to four rows before the first span. */
+  .tracePrimary > .ganttRuntime[data-variant='fill'] {
+    min-height: 224px;
+  }
+}
+
 .attributeActions {
   display: flex;
   flex-wrap: wrap;

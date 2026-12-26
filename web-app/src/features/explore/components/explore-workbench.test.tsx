@@ -314,7 +314,7 @@ describe('Explore workbench', () => {
         <ExploreWorkbench query={{ signal: 'logs', timeRange: 'last-30m' }} t={i18n.t} updateQuery={updateQuery} />
       </I18nextProvider>
     );
-    const heading = screen.getByRole('heading', { name: 'Logs' });
+    const heading = screen.getByRole('heading', { name: 'Logs', level: 1 });
     expect(heading).toHaveAttribute('id', 'explore-heading-logs');
     expect(within(heading).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('tablist', { name: i18n.t('explore.signalsNavigation') })).not.toBeInTheDocument();

@@ -42,7 +42,6 @@
     "unsavedChangesConfirm": "Discard your unsaved changes?",
     "discardChanges": "Discard changes",
     "save": "Save",
-    "close": "Close",
     "delete": "Delete",
     "back": "Back",
     "retry": "Retry",
@@ -198,7 +197,10 @@
       "days": "{{count}} days",
       "component": "Public status component",
       "componentError": "Status components could not be loaded",
-      "conflict": "Settings changed. Reopen the editor to use the latest revision."
+      "conflict": "Settings changed. Reopen the editor to use the latest revision.",
+      "gitDiffUnavailable": "No comparable Git commits",
+      "errorRateIncreased": "Error rate increased",
+      "openFailedTrace": "Open trace for failed request"
     },
     "allBoundMonitors": "All bound monitors",
     "callerOperation": "Caller operation",
@@ -5978,6 +5980,7 @@
       "after": "After"
     },
     "logs": {
+      "records": "Alert log records",
       "focusActions": "Logs available for focused investigation"
     },
     "traces": {
@@ -6125,7 +6128,23 @@
       "partialTelemetry": "Some runtime data is unavailable",
       "chooseRelease": "Choose a deployment from the history to inspect its details.",
       "serviceMetrics": "Service metrics by version",
-      "noMetrics": "No metrics were reported for this service in the selected window."
+      "noMetrics": "No metrics were reported for this service in the selected window.",
+      "preAlert": "Last successful deployment at alert time",
+      "runtimeCommit": "Runtime commit",
+      "noCommit": "No commit reported. Include the repository URL and full SHA with your version.",
+      "registeredRepositories": "Registered repositories",
+      "commitMatch": "{{signals}} reported the same repository and commit as this deployment.",
+      "runtimeOnly": "Repository and commit reported by {{signals}}. The deployment record is incomplete.",
+      "attemptOnly": "This attempt did not confirm a deployment. Check the pipeline run for details.",
+      "reportedOnly": "Commit from the deployment record. No matching runtime commit was verified.",
+      "copyCommit": "Copy full commit SHA",
+      "copied": "SHA copied",
+      "inspectCommit": "Find suspect commit",
+      "restoreAtAlert": "Back to deployment at alert time",
+      "latencySample": "View latency sample",
+      "windowFailure": "Higher error rate in this window · {{version}}",
+      "investigateVersion": "Inspect release {{version}}",
+      "failedRequests": "Failed requests"
     },
     "noHealthEvidence": "No health evaluation is available. A linked monitor, an active alert, or a service incident can provide evidence.",
     "deliverySettings": {
