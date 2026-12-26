@@ -170,6 +170,12 @@ class AlertsControllerTest {
                 .andExpect(jsonPath("$.code").value((int) CommonConstants.SUCCESS_CODE))
                 .andExpect(jsonPath("$.data.alertId").value(7))
                 .andExpect(jsonPath("$.data.window.anchor").value(start + 1L))
+                .andExpect(jsonPath("$.data.alert.startAt").value(start))
+                .andExpect(jsonPath("$.data.alert.endAt").value(end + 1L))
+                .andExpect(jsonPath("$.data.collection.event.outcome").value("SUCCESS"))
+                .andExpect(jsonPath("$.data.collection.event.observedAt").value(end - 1L))
+                .andExpect(jsonPath("$.data.collection.atAlert.outcome").value("FAILURE"))
+                .andExpect(jsonPath("$.data.collection.atAlert.observedAt").value(start + 1L))
                 .andExpect(jsonPath("$.data.logs.source").value("greptime_logs"));
 
         Mockito.verify(queryAdmissionService, Mockito.times(1))
@@ -193,11 +199,17 @@ class AlertsControllerTest {
     private AlertInvestigationView investigation(long start, long end) {
         return new AlertInvestigationView(7L,
                 new AlertInvestigationView.Window(start, end, start + 1L),
-                new AlertInvestigationView.AlertHeader("High latency", "firing", "critical", "slow", null,
-                        Map.of(), Map.of()), AlertInvestigationView.IdentityBlock.unavailable(),
+                new AlertInvestigationView.AlertHeader("High latency", "resolved", "critical", "slow", null,
+                        start, end + 1L, Map.of(), Map.of()),
+                AlertInvestigationView.IdentityBlock.ready(new AlertInvestigationView.AlertIdentity(
+                        null, null, null, null, null, 22L, null, null)),
                 AlertInvestigationView.MetricsBlock.unavailable(InvestigationReason.QUERY_STRATEGY_UNAVAILABLE),
                 AlertInvestigationView.LogsBlock.empty(), AlertInvestigationView.TracesBlock.empty(),
-                AlertInvestigationView.TopologyBlock.empty(), AlertInvestigationView.CollectionBlock.empty());
+                AlertInvestigationView.TopologyBlock.empty(), AlertInvestigationView.CollectionBlock.ready(
+                        new AlertInvestigationView.CollectionEvent(end - 1L, 1L, "SUCCESS", null, null,
+                                null, "NONE", "UNKNOWN", 1, 1),
+                        new AlertInvestigationView.CollectionEvent(start + 1L, 1L, "FAILURE", null, null,
+                                null, "COLLECTION", "UNKNOWN", 1, 0)));
     }
 
     @Test

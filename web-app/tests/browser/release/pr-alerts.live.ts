@@ -24,12 +24,18 @@ import { purchase, type Purchase } from './pr-orders';
 import { withProbe } from './pr-probe';
 
 type Rule = { id: number; name: string; expr: string; labels: Record<string, string>; enable: boolean; times: number };
+type Single = { id: number; status: string; activeAt: number; startAt: number; endAt: number | null; content: string };
+type Observation = Snapshot['collection']['event'] & { observedAt: number };
+type NativeSnapshot = Snapshot & {
+  alert: Pick<Single, 'status' | 'startAt' | 'endAt' | 'content'> & { name: string };
+  collection: { state: string; event: Observation; atAlert: Observation | null };
+};
 type Alert = {
   id: number;
   status: string;
   commonLabels: Record<string, string>;
   commonAnnotations: Record<string, string>;
-  alerts: { id: number; status: string; activeAt: number | null; startAt: number }[];
+  alerts: Single[];
 };
 const define = '/api/alert/define';
 const all = '/api/alerts/group?pageIndex=0&pageSize=100';
@@ -101,6 +107,67 @@ async function createRule(page: Page, batch: Purchase, id: number) {
   await capture(page, tag + '-rule');
   return rule;
 }
+function assertNativeSnapshot(snapshot: NativeSnapshot, single: Single, labels: Alert['commonLabels']) {
+  const { start, anchor, end } = snapshot.window;
+  expect(snapshot.alertId).toBe(single.id);
+  expect(anchor).toBe(single.activeAt);
+  expect(single.startAt).toBeGreaterThan(0);
+  expect(single.startAt).toBeLessThanOrEqual(anchor);
+  expect(snapshot.alert).toMatchObject({
+    name: labels.alertname,
+    status: single.status,
+    content: single.content,
+    startAt: single.startAt,
+    endAt: single.endAt
+  });
+  const { state, event, atAlert } = snapshot.collection;
+  expect(state).toBe('ready');
+  expect(atAlert).toMatchObject({ outcome: 'FAILURE', target: labels.instance });
+  expect(atAlert!.observedAt).toBeGreaterThanOrEqual(start);
+  expect(atAlert!.observedAt).toBeLessThanOrEqual(anchor);
+  expect(event.observedAt).toBeGreaterThanOrEqual(atAlert!.observedAt);
+  expect(event.observedAt).toBeLessThan(end);
+  if (event.observedAt <= anchor) expect(atAlert).toEqual(event);
+}
+
+async function checkRecovery(page: Page, tag: string, group: Alert, firing: NativeSnapshot, acknowledged: number) {
+  expect(group.alerts).toHaveLength(1);
+  const [single] = group.alerts;
+  const { id, status, startAt, activeAt, endAt, content } = single;
+  expect(single).toMatchObject({
+    id: firing.alertId,
+    status: 'resolved',
+    startAt: firing.alert.startAt,
+    content: firing.alert.content
+  });
+  expect(activeAt).toBeGreaterThanOrEqual(firing.window.anchor);
+  expect(endAt).toBeGreaterThan(activeAt);
+  const { start, end } = firing.window;
+  const path = `/api/alerts/${id}/investigation?start=${start}&end=${end}`;
+  // The warehouse can publish the successful collection just after the group resolves.
+  let snapshot!: NativeSnapshot;
+  await expect
+    .poll(
+      async () => {
+        snapshot = await api<NativeSnapshot>(page, path);
+        return snapshot.collection.event?.outcome;
+      },
+      { timeout: 20_000, intervals: [500, 1000, 2000] }
+    )
+    .toBe('SUCCESS');
+  assertNativeSnapshot(snapshot, single, group.commonLabels);
+  expect(snapshot.window).toEqual({ start, end, anchor: activeAt });
+  expect(snapshot.identity).toEqual(firing.identity);
+  expect(snapshot.collection.event.observedAt).toBeGreaterThan(activeAt);
+  if (activeAt === firing.window.anchor) expect(snapshot.collection.atAlert).toEqual(firing.collection.atAlert);
+  evidence(tag + '-investigation-resolved', snapshot);
+  evidence(tag + '-outcome', {
+    acknowledged,
+    resolved: group.id,
+    single: { id, status, startAt, activeAt, endAt, content }
+  });
+}
+
 async function investigate(page: Page, batch: Purchase, group: Alert, monitorId: number) {
   const tag = batch.checkout;
   await page.goto('/alerts');
@@ -116,14 +183,15 @@ async function investigate(page: Page, batch: Purchase, group: Alert, monitorId:
   const open = page.getByRole('link', { name: /^Investigate/ });
   await expect(open).toHaveCount(1);
   const [single] = group.alerts;
-  await handoffs(page, batch, single.activeAt ?? single.startAt, async window => {
+  let firing!: NativeSnapshot;
+  await handoffs(page, batch, single.activeAt, async window => {
     const section = await exchange(page, 'GET', '/api/alerts/' + single.id + '/investigation', () => open.click());
     const params = new URL(section.url()).searchParams;
     for (const [key, value] of Object.entries(window)) expect(params.getAll(key)).toEqual([String(value)]);
-    const snapshot = await responseData<Snapshot>(section);
-    expect(snapshot.alertId).toBe(single.id);
-    assertSnapshot(snapshot, batch, monitorId, window);
-    evidence(tag + '-investigation', snapshot);
+    firing = await responseData<NativeSnapshot>(section);
+    assertSnapshot(firing, batch, monitorId, window);
+    assertNativeSnapshot(firing, single, group.commonLabels);
+    evidence(tag + '-investigation', firing);
   });
   const root = page.locator('[data-alert-investigation]');
   await expect(root).toBeVisible();
@@ -144,7 +212,7 @@ async function investigate(page: Page, batch: Purchase, group: Alert, monitorId:
     .poll(async () => (await activeAlert(page, tag))[0])
     .toMatchObject({ id: group.id, status: 'acknowledged' });
   await capture(page, tag + '-acknowledged');
-  return Number(ids[0]);
+  return { acknowledged: Number(ids[0]), firing };
 }
 
 test(
@@ -173,17 +241,20 @@ test(
           expect(alarm.commonLabels).toMatchObject({ ...labels(batch), severity: 'critical' });
           expect(alarm.alerts).toHaveLength(1);
           const [single] = alarm.alerts;
-          expect(single.status).toBe('firing');
+          expect(single).toMatchObject({ status: 'firing', content: rule.name, endAt: null });
           evidence(tag + '-fired', {
             id: alarm.id,
             singleId: single.id,
             status: alarm.status,
-            activeAt: single.activeAt ?? single.startAt,
+            startAt: single.startAt,
+            activeAt: single.activeAt,
+            content: single.content,
+            monitorId: id,
             labels: alarm.commonLabels
           });
           return alarm;
         });
-      const acknowledged =
+      const { acknowledged, firing } =
         await test.step('Open the alert investigation, verify order evidence and acknowledge only its group', () =>
           investigate(page, batch, group, id));
       await test.step('Recover the endpoint and read the same group in the resolved filter', async () => {
@@ -197,8 +268,8 @@ test(
           .poll(resolved, { timeout: 75_000, intervals: [700, 1500, 2500] })
           .toMatchObject({ status: 'resolved', commonLabels: labels(batch) });
         const recovered = await resolved();
-        expect(recovered?.status).toBe('resolved');
-        evidence(tag + '-outcome', { acknowledged, resolved: recovered?.id });
+        if (!recovered || recovered.status !== 'resolved') throw new Error('Resolved group is missing');
+        await checkRecovery(page, tag, recovered, firing, acknowledged);
         await page.goto('/alerts?status=resolved');
         const row = page.getByRole('row').filter({ hasText: tag });
         await expect(row).toContainText('Resolved');

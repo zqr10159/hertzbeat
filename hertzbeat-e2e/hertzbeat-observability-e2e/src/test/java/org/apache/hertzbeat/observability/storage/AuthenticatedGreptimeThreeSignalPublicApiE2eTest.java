@@ -384,6 +384,11 @@ class AuthenticatedGreptimeThreeSignalPublicApiE2eTest extends GreptimeThreeSign
 
         JsonNode investigation = authenticatedGet(
                 "/api/alerts/" + alertId + "/investigation", window, adminToken);
+        assertThat(investigation.at("/window/anchor").longValue()).isEqualTo(observedAt);
+        assertThat(investigation.at("/alert/startAt").longValue()).isEqualTo(observedAt);
+        assertThat(investigation.at("/alert/endAt").isNull()).isTrue();
+        assertThat(investigation.at("/collection/event").isNull()).isTrue();
+        assertThat(investigation.at("/collection/atAlert").isNull()).isTrue();
         assertThat(investigation.path("identity").path("state").asText()).isEqualTo("ready");
         JsonNode identity = investigation.path("identity").path("identity");
         assertThat(identity.path("serviceName").asText()).isEqualTo(SERVICE_NAME);
@@ -778,6 +783,12 @@ class AuthenticatedGreptimeThreeSignalPublicApiE2eTest extends GreptimeThreeSign
                 "start", time.get("start"), "end", time.get("end")), token);
         assertThat(issues.path("state").asText()).isEqualTo("ready");
         assertThat(issues.path("items").isArray()).isTrue();
+
+        String suspectPath = "/api/logs/error-issues/" + UUID.randomUUID() + "/suspect-commit";
+        assertThat(send(get(suspectPath, null)).statusCode()).isEqualTo(401);
+        var suspect = authenticatedGet(suspectPath, Map.of("source", "external"), token);
+        assertThat(suspect.path("state").asText()).isEqualTo("missing");
+        assertThat(suspect.has("comparison")).isFalse();
 
         String root = "/api/log-findings";
         assertThat(send(get(root, null)).statusCode()).isEqualTo(401);

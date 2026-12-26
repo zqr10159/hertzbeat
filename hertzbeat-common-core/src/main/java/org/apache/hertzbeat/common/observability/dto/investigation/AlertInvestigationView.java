@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
+import org.apache.hertzbeat.common.entity.event.CollectionExecutionEvent.Outcome;
 
 /** Strict, bounded and workspace-derived investigation view for one persisted alert. */
 @JsonInclude(JsonInclude.Include.ALWAYS)
@@ -57,6 +58,7 @@ public record AlertInvestigationView(long alertId,
         traces = Objects.requireNonNull(traces, "traces");
         topology = Objects.requireNonNull(topology, "topology");
         collection = Objects.requireNonNull(collection, "collection");
+        collection.validateScope(window, identity.identity());
     }
 
     /** Exact start-inclusive/end-exclusive window and persisted alert anchor. */
@@ -69,12 +71,15 @@ public record AlertInvestigationView(long alertId,
         }
     }
 
-    /** Bounded persisted alert header, without derived or guessed values. */
+    /** Persisted lifecycle times in epoch milliseconds may lie outside the evidence window. */
+    @JsonInclude(JsonInclude.Include.ALWAYS)
     public record AlertHeader(String name,
                               String status,
                               String severity,
                               String summary,
                               String content,
+                              Long startAt,
+                              Long endAt,
                               Map<String, String> labels,
                               Map<String, String> annotations) {
         public AlertHeader {
@@ -337,36 +342,56 @@ public record AlertInvestigationView(long alertId,
         }
     }
 
-    /** Latest native collection evidence for an exact persisted Monitor identity. */
+    /**
+     * Latest observations for one persisted monitor in the full window and up to the alert anchor.
+     * The anchor observation is temporal context and does not establish causality.
+     */
     @JsonInclude(JsonInclude.Include.ALWAYS)
     public record CollectionBlock(InvestigationEvidenceState state,
                                   InvestigationReason reason,
                                   InvestigationSource source,
-                                  CollectionEvent event) {
+                                  CollectionEvent event,
+                                  CollectionEvent atAlert) {
         public CollectionBlock {
             validateState(state, reason, source, InvestigationSource.GREPTIME_COLLECTION_EVENTS);
-            if ((state == InvestigationEvidenceState.READY) != (event != null)) {
-                throw new IllegalArgumentException("only ready collection evidence may carry an event");
+            if ((state == InvestigationEvidenceState.READY) != (event != null)
+                    || atAlert != null && (event == null || atAlert.observedAt() > event.observedAt())) {
+                throw new IllegalArgumentException("collection events contradict their state or order");
             }
         }
 
-        public static CollectionBlock ready(CollectionEvent event) {
+        private void validateScope(Window window, AlertIdentity identity) {
+            if (event == null) {
+                return;
+            }
+            if (identity == null || identity.monitorId() == null
+                    || event.observedAt() < window.start() || event.observedAt() >= window.end()) {
+                throw new IllegalArgumentException("collection event has no monitor or is outside the window");
+            }
+            if (atAlert != null && (atAlert.observedAt() < window.start() || atAlert.observedAt() > window.anchor()
+                    || event.observedAt() <= window.anchor() && !event.equals(atAlert))) {
+                throw new IllegalArgumentException("collection evidence is inconsistent with the alert anchor");
+            }
+        }
+
+        public static CollectionBlock ready(CollectionEvent event, CollectionEvent atAlert) {
             return new CollectionBlock(InvestigationEvidenceState.READY, InvestigationReason.OBSERVED,
-                    InvestigationSource.GREPTIME_COLLECTION_EVENTS, Objects.requireNonNull(event));
+                    InvestigationSource.GREPTIME_COLLECTION_EVENTS, Objects.requireNonNull(event), atAlert);
         }
 
         public static CollectionBlock empty() {
             return new CollectionBlock(InvestigationEvidenceState.EMPTY, InvestigationReason.NO_DATA,
-                    InvestigationSource.GREPTIME_COLLECTION_EVENTS, null);
+                    InvestigationSource.GREPTIME_COLLECTION_EVENTS, null, null);
         }
 
         public static CollectionBlock unavailable(InvestigationReason reason) {
             return new CollectionBlock(InvestigationEvidenceState.UNAVAILABLE, reason,
-                    InvestigationSource.GREPTIME_COLLECTION_EVENTS, null);
+                    InvestigationSource.GREPTIME_COLLECTION_EVENTS, null, null);
         }
     }
 
     /** Strictly typed native collection event. */
+    @JsonInclude(JsonInclude.Include.ALWAYS)
     public record CollectionEvent(long observedAt,
                                   long durationMillis,
                                   String outcome,
@@ -381,7 +406,9 @@ public record AlertInvestigationView(long alertId,
             if (observedAt <= 0L || durationMillis < -1L || fieldCount < 0 || rowCount < 0) {
                 throw new IllegalArgumentException("collection event numeric value is invalid");
             }
-            outcome = required(outcome, 32, "outcome");
+            if (!Outcome.SUCCESS.name().equals(outcome) && !Outcome.FAILURE.name().equals(outcome)) {
+                throw new IllegalArgumentException("collection outcome is invalid");
+            }
             collectorId = bounded(collectorId, 128, "collectorId");
             target = bounded(target, 512, "target");
             metricSet = bounded(metricSet, 192, "metricSet");

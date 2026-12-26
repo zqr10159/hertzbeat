@@ -74,19 +74,19 @@ public class AlertInvestigationReadModelService {
                 .filter(value -> alertId == Objects.requireNonNullElse(value.getId(), -1L))
                 .filter(value -> workspaceId.equals(value.getWorkspaceId()))
                 .orElseThrow(AlertInvestigationNotFoundException::new);
-        long anchor = anchor(alert, start, end);
+        Window window = new Window(start, end, anchor(alert, start, end));
         Map<String, String> labels = immutable(alert.getLabels());
         Map<String, String> annotations = immutable(alert.getAnnotations());
         AlertHeader header = new AlertHeader(labels.get(CommonConstants.LABEL_ALERT_NAME), alert.getStatus(),
                 labels.get(CommonConstants.LABEL_ALERT_SEVERITY), annotations.get(SUMMARY), alert.getContent(),
-                labels, annotations);
+                alert.getStartAt(), alert.getEndAt(), labels, annotations);
         IdentityResolution resolution = identity(labels);
         IdentityBlock identityBlock = resolution.malformed()
                 ? IdentityBlock.unavailable(InvestigationReason.MALFORMED_DATA)
                 : resolution.identity() == null ? IdentityBlock.unavailable()
                 : IdentityBlock.ready(resolution.identity());
         if (resolution.malformed()) {
-            return new AlertInvestigationView(alertId, new Window(start, end, anchor), header, identityBlock,
+            return new AlertInvestigationView(alertId, window, header, identityBlock,
                     MetricsBlock.unavailable(InvestigationReason.QUERY_STRATEGY_UNAVAILABLE),
                     LogsBlock.unavailable(InvestigationReason.MALFORMED_DATA),
                     TracesBlock.unavailable(InvestigationReason.MALFORMED_DATA),
@@ -95,9 +95,9 @@ public class AlertInvestigationReadModelService {
         }
         AlertIdentity identity = resolution.identity();
         SignalBlocks signals = signals(workspaceId, identity, start, end);
-        return new AlertInvestigationView(alertId, new Window(start, end, anchor), header, identityBlock,
+        return new AlertInvestigationView(alertId, window, header, identityBlock,
                 MetricsBlock.unavailable(InvestigationReason.QUERY_STRATEGY_UNAVAILABLE),
-                signals.logs(), signals.traces(), topology(identity), collection(identity, start, end));
+                signals.logs(), signals.traces(), topology(identity), collection(identity, window));
     }
 
     private SignalBlocks signals(String workspaceId, AlertIdentity identity, long start, long end) {
@@ -163,7 +163,7 @@ public class AlertInvestigationReadModelService {
         return TopologyBlock.unavailable(InvestigationReason.IDENTITY_UNAVAILABLE);
     }
 
-    private CollectionBlock collection(AlertIdentity identity, long start, long end) {
+    private CollectionBlock collection(AlertIdentity identity, Window window) {
         if (identity == null || identity.monitorId() == null) {
             return CollectionBlock.unavailable(InvestigationReason.IDENTITY_UNAVAILABLE);
         }
@@ -172,25 +172,44 @@ public class AlertInvestigationReadModelService {
             if (repository == null) {
                 return CollectionBlock.unavailable(InvestigationReason.STORAGE_UNAVAILABLE);
             }
-            var result = repository.query(new MonitorCollectionEventQuery(identity.monitorId(), start, end));
+            var query = new MonitorCollectionEventQuery(identity.monitorId(), window.start(), window.end());
+            var result = repository.query(query);
             if (!result.available()) {
                 return CollectionBlock.unavailable(InvestigationReason.STORAGE_UNAVAILABLE);
             }
             if (result.event() == null) {
                 return CollectionBlock.empty();
             }
-            MonitorCollectionEvent value = result.event();
-            if (value.observedAt() < start || value.observedAt() >= end) {
-                return CollectionBlock.unavailable(InvestigationReason.MALFORMED_DATA);
-            }
-            return CollectionBlock.ready(new CollectionEvent(value.observedAt(), value.durationMillis(),
-                    value.outcome(), value.collectorId(), value.target(), value.metricSet(), value.failureClass(),
-                    value.phase(), value.fieldCount(), value.rowCount()));
+            CollectionEvent latest = collectionEvent(result.event(), query);
+            CollectionEvent atAlert = latest.observedAt() <= window.anchor() ? latest
+                    : collectionAtAlert(repository, query, window.anchor());
+            return CollectionBlock.ready(latest, atAlert);
         } catch (IllegalArgumentException exception) {
             return CollectionBlock.unavailable(InvestigationReason.MALFORMED_DATA);
         } catch (RuntimeException exception) {
             return CollectionBlock.unavailable(InvestigationReason.STORAGE_UNAVAILABLE);
         }
+    }
+
+    private CollectionEvent collectionAtAlert(MonitorCollectionEventQueryRepository repository,
+                                              MonitorCollectionEventQuery full, long anchor) {
+        try {
+            // The anchor is strictly below the exclusive window end, so adding one millisecond is safe.
+            var query = new MonitorCollectionEventQuery(full.monitorId(), full.start(), anchor + 1L);
+            var result = repository.query(query);
+            return result.available() && result.event() != null ? collectionEvent(result.event(), query) : null;
+        } catch (RuntimeException exception) {
+            return null;
+        }
+    }
+
+    private CollectionEvent collectionEvent(MonitorCollectionEvent value, MonitorCollectionEventQuery query) {
+        if (value.observedAt() < query.start() || value.observedAt() >= query.end()) {
+            throw new IllegalArgumentException("collection event is outside the requested window");
+        }
+        return new CollectionEvent(value.observedAt(), value.durationMillis(), value.outcome(),
+                value.collectorId(), value.target(), value.metricSet(), value.failureClass(),
+                value.phase(), value.fieldCount(), value.rowCount());
     }
 
     private IdentityResolution identity(Map<String, String> labels) {

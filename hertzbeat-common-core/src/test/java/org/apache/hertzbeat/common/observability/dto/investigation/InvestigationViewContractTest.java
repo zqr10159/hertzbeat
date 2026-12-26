@@ -128,18 +128,7 @@ class InvestigationViewContractTest {
 
     @Test
     void serializesFrozenAlertInvestigationContract() throws Exception {
-        AlertInvestigationView view = new AlertInvestigationView(
-                7L,
-                new AlertInvestigationView.Window(100L, 200L, 150L),
-                new AlertInvestigationView.AlertHeader("High latency", "firing", "critical", "slow", null,
-                        Map.of("service.name", "checkout"), Map.of()),
-                AlertInvestigationView.IdentityBlock.ready(new AlertInvestigationView.AlertIdentity(
-                        "checkout", "payments", "prod", 11L, "service", 22L, null, null)),
-                AlertInvestigationView.MetricsBlock.unavailable(InvestigationReason.QUERY_STRATEGY_UNAVAILABLE),
-                AlertInvestigationView.LogsBlock.empty(),
-                AlertInvestigationView.TracesBlock.empty(),
-                AlertInvestigationView.TopologyBlock.empty(),
-                AlertInvestigationView.CollectionBlock.empty());
+        AlertInvestigationView view = alertView(AlertInvestigationView.CollectionBlock.empty());
 
         var json = jsonMapper.readTree(jsonMapper.writeValueAsString(view));
 
@@ -150,9 +139,55 @@ class InvestigationViewContractTest {
         assertEquals("greptime_semantic_graph", json.path("topology").path("source").asText());
         assertEquals("greptime_collection_events", json.path("collection").path("source").asText());
         assertEquals(150L, json.path("window").path("anchor").asLong());
+        assertEquals(true, json.path("alert").path("startAt").isNull());
+        assertEquals(true, json.path("alert").path("endAt").isNull());
         assertEquals(0, json.path("logs").path("records").size());
         assertEquals(false, json.path("traces").path("truncated").asBoolean());
         assertEquals(true, json.path("collection").path("event").isNull());
+        assertEquals(true, json.path("collection").path("atAlert").isNull());
+    }
+
+    @Test
+    void boundsCollectionEventsToTheWindowAndThePersistedAnchor() {
+        var latest = collectionEvent(199L);
+        var atAnchor = collectionEvent(150L);
+        assertEquals(atAnchor, alertView(AlertInvestigationView.CollectionBlock.ready(latest, atAnchor))
+                .collection().atAlert());
+        assertEquals(latest, alertView(AlertInvestigationView.CollectionBlock.ready(latest, null))
+                .collection().event());
+        assertThrows(IllegalArgumentException.class, () -> alertView(
+                AlertInvestigationView.CollectionBlock.ready(latest, collectionEvent(99L))));
+        assertThrows(IllegalArgumentException.class, () -> alertView(
+                AlertInvestigationView.CollectionBlock.ready(latest, collectionEvent(151L))));
+        assertThrows(IllegalArgumentException.class, () -> alertView(
+                AlertInvestigationView.CollectionBlock.ready(collectionEvent(200L), atAnchor)));
+        assertThrows(IllegalArgumentException.class, () -> alertView(
+                AlertInvestigationView.CollectionBlock.ready(collectionEvent(149L), atAnchor)));
+        assertThrows(IllegalArgumentException.class, () -> alertView(
+                AlertInvestigationView.CollectionBlock.ready(atAnchor, collectionEvent(149L))));
+        assertThrows(IllegalArgumentException.class, () -> new AlertInvestigationView.CollectionBlock(
+                InvestigationEvidenceState.UNAVAILABLE, InvestigationReason.STORAGE_UNAVAILABLE,
+                InvestigationSource.GREPTIME_COLLECTION_EVENTS, null, atAnchor));
+    }
+
+    private AlertInvestigationView.CollectionEvent collectionEvent(long observedAt) {
+        return new AlertInvestigationView.CollectionEvent(
+                observedAt, 1L, "SUCCESS", null, null, null, null, null, 1, 1);
+    }
+
+    private AlertInvestigationView alertView(AlertInvestigationView.CollectionBlock collection) {
+        return new AlertInvestigationView(
+                7L,
+                new AlertInvestigationView.Window(100L, 200L, 150L),
+                new AlertInvestigationView.AlertHeader("High latency", "firing", "critical", "slow", null,
+                        null, null, Map.of("service.name", "checkout"), Map.of()),
+                AlertInvestigationView.IdentityBlock.ready(new AlertInvestigationView.AlertIdentity(
+                        "checkout", "payments", "prod", 11L, "service", 22L, null, null)),
+                AlertInvestigationView.MetricsBlock.unavailable(InvestigationReason.QUERY_STRATEGY_UNAVAILABLE),
+                AlertInvestigationView.LogsBlock.empty(),
+                AlertInvestigationView.TracesBlock.empty(),
+                AlertInvestigationView.TopologyBlock.empty(),
+                collection);
     }
 
     @Test
@@ -173,10 +208,11 @@ class InvestigationViewContractTest {
                 () -> new AlertInvestigationView.CollectionBlock(
                         InvestigationEvidenceState.EMPTY, InvestigationReason.NO_DATA,
                         InvestigationSource.GREPTIME_COLLECTION_EVENTS,
-                        new AlertInvestigationView.CollectionEvent(
-                                150L, 1L, "success", null, null, null, null, null, 1, 1)));
+                        collectionEvent(150L), null));
+        assertThrows(IllegalArgumentException.class, () -> new AlertInvestigationView.CollectionEvent(
+                150L, 1L, "unknown", null, null, null, null, null, 1, 1));
         assertEquals(-1L, new AlertInvestigationView.CollectionEvent(
-                150L, -1L, "unknown", null, null, null, null, null, 0, 0).durationMillis());
+                150L, -1L, "SUCCESS", null, null, null, null, null, 0, 0).durationMillis());
         assertThrows(IllegalArgumentException.class, () -> new AlertInvestigationView.TopologyEdge(
                 150L, "service", "a", "service", "b", "calls", "trace", 1D, 1L, 2L));
     }

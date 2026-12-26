@@ -18,11 +18,13 @@
 package org.apache.hertzbeat.alert.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
@@ -90,7 +92,7 @@ class AlertInvestigationReadModelServiceTest {
                         "42000", "error", 2, "checkout")), false));
         when(collectionProvider.getIfAvailable()).thenReturn(collectionRepository);
         when(collectionRepository.query(any())).thenReturn(MonitorCollectionEventQueryResult.available(
-                new MonitorCollectionEvent(START + 1L, -1L, "unknown", null, null, null, null, null, 0, 0)));
+                new MonitorCollectionEvent(START + 1L, -1L, "SUCCESS", null, null, null, null, null, 0, 0)));
 
         var view = service.query("team-a", 7L, START, END);
 
@@ -104,7 +106,144 @@ class AlertInvestigationReadModelServiceTest {
         assertEquals(InvestigationReason.IDENTITY_UNAVAILABLE, view.topology().reason());
         verify(signalRepository).identityLogs(new IdentityQuery(
                 "team-a", "11", "checkout", "payments", "prod", START, END));
+        assertEquals(view.collection().event(), view.collection().atAlert());
         verify(collectionRepository).query(new MonitorCollectionEventQuery(22L, START, END));
+        verifyNoMoreInteractions(collectionRepository);
+    }
+
+    @Test
+    void readsAtTheInclusiveAnchorForTheSameMonitorAfterRecovery() {
+        bindMonitor();
+        when(collectionRepository.query(new MonitorCollectionEventQuery(22L, START, END)))
+                .thenReturn(collected(END - 1L, "SUCCESS"));
+        when(collectionRepository.query(new MonitorCollectionEventQuery(22L, START, START + 11L)))
+                .thenReturn(collected(START + 10L, "FAILURE"));
+
+        var collection = service.query("team-a", 7L, START, END).collection();
+
+        assertEquals(InvestigationEvidenceState.READY, collection.state());
+        assertEquals(END - 1L, collection.event().observedAt());
+        assertEquals("SUCCESS", collection.event().outcome());
+        assertEquals(START + 10L, collection.atAlert().observedAt());
+        assertEquals("FAILURE", collection.atAlert().outcome());
+        verify(collectionProvider).getIfAvailable();
+    }
+
+    @Test
+    void limitsTheAnchorReadToOneMillisecondAtTheWindowStartWithoutFilteringOutSuccess() {
+        bindMonitor();
+        long anchor = START + 10L;
+        when(collectionRepository.query(new MonitorCollectionEventQuery(22L, anchor, END)))
+                .thenReturn(collected(END - 1L, "FAILURE"));
+        when(collectionRepository.query(new MonitorCollectionEventQuery(22L, anchor, anchor + 1L)))
+                .thenReturn(collected(anchor, "SUCCESS"));
+
+        var collection = service.query("team-a", 7L, anchor, END).collection();
+
+        assertEquals("FAILURE", collection.event().outcome());
+        assertEquals(anchor, collection.atAlert().observedAt());
+        assertEquals("SUCCESS", collection.atAlert().outcome());
+    }
+
+    @Test
+    void reusesAnEventExactlyAtTheAnchorWithoutAnotherRead() {
+        bindMonitor();
+        when(collectionRepository.query(any())).thenReturn(collected(START + 10L, "FAILURE"));
+
+        var collection = service.query("team-a", 7L, START, END).collection();
+
+        assertEquals(collection.event(), collection.atAlert());
+        verify(collectionRepository).query(new MonitorCollectionEventQuery(22L, START, END));
+        verifyNoMoreInteractions(collectionRepository);
+    }
+
+    @Test
+    void keepsLatestWhenAnchorEvidenceIsAbsentUnavailableMalformedOrOutsideItsWindow() {
+        bindMonitor();
+        when(collectionRepository.query(new MonitorCollectionEventQuery(22L, START, END)))
+                .thenReturn(collected(END - 1L, "SUCCESS"));
+        var anchorQuery = new MonitorCollectionEventQuery(22L, START, START + 11L);
+        for (var result : List.of(MonitorCollectionEventQueryResult.available(null),
+                MonitorCollectionEventQueryResult.unavailable(), collected(START - 1L, "FAILURE"),
+                collected(START + 11L, "FAILURE"), collected(START, "invalid"))) {
+            when(collectionRepository.query(anchorQuery)).thenReturn(result);
+            assertLatestOnly();
+        }
+        when(collectionRepository.query(anchorQuery)).thenThrow(new IllegalStateException("read failed"));
+        assertLatestOnly();
+    }
+
+    private void assertLatestOnly() {
+        var collection = service.query("team-a", 7L, START, END).collection();
+        assertEquals(InvestigationEvidenceState.READY, collection.state());
+        assertEquals(END - 1L, collection.event().observedAt());
+        assertNull(collection.atAlert());
+    }
+
+    @Test
+    void skipsAnchorLookupForMissingOrInvalidLatestEvidence() {
+        bindMonitor();
+        when(collectionRepository.query(new MonitorCollectionEventQuery(22L, START, END)))
+                .thenReturn(MonitorCollectionEventQueryResult.available(null))
+                .thenReturn(collected(END, "SUCCESS"))
+                .thenReturn(MonitorCollectionEventQueryResult.unavailable());
+
+        for (var reason : List.of(InvestigationReason.NO_DATA, InvestigationReason.MALFORMED_DATA,
+                InvestigationReason.STORAGE_UNAVAILABLE)) {
+            var collection = service.query("team-a", 7L, START, END).collection();
+            assertEquals(reason, collection.reason());
+            assertNull(collection.event());
+            assertNull(collection.atAlert());
+        }
+        verify(collectionRepository, never()).query(new MonitorCollectionEventQuery(22L, START, START + 11L));
+    }
+
+    private void bindMonitor() {
+        SingleAlert persisted = alert(Map.of(CommonConstants.LABEL_MONITOR_ID, "22"));
+        persisted.setStatus(CommonConstants.ALERT_STATUS_RESOLVED);
+        persisted.setEndAt(END - 2L);
+        when(alertService.findSingleAlert("team-a", 7L)).thenReturn(Optional.of(persisted));
+        when(collectionProvider.getIfAvailable()).thenReturn(collectionRepository);
+    }
+
+    private MonitorCollectionEventQueryResult collected(long observedAt, String outcome) {
+        return MonitorCollectionEventQueryResult.available(
+                new MonitorCollectionEvent(observedAt, 1L, outcome, null, null, null, null, null, 1, 0));
+    }
+
+    @Test
+    void keepsPersistedLifecycleOutsideTheWindowAndNativeContentWithoutSummary() {
+        SingleAlert persisted = alert(Map.of());
+        persisted.setAnnotations(Map.of());
+        persisted.setContent("HTTP GET /quote");
+        persisted.setStatus(CommonConstants.ALERT_STATUS_RESOLVED);
+        persisted.setStartAt(START - 100L);
+        persisted.setEndAt(END + 200L);
+        when(alertService.findSingleAlert("team-a", 7L)).thenReturn(Optional.of(persisted));
+
+        var view = service.query("team-a", 7L, START, END);
+
+        assertEquals(START, view.window().start());
+        assertEquals(END, view.window().end());
+        assertEquals(START + 10L, view.window().anchor());
+        assertEquals(START - 100L, view.alert().startAt());
+        assertEquals(END + 200L, view.alert().endAt());
+        assertNull(view.alert().summary());
+        assertEquals("HTTP GET /quote", view.alert().content());
+    }
+
+    @Test
+    void missingLifecycleTimesAreNotInferredFromTheAnchorOrWindow() {
+        SingleAlert persisted = alert(Map.of());
+        persisted.setStartAt(null);
+        persisted.setStatus(CommonConstants.ALERT_STATUS_RESOLVED);
+        when(alertService.findSingleAlert("team-a", 7L)).thenReturn(Optional.of(persisted));
+
+        var view = service.query("team-a", 7L, START, END);
+
+        assertEquals(START + 10L, view.window().anchor());
+        assertNull(view.alert().startAt());
+        assertNull(view.alert().endAt());
     }
 
     @Test

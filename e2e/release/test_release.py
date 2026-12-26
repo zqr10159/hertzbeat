@@ -1627,6 +1627,60 @@ class EvidenceTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 operations.alert_trigger(fired, snapshot, {**outcome, key: 42})
 
+    def test_recovery_keeps_the_trigger_and_distinguishes_the_last_success(self):
+        target = "probe.internal"
+        fired = {
+            "singleId": 42,
+            "startAt": 148,
+            "activeAt": 150,
+            "content": "HTTP failure",
+            "labels": {"instance": target},
+        }
+        failure = {"observedAt": 149, "outcome": "FAILURE", "target": target}
+        block = {
+            "state": "ready",
+            "reason": "observed",
+            "source": "greptime_collection_events",
+            "event": failure,
+            "atAlert": failure,
+        }
+        context = {
+            "window": {"start": 100, "anchor": 150, "end": 300},
+            "identity": {"monitorId": 3},
+            "alert": {"name": "HTTP failure"},
+            "collection": block,
+        }
+        single = {
+            "id": 42,
+            "status": "resolved",
+            "startAt": 148,
+            "activeAt": 150,
+            "endAt": 225,
+            "content": "HTTP failure",
+        }
+        success = {"observedAt": 226, "outcome": "SUCCESS", "target": target}
+        recovered = {
+            **context,
+            "alertId": 42,
+            "alert": {**context["alert"], **single},
+            "collection": {**block, "event": success},
+        }
+        operations.alert_recovery(fired, context, {"single": single}, recovered)
+        for section, change in (
+            ("collection", {"atAlert": None}),
+            ("collection", {"atAlert": {**failure, "observedAt": 151}}),
+            ("collection", {"atAlert": {**failure, "observedAt": 147}}),
+            ("collection", {"event": {**success, "target": "other"}}),
+            ("collection", {"event": {**success, "observedAt": 300}}),
+            ("alert", {"startAt": 150}),
+            ("alert", {"endAt": 150}),
+            ("identity", {"monitorId": 4}),
+            ("window", {"end": 301}),
+        ):
+            invalid = {**recovered, section: {**recovered[section], **change}}
+            with self.subTest(section=section, change=change), self.assertRaises(ValueError):
+                operations.alert_recovery(fired, context, {"single": single}, invalid)
+
     def test_status_filter_keeps_its_exact_span_across_reload_and_resubmission(self):
         sample = {"checkout": "shop", "namespace": "orders", "primary": "prod", "start": 100, "end": 900}
         orders = [

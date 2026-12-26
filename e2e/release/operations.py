@@ -285,13 +285,80 @@ def alert_trigger(fired, context, outcome):
     same(outcome, acknowledged=fired["id"], resolved=fired["id"])
 
 
+def alert_collection(snapshot, target, outcome):
+    block = snapshot["collection"]
+    same(block, state="ready", reason="observed", source="greptime_collection_events")
+    event, at_alert = block.get("event"), block.get("atAlert")
+    require(isinstance(event, dict) and isinstance(at_alert, dict), "Missing scheduled HTTP collection")
+    same(event, outcome=outcome, target=target)
+    same(at_alert, outcome="FAILURE", target=target)
+    window = snapshot["window"]
+    latest, observed = event["observedAt"], at_alert["observedAt"]
+    require(
+        type(latest) is int and type(observed) is int
+        and window["start"] <= observed <= window["anchor"]
+        and observed <= latest < window["end"]
+        and (latest > window["anchor"] or event == at_alert),
+        "Inconsistent collection times",
+    )
+    return at_alert
+
+
+def alert_recovery(fired, context, outcome, recovered):
+    single = outcome["single"]
+    same(single, id=fired["singleId"], status="resolved", startAt=fired["startAt"], content=fired["content"])
+    anchor, end_at = single["activeAt"], single["endAt"]
+    require(
+        type(anchor) is int and type(end_at) is int
+        and fired["activeAt"] <= anchor < context["window"]["end"] and anchor < end_at,
+        "Invalid recovery time or trigger",
+    )
+    same(
+        recovered,
+        alertId=single["id"],
+        window={**context["window"], "anchor": anchor},
+        identity=context["identity"],
+    )
+    same(
+        recovered["alert"],
+        name=context["alert"]["name"],
+        status="resolved",
+        content=single["content"],
+        startAt=single["startAt"],
+        endAt=end_at,
+    )
+    target = fired["labels"]["instance"]
+    before = alert_collection(context, target, "FAILURE")
+    after = alert_collection(recovered, target, "SUCCESS")
+    require(recovered["collection"]["event"]["observedAt"] > anchor, "No later successful collection")
+    if anchor == fired["activeAt"]:
+        require(before == after, "Collection at the unchanged anchor differs after recovery")
+
+
 def alert(batch, primary, read):
     fired = read("fired")
     context = read("investigation")
     rule = read("rule")
-    alert_trigger(fired, context, read("outcome"))
+    outcome = read("outcome")
+    alert_trigger(fired, context, outcome)
+    header = context["alert"]
+    name = fired["labels"]["alertname"]
+    same(fired, content=name)
+    same(header, name=name, status=fired["status"], content=name, startAt=fired["startAt"], endAt=None)
+    require(
+        type(header["startAt"]) is int and 0 < header["startAt"] <= fired["activeAt"],
+        "Invalid alert onset relative to the trigger",
+    )
     same(fired["labels"], defineid=str(rule["id"]))
-    same(context["collection"]["event"], outcome="FAILURE", target=fired["labels"]["instance"])
+    same(header["labels"], **{"hertzbeat.monitor.id": str(fired["monitorId"])})
+    same(
+        context["identity"]["identity"],
+        monitorId=fired["monitorId"],
+        serviceName=batch["checkout"],
+        serviceNamespace=batch["namespace"],
+        deploymentEnvironment=batch["primary"],
+    )
+    alert_recovery(fired, context, outcome, read("investigation-resolved"))
     ids = {row["traceId"] for row in primary}
     logs = {r["logId"] for r in primary}
     require(
