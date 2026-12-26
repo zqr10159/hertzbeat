@@ -27,6 +27,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.google.protobuf.ByteString;
 import com.usthe.sureness.subject.support.SurenessSubjectSum;
 import com.usthe.sureness.util.SurenessContextHolder;
+import io.opentelemetry.proto.collector.logs.v1.ExportLogsServiceRequest;
 import io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest;
 import io.opentelemetry.proto.common.v1.AnyValue;
 import io.opentelemetry.proto.common.v1.KeyValue;
@@ -172,6 +173,35 @@ class AuthenticatedGreptimeThreeSignalPublicApiE2eTest extends GreptimeThreeSign
         assertCatalogPolicies(signalTimeNanos / 1_000_000L, adminToken);
         assertLogConfiguration(adminToken);
         assertQueryProposals(adminToken);
+        assertAlertRetainsTriggerSamples(adminToken, collectorIntakeToken);
+    }
+
+    private void assertAlertRetainsTriggerSamples(String adminToken, String intakeToken) throws Exception {
+        String service = "recovered-service";
+        long anchor = System.currentTimeMillis() - 5_000L;
+        var logs = ExportLogsServiceRequest.newBuilder();
+        var traces = ExportTraceServiceRequest.newBuilder();
+        // A request just before the trigger, followed by more traffic than either evidence block can hold.
+        for (int i = 0; i <= 105; i++) {
+            String traceId = "0a%030x".formatted(i);
+            String spanId = "0b%014x".formatted(i);
+            long time = anchor * 1_000_000L - 500_000L + i * 20_000_000L;
+            logs.mergeFrom(logs(time, traceId, spanId, i == 0 ? "trigger" : "recovered",
+                    service, SERVICE_NAMESPACE, ENVIRONMENT));
+            traces.mergeFrom(traces(time, traceId, spanId, service, SERVICE_NAMESPACE, ENVIRONMENT));
+        }
+        postSignal("logs", logs.build().toByteArray(), intakeToken);
+        postSignal("traces", traces.build().toByteArray(), intakeToken);
+        long id = persistReadBoundaryAlert("default", Map.of("service.name", service), anchor);
+        var window = Map.of("start", Long.toString(anchor - 900_000L), "end", Long.toString(anchor + 900_000L));
+        JsonNode result = await().atMost(Duration.ofSeconds(30)).pollInterval(Duration.ofSeconds(1)).until(
+                () -> authenticatedGet("/api/alerts/" + id + "/investigation", window, adminToken),
+                data -> data.at("/logs/truncated").asBoolean() && data.at("/traces/truncated").asBoolean());
+        assertThat(result.at("/logs/records")).hasSize(100);
+        assertThat(result.at("/traces/traces")).hasSize(50);
+        assertThat(result.at("/logs/records/0/body").asText()).isEqualTo("trigger");
+        assertThat(result.at("/traces/traces/0/traceId").asText())
+                .isEqualTo(result.at("/logs/records/0/traceId").asText());
     }
 
     private void assertFederatedSources(String token) throws Exception {

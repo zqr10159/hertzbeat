@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.apache.hertzbeat.common.observability.dto.investigation.InvestigationLogRecord;
@@ -269,7 +270,8 @@ public class GreptimeInvestigationQueryRepository implements InvestigationQueryR
     public RowsResult<InvestigationLogRecord> identityLogs(IdentityQuery query) {
         String sql = "SELECT " + LOG_COLUMNS + " FROM " + LOG_TABLE
                 + identityWhere(query, false)
-                + " ORDER BY timestamp DESC, log_record_uid DESC LIMIT " + (MAX_ALERT_LOGS + 1);
+                + " ORDER BY abs(CAST(timestamp AS BIGINT) - " + TimeUnit.MILLISECONDS.toNanos(query.anchor())
+                + ") ASC, timestamp ASC, log_record_uid DESC LIMIT " + (MAX_ALERT_LOGS + 1);
         try {
             List<InvestigationLogRecord> rows = mapLogs(execute(sql), query.workspaceId());
             boolean truncated = rows.size() > MAX_ALERT_LOGS;
@@ -291,8 +293,9 @@ public class GreptimeInvestigationQueryRepository implements InvestigationQueryR
                 + "SUM(CASE WHEN span_status_code = 'STATUS_CODE_OK' THEN 1 ELSE 0 END) AS ok_count, "
                 + "SUM(CASE WHEN span_status_code = 'STATUS_CODE_UNSET' THEN 1 ELSE 0 END) AS unset_count "
                 + "FROM " + accepted + " accepted" + identityWhere(query, true)
-                + " GROUP BY trace_id, service_name ORDER BY start_time_unix_nano DESC LIMIT "
-                + (MAX_ALERT_TRACES + 1);
+                + " GROUP BY trace_id, service_name ORDER BY abs(CAST(MIN(timestamp) AS BIGINT) - "
+                + TimeUnit.MILLISECONDS.toNanos(query.anchor())
+                + ") ASC, start_time_unix_nano ASC, trace_id ASC LIMIT " + (MAX_ALERT_TRACES + 1);
         try {
             List<Map<String, Object>> rawRows = execute(sql);
             boolean truncated = rawRows.size() > MAX_ALERT_TRACES;

@@ -105,7 +105,7 @@ class AlertInvestigationReadModelServiceTest {
         assertEquals(InvestigationReason.QUERY_STRATEGY_UNAVAILABLE, view.metrics().reason());
         assertEquals(InvestigationReason.IDENTITY_UNAVAILABLE, view.topology().reason());
         verify(signalRepository).identityLogs(new IdentityQuery(
-                "team-a", "11", "checkout", "payments", "prod", START, END));
+                "team-a", "11", "checkout", "payments", "prod", START, END, START + 10L));
         assertEquals(view.collection().event(), view.collection().atAlert());
         verify(collectionRepository).query(new MonitorCollectionEventQuery(22L, START, END));
         verifyNoMoreInteractions(collectionRepository);
@@ -257,7 +257,7 @@ class AlertInvestigationReadModelServiceTest {
         var view = service.query("team-a", 7L, START, END);
 
         assertEquals(InvestigationEvidenceState.READY, view.identity().state());
-        var scope = new IdentityQuery("team-a", null, "checkout", "shop", "production", START, END);
+        var scope = new IdentityQuery("team-a", null, "checkout", "shop", "production", START, END, START + 10L);
         verify(signalRepository).identityLogs(scope);
         verify(signalRepository).identityTraces(scope);
     }

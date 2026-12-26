@@ -94,13 +94,13 @@ public class AlertInvestigationReadModelService {
                     CollectionBlock.unavailable(InvestigationReason.MALFORMED_DATA));
         }
         AlertIdentity identity = resolution.identity();
-        SignalBlocks signals = signals(workspaceId, identity, start, end);
+        SignalBlocks signals = signals(workspaceId, identity, window);
         return new AlertInvestigationView(alertId, window, header, identityBlock,
                 MetricsBlock.unavailable(InvestigationReason.QUERY_STRATEGY_UNAVAILABLE),
                 signals.logs(), signals.traces(), topology(identity), collection(identity, window));
     }
 
-    private SignalBlocks signals(String workspaceId, AlertIdentity identity, long start, long end) {
+    private SignalBlocks signals(String workspaceId, AlertIdentity identity, Window window) {
         if (identity == null || identity.serviceName() == null) {
             return new SignalBlocks(LogsBlock.unavailable(InvestigationReason.IDENTITY_UNAVAILABLE),
                     TracesBlock.unavailable(InvestigationReason.IDENTITY_UNAVAILABLE));
@@ -117,7 +117,7 @@ public class AlertInvestigationReadModelService {
         }
         IdentityQuery query = new IdentityQuery(workspaceId,
                 identity.entityId() == null ? null : Long.toString(identity.entityId()), identity.serviceName(),
-                identity.serviceNamespace(), identity.deploymentEnvironment(), start, end);
+                identity.serviceNamespace(), identity.deploymentEnvironment(), window.start(), window.end(), window.anchor());
         LogsBlock logs;
         try {
             logs = logs(repository.identityLogs(query));

@@ -162,9 +162,13 @@ public interface InvestigationQueryRepository {
                          String serviceNamespace,
                          String deploymentEnvironment,
                          long start,
-                         long end) {
+                         long end,
+                         long anchor) {
         public IdentityQuery {
             requireWindow(start, end);
+            if (anchor < start || anchor >= end) {
+                throw new IllegalArgumentException("Alert anchor must be inside the investigation window");
+            }
             workspaceId = requireText(workspaceId, "workspaceId");
             entityId = entityId == null ? null : requireIdentifier(entityId, "[1-9][0-9]{0,18}", "entityId");
             serviceName = requireText(serviceName, "serviceName");

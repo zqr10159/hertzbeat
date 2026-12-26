@@ -54,6 +54,7 @@ class GreptimeInvestigationQueryRepositoryTest {
 
     private static final long START = 1_787_934_874_000L;
     private static final long END = START + 60_000L;
+    private static final long ANCHOR = START + 20_000L;
 
     @Mock
     private ObjectProvider<GreptimeSqlQueryExecutor> executorProvider;
@@ -561,7 +562,7 @@ class GreptimeInvestigationQueryRepositoryTest {
         Map<String, Object> attributesOnly = hostLogRow("event-attributes", Map.of(), Map.of("host.name", "spoof"));
         when(executor.executeStrict(anyString())).thenReturn(List.of(flat, nested, spaced, attributesOnly));
 
-        var result = repository.identityLogs(new IdentityQuery("team-a", null, "checkout", null, null, START, END));
+        var result = repository.identityLogs(new IdentityQuery("team-a", null, "checkout", null, null, START, END, ANCHOR));
 
         assertEquals(Status.AVAILABLE, result.status());
         assertEquals("node-flat", result.rows().get(0).resourceAttributes().get("host.name"));
@@ -611,12 +612,20 @@ class GreptimeInvestigationQueryRepositoryTest {
     }
 
     @Test
+    void alertQueryRequiresAnAnchorWithinTheHalfOpenWindow() {
+        for (long invalid : List.of(START - 1, END, END + 1)) {
+            assertThrows(IllegalArgumentException.class, () ->
+                    new IdentityQuery("team-a", null, "checkout", null, null, START, END, invalid));
+        }
+    }
+
+    @Test
     void alertLogsUseExactWorkspaceIdentityExclusiveWindowAndLimitPlusOne() {
         when(executorProvider.getIfAvailable()).thenReturn(executor);
         when(executor.executeStrict(anyString())).thenReturn(List.of(logRow("event-7")));
 
         var result = repository.identityLogs(new IdentityQuery(
-                "team-a", "7", "checkout", "payments", "prod", START, END));
+                "team-a", "7", "checkout", "payments", "prod", START, END, ANCHOR));
 
         assertEquals(Status.AVAILABLE, result.status());
         assertEquals(1, result.rows().size());
@@ -626,7 +635,8 @@ class GreptimeInvestigationQueryRepositoryTest {
         assertTrue(sql.getValue().contains("hertzbeat_entity_id = '7'"));
         assertTrue(sql.getValue().contains("service_name = 'checkout'"));
         assertTrue(sql.getValue().contains("timestamp < to_timestamp_millis(" + END + ")"));
-        assertTrue(sql.getValue().endsWith("ORDER BY timestamp DESC, log_record_uid DESC LIMIT 101"));
+        assertTrue(sql.getValue().endsWith("ORDER BY abs(CAST(timestamp AS BIGINT) - " + ANCHOR * 1_000_000L
+                + ") ASC, timestamp ASC, log_record_uid DESC LIMIT 101"));
     }
 
     @Test
@@ -644,7 +654,7 @@ class GreptimeInvestigationQueryRepositoryTest {
                 "unset_count", 0L)));
 
         var result = repository.identityTraces(new IdentityQuery(
-                "team-a", "7", "checkout", "payments", "prod", START, END));
+                "team-a", "7", "checkout", "payments", "prod", START, END, ANCHOR));
 
         assertEquals(Status.AVAILABLE, result.status());
         assertEquals("1787934874782123456", result.rows().getFirst().startTimeUnixNano());
@@ -658,7 +668,8 @@ class GreptimeInvestigationQueryRepositoryTest {
         assertTrue(sql.getValue().contains("json_get_string(resource_attributes, '$[\"hertzbeat.entity_id\"]') = '7'"));
         assertTrue(sql.getValue().contains("timestamp < to_timestamp_millis(" + END + ")"));
         assertTrue(sql.getValue().contains("COUNT(DISTINCT span_id) AS span_count, COUNT(*) AS row_count"));
-        assertTrue(sql.getValue().endsWith("ORDER BY start_time_unix_nano DESC LIMIT 51"));
+        assertTrue(sql.getValue().endsWith("ORDER BY abs(CAST(MIN(timestamp) AS BIGINT) - " + ANCHOR * 1_000_000L
+                + ") ASC, start_time_unix_nano ASC, trace_id ASC LIMIT 51"));
     }
 
     @Test
@@ -667,7 +678,7 @@ class GreptimeInvestigationQueryRepositoryTest {
         when(executor.executeStrict(anyString())).thenReturn(List.of());
 
         repository.identityLogs(new IdentityQuery(
-                "team-a", null, "checkout", null, null, START, END));
+                "team-a", null, "checkout", null, null, START, END, ANCHOR));
 
         ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
         verify(executor).executeStrict(sql.capture());
@@ -693,7 +704,7 @@ class GreptimeInvestigationQueryRepositoryTest {
                         "ok_count", 2L,
                         "unset_count", 0L)));
         IdentityQuery query = new IdentityQuery(
-                "team-a", "7", "checkout", "payments", "prod", START, END);
+                "team-a", "7", "checkout", "payments", "prod", START, END, ANCHOR);
 
         var logs = repository.identityLogs(query);
         var traces = repository.identityTraces(query);
