@@ -19,7 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { formatShortLocalTime } from '@/shared/time';
 import { LogIssueSampleLink } from './log-issue-sample-link';
 import type { IssueSourceResolver, IssueSourceLinks } from '@/features/services';
-import { AttributionNotice, CodeLink, CommitSha } from '../components/log-issue-suspect';
+import { AttributionNotice, CodeLink, CommitSha, NearbyCommits } from '../components/log-issue-suspect';
 import type { useLogIssueSuspect, MatchedCommit } from '../controller/use-log-issue-suspect';
 import type { LogExploreQuery } from '../model/explore-query';
 import type { IssueSample } from '../model/log-error-issues';
@@ -109,18 +109,7 @@ function CommitEvidence({
           {t('serviceMap.context.viewGitDiff')} · <bdi>{links.comparison.baseline}</bdi> → <bdi>{evidence.release}</bdi>
         </CodeLink>
       )}
-      {evidence.nearby.length > 0 && (
-        <details className={styles.nearby}>
-          <summary>{t('explore.logIssues.suspect.nearby')}</summary>
-          {evidence.nearby.map(sha => (
-            <CommitSha
-              key={sha}
-              sha={sha}
-              label={t('explore.logIssues.suspect.copyNearby', { sha: sha.slice(0, 12) })}
-            />
-          ))}
-        </details>
-      )}
+      <NearbyCommits commits={evidence.nearby} />
     </>
   );
 }

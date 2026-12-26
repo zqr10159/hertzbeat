@@ -82,6 +82,19 @@ export function CommitSha({ sha, label, href }: { sha: string; label: string; hr
   );
 }
 
+export function NearbyCommits({ commits }: { commits: readonly string[] }) {
+  const { t } = useTranslation();
+  if (!commits.length) return null;
+  return (
+    <details className={styles.nearby}>
+      <summary>{t('explore.logIssues.suspect.nearby')}</summary>
+      {commits.map(sha => (
+        <CommitSha key={sha} sha={sha} label={t('explore.logIssues.suspect.copyNearby', { sha: sha.slice(0, 12) })} />
+      ))}
+    </details>
+  );
+}
+
 export function AttributionNotice({
   message,
   unconfigured,
