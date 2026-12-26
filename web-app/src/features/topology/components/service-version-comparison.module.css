@@ -36,6 +36,16 @@
   gap: var(--hb-space-2);
 }
 
+.window a,
+.evidence a {
+  color: color-mix(in srgb, var(--hb-brand-accent) 70%, var(--hb-text-primary));
+}
+
+.window a:hover,
+.evidence a:hover {
+  text-decoration: underline;
+}
+
 .versions,
 .traffic {
   display: grid;

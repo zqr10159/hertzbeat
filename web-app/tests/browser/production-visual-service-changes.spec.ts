@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installBackendContract } from './production-browser-support';
 import { signalBody } from './visual-signal-fixtures';
@@ -176,6 +177,25 @@ const timeline = (page: Page) => page.getByRole('region', { name: 'Change timeli
 const deployments = (page: Page) => page.getByRole('region', { name: 'Deployment history' });
 const compare = (page: Page) => page.getByRole('button', { name: 'Compare versions' });
 const drawer = (page: Page) => page.getByRole('dialog', { name: /Compare versions/u });
+
+for (const theme of ['dark', 'default']) {
+  test('release history and comparison remain accessible in the ' + theme + ' theme', async ({ page }) => {
+    await page.addInitScript(mode => localStorage.setItem('hertzbeat.theme', mode), theme);
+    await installChanges(page);
+    await page.goto(url);
+    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await expect(deployments(page).getByRole('button', { pressed: true })).toHaveText('2.1');
+    await checkAccessibility(page);
+    await compare(page).click();
+    await expect(drawer(page).getByText('Timeout')).toBeVisible();
+    await checkAccessibility(page);
+  });
+}
+
+async function checkAccessibility(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  expect(violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
+}
 
 test('keyboard tab navigation retains the deployment, alert anchor and exact investigation window', async ({
   page

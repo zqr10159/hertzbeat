@@ -24,6 +24,7 @@ import { formatZonedTimeRange, globalTimeRanges, type GlobalTimeRange } from '@/
 import { OperationalPageHeader } from '@/shared/operational-page';
 import { useServiceDetailHeader } from '../controller/use-service-changes';
 import type { ChangeIdentity } from '../model/service-changes';
+import styles from '../components/services-view.module.css';
 
 type Props = { query: ServicesQuery; loading: boolean; identity?: ChangeIdentity | null | undefined };
 export function ServiceDetailHeader({ query, loading, identity }: Props) {
@@ -39,7 +40,11 @@ export function ServiceDetailHeader({ query, loading, identity }: Props) {
       <OperationalPageHeader
         title={<ServiceTitle name={serviceName} namespace={serviceNamespace} environment={environment} />}
         description={
-          window && formatZonedTimeRange(window.from, window.to, { date: true, timeZone: query.timeZone ?? 'UTC' })
+          window && (
+            <span className={styles.window}>
+              {formatZonedTimeRange(window.from, window.to, { date: true, timeZone: query.timeZone ?? 'UTC' })}
+            </span>
+          )
         }
         actions={<RangeControls state={state} loading={loading} />}
       />

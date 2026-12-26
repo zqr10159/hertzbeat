@@ -26,6 +26,30 @@
 .workspace > * {
   min-width: 0;
 }
+.workspace a {
+  color: color-mix(in srgb, var(--hb-brand-accent) 70%, var(--hb-text-primary));
+}
+.workspace a:hover {
+  text-decoration: underline;
+}
+.workspace :global(.ant-tag) {
+  font-size: var(--hb-font-size-secondary);
+}
+.workspace :global(.ant-tag-success) {
+  color: color-mix(in srgb, var(--hb-status-available) 65%, var(--hb-text-primary));
+}
+.workspace :global(.ant-tag-error) {
+  color: color-mix(in srgb, var(--hb-status-unavailable) 65%, var(--hb-text-primary));
+}
+.workspace :global(.ant-tag-warning) {
+  color: color-mix(in srgb, var(--hb-status-degraded) 60%, var(--hb-text-primary));
+}
+.workspace :global(.ant-tag-processing) {
+  color: var(--hb-text-primary);
+}
+.workspace :global(.ant-segmented-item:not(.ant-segmented-item-selected)) {
+  color: var(--hb-text-secondary);
+}
 .heading {
   display: flex;
   justify-content: space-between;
