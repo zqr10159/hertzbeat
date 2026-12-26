@@ -1666,7 +1666,7 @@
         "viewSample": "查看错误样本",
         "release": "当时的发布版本",
         "location": "堆栈文件与行号",
-        "candidateHint": "候选提交是该错误发生前 90 天内最后修改此行的提交。请结合样本和代码变更确认根因。",
+        "candidateHint": "候选提交在错误发生前 90 天内最后修改了此行。旧版可能已有这次修改，请结合版本差异和错误样本核实原因。",
         "copyDeployment": "复制完整部署提交 SHA",
         "copyCandidate": "复制完整候选提交 SHA",
         "copyNearby": "复制提交 {{sha}} 的完整 SHA",

@@ -61,7 +61,11 @@ export function CommitSha({ sha, label, href }: { sha: string; label: string; hr
   return (
     <div className={styles.sha}>
       <CodeLink href={href}>
-        <code dir="ltr">{sha}</code>
+        <code dir="ltr">
+          {sha.slice(0, sha.length / 2)}
+          <wbr />
+          {sha.slice(sha.length / 2)}
+        </code>
       </CodeLink>
       <Button
         type="text"

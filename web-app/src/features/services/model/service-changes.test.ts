@@ -242,15 +242,26 @@ describe('code evidence for incident response', () => {
     expect(compareReleases(tied, releases(tied), selected, settings).baselineVersion).toBeUndefined();
   });
   it('links the deployed line and its last edit only for the selected, confirmed log revision', () => {
-    const row = { release: '2.0', revision: revision.commitSha, commit: 'b'.repeat(40), path: 'src/a b.ts', line: 31 };
+    const row = { release: '2.0', revision: revision.commitSha, commit: 'c'.repeat(40), path: 'src/a b.ts', line: 31 };
     const resolve = (data = live) => compareReleases(data, releases(data), selected, settings).sourceFor;
     const source = resolve();
     expect(source(row)).toEqual({
       repository: repo,
       deployment: repo + '/-/commit/' + row.revision,
       candidate: repo + '/-/commit/' + row.commit,
-      line: repo + '/-/blob/' + row.revision + '/src/a%20b.ts#L31'
+      line: repo + '/-/blob/' + row.revision + '/src/a%20b.ts#L31',
+      comparison: { baseline: '1.0', href: repo + '/-/compare/' + previous.commitSha + '...' + row.revision }
     });
+    for (const data of [
+      { ...live, previous: null },
+      { ...live, previous: { ...previous, commitSha: row.revision } },
+      { ...live, previous: { ...previous, repositoryUrl: repo + '-other' } },
+      { ...live, events: [deployed, { ...previous, eventId: 'other', commitSha: row.commit, time: 220 }] }
+    ]) {
+      const links = resolve(data)(row);
+      expect(links?.candidate).toBe(repo + '/-/commit/' + row.commit);
+      expect(links?.comparison).toBeUndefined();
+    }
     for (const change of [
       { release: 'old' },
       { revision: row.commit },

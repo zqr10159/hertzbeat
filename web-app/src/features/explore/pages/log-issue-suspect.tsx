@@ -104,6 +104,11 @@ function CommitEvidence({
         <SourceDetails evidence={evidence} links={links} timeZone={query.timeZone} />
       </dl>
       <p className={styles.hint}>{t('explore.logIssues.suspect.candidateHint')}</p>
+      {links?.comparison && (
+        <CodeLink href={links.comparison.href}>
+          {t('serviceMap.context.viewGitDiff')} · <bdi>{links.comparison.baseline}</bdi> → <bdi>{evidence.release}</bdi>
+        </CodeLink>
+      )}
       {evidence.nearby.length > 0 && (
         <details className={styles.nearby}>
           <summary>{t('explore.logIssues.suspect.nearby')}</summary>

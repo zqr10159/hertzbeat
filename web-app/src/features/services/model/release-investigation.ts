@@ -93,15 +93,20 @@ export function compareReleases(
   function diff(from: string, to: string) {
     if (revisionFor(from) && revisionFor(to)) return versionDiff(rows, settings, from, to, data.versions);
   }
+  const baselineVersion = data.truncated ? undefined : priorVersion(rows, selected);
   const sourceFor: IssueSourceResolver = evidence => {
     if (!settings || !selected || selected.status !== 'SUCCESS' || selected.version !== evidence.release) return;
     const release = revisionFor(evidence.release);
     if (!release || release.sha !== evidence.revision) return;
     const runtime = data.versions.find(item => item.version === evidence.release);
     if (!runtime?.revisions.some(item => item.commitSha === evidence.revision && item.signals.includes('logs'))) return;
-    return sourceLinks(evidence, release.repository, settings);
+    const links = sourceLinks(evidence, release.repository, settings);
+    if (!links || !baselineVersion) return links;
+    // The last edit to the line may predate both releases. Compare the two deployments.
+    const href = diff(baselineVersion, evidence.release);
+    return href ? { ...links, comparison: { baseline: baselineVersion, href } } : links;
   };
-  return { revisionFor, diff, sourceFor, baselineVersion: data.truncated ? undefined : priorVersion(rows, selected) };
+  return { revisionFor, diff, sourceFor, baselineVersion };
 }
 
 export function selectionMessage(rows: Release[], anchor?: number) {

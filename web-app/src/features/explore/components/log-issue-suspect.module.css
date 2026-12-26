@@ -104,6 +104,12 @@
   justify-content: start;
   gap: var(--hb-space-1);
 }
+.sha a {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--hb-space-1);
+}
 .sha [role='status'] {
   grid-column: 1 / -1;
 }
@@ -120,6 +126,9 @@
   }
   .evidence dt:not(:first-child) {
     margin-block-start: var(--hb-space-2);
+  }
+  .sha code {
+    letter-spacing: -0.02em;
   }
   .sha button {
     min-width: var(--hb-control-height-touch);

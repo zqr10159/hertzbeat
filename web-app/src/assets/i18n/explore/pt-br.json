@@ -1666,7 +1666,7 @@
         "viewSample": "Ver amostra do erro",
         "release": "Versão na ocasião",
         "location": "Arquivo e linha na pilha",
-        "candidateHint": "O candidato foi o último commit a alterar essa linha nos 90 dias anteriores ao erro. Confira a amostra e as alterações no código para confirmar a causa.",
+        "candidateHint": "Este foi o último commit a alterar a linha nos 90 dias anteriores ao erro. A versão anterior já pode incluir essa alteração. Compare as versões e confira a amostra do erro para investigar a causa.",
         "copyDeployment": "Copiar SHA completo do commit implantado",
         "copyCandidate": "Copiar SHA completo do commit candidato",
         "copyNearby": "Copiar SHA completo do commit {{sha}}",

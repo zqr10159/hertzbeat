@@ -1666,7 +1666,7 @@
         "viewSample": "View error sample",
         "release": "Release at that time",
         "location": "Stack file and line",
-        "candidateHint": "This candidate last changed the line in the 90 days before the error. Review the sample and code changes to confirm the cause.",
+        "candidateHint": "This commit last changed the line in the 90 days before the error. The previous release may already include this change. Review the release diff and error sample to check the cause.",
         "copyDeployment": "Copy full deployed commit SHA",
         "copyCandidate": "Copy full candidate commit SHA",
         "copyNearby": "Copy full SHA for commit {{sha}}",

@@ -302,7 +302,9 @@ You can also open **Related evidence → Logs → Error issues**. Check the **Re
 
 **Suspect commit** in the issue details uses the first retained occurrence of the issue, which may predate the selection. To enable line attribution, an administrator must separately provide Git and a trusted, complete local repository of the original application on the HertzBeat server. Confirming a web link does not clone, update or authorize a local repository.
 
-Compare the deployment commit, the file and line in that revision, and the candidate commit that last changed the line. A line can be unchanged between a working and a failing deployment. Check the inputs, configuration and dependencies before assigning a cause. Code links require a confirmed repository, a unique revision corroborated by logs for the selected release, and the same first occurrence in the filtered results. If an earlier occurrence falls outside the filter, inspect that original sample separately.
+Open the file at the deployed revision and check the stack frame against the candidate commit that last changed that line. When **View Git diff** appears beside the candidate, check both version labels. The link compares the previous distinct successful version with the selected deployment. If both already contain the change, check the inputs, configuration and dependencies.
+
+Code links require a confirmed repository, a unique revision corroborated by logs for the selected release, and the same first occurrence in the filtered results. If an earlier occurrence falls outside the filter, inspect that original sample separately.
 
 Run `git --no-lazy-fetch --version` as the HertzBeat service user to check that its Git installation supports local-only history lookup.
 

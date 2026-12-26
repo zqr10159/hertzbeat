@@ -62,7 +62,13 @@ export function deliveryLinks(event: Partial<DeploymentEvent> | undefined, setti
 }
 
 type IssueLocation = { release: string; revision: string; commit: string; path: string; line: number };
-export type IssueSourceLinks = { repository: string; deployment: string; candidate: string; line: string };
+export type IssueSourceLinks = {
+  repository: string;
+  deployment: string;
+  candidate: string;
+  line: string;
+  comparison?: { baseline: string; href: string };
+};
 export type IssueSourceResolver = (location: IssueLocation) => IssueSourceLinks | undefined;
 
 export function sourceLinks(

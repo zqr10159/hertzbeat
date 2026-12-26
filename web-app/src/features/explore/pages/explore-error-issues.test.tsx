@@ -185,7 +185,8 @@ it('uses service-confirmed source links for the matching first occurrence and de
     repository: repo,
     deployment: repo + '/commit/' + evidence.revision,
     candidate: repo + '/commit/' + evidence.commit,
-    line: repo + '/blob/' + evidence.revision + '/src/invoice.ts#L31'
+    line: repo + '/blob/' + evidence.revision + '/src/invoice.ts#L31',
+    comparison: { baseline: '1.9', href: repo + '/compare/previous...' + evidence.revision }
   });
   renderIssues(true, '2.1');
   suspect.mockResolvedValueOnce({ ...evidence, release: '2.1', firstNs: issue.firstNs });
@@ -195,6 +196,9 @@ it('uses service-confirmed source links for the matching first occurrence and de
     'href',
     repo + '/commit/' + evidence.commit
   );
+  const diff = screen.getByRole('link', { name: /serviceMap.context.viewGitDiff.*1\.9.*2\.1/ });
+  expect(diff).toHaveAttribute('href', repo + '/compare/previous...' + evidence.revision);
+  expect(diff).toHaveAttribute('rel', expect.stringContaining('noreferrer'));
   expect(screen.getByRole('link', { name: evidence.revision })).toHaveAttribute(
     'rel',
     expect.stringContaining('noreferrer')
