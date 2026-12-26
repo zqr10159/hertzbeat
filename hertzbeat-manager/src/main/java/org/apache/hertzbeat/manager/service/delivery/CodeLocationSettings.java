@@ -125,7 +125,6 @@ public record CodeLocationSettings(List<Location> locations, List<Pipeline> pipe
             require(item.isObject()
                     && Set.of("id", "provider", "repositoryUrl", "paths").containsAll(item.propertyNames()));
             String provider = text(item.path("provider"));
-            require("github".equals(provider) || "gitlab".equals(provider));
             String repository = CodeLocationLinks.repository(text(item.path("repositoryUrl")), provider);
             String key = key(repository);
             require(repositories.add(key));

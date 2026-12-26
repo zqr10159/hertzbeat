@@ -20,10 +20,13 @@ package org.apache.hertzbeat.manager.service.delivery;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /** Validates operator-supplied link bases and repository-relative patterns without resolving hosts or files. */
 final class CodeLocationLinks {
+    private static final Map<String, String> PUBLIC_HOSTS = Map.of(
+            "github.com", "github", "gitlab.com", "gitlab", "gitea.com", "gitea");
     private static final Pattern URL_SEGMENT = Pattern.compile("[a-zA-Z0-9._~-]+");
     private static final Pattern REPOSITORY_SEGMENT = Pattern.compile("[a-zA-Z0-9_.-]+");
     private static final Pattern PATH_SEGMENT = Pattern.compile("[\\p{L}\\p{N}._*?@+\\[\\]{},!-]+");
@@ -41,10 +44,11 @@ final class CodeLocationLinks {
             }
         }
         String[] segments = path.split("/", -1);
-        boolean github = "github.com".equalsIgnoreCase(uri.getHost());
-        boolean gitlab = "gitlab.com".equalsIgnoreCase(uri.getHost());
-        if (github && "gitlab".equals(provider) || gitlab && "github".equals(provider)
-                || segments.length < 3 || (github || "github".equals(provider)) && segments.length != 3) {
+        String known = PUBLIC_HOSTS.get(uri.getHost().toLowerCase(Locale.ROOT));
+        boolean routed = provider != null && !"git".equals(provider);
+        boolean ownerAndProject = "github".equals(known) || "github".equals(provider) || "gitea".equals(known);
+        if (routed && (!PUBLIC_HOSTS.containsValue(provider) || known != null && !provider.equals(known))
+                || segments.length < 3 || ownerAndProject && segments.length != 3) {
             throw invalid();
         }
         for (int i = 1; i < segments.length; i++) {

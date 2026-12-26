@@ -390,6 +390,35 @@ items:
     method: DELETE
     header: *deliveryAuth
   expect: *deliveryAfterRemoval
+- name: deliveryConfirmIndependentProviders
+  request:
+    api: *deliveryLocations
+    method: PUT
+    header: *deliveryJson
+    body: |
+      {
+        "locations": [
+          {"provider": "git", "repositoryUrl": "https://scm.example.org/team/ops/cart.git", "paths": []},
+          {"provider": "gitea", "repositoryUrl": "https://code.example.org/team/cart", "paths": ["src/**"]}
+        ],
+        "pipelines": [{"id": "release", "url": "https://ci.example.org/shop/cart"}]
+      }
+  expect:
+    bodyFieldsExpect:
+      code: "0"
+      data.locations.#: "2"
+      data.locations.0.provider: git
+      data.locations.0.repositoryUrl: https://scm.example.org/team/ops/cart
+      data.locations.1.provider: gitea
+      data.pipelines.0.id: release
+- name: deliveryRejectUnknownProvider
+  request:
+    api: *deliveryLocations
+    method: PUT
+    header: *deliveryJson
+    body: |
+      {"locations":[{"provider":"auto","repositoryUrl":"https://scm.example.org/team/cart","paths":[]}],"pipelines":[]}
+  expect: *deliveryInvalidSettings
 - name: deliveryReadService
   request:
     api: /api/entities/{{.deliveryCreateService.data | int64}}

@@ -74,6 +74,22 @@ class CodeLocationSettingsTest {
     }
 
     @Test
+    void keepsSourceRoutingIndependentOfTheSystemRunningThePipeline() {
+        var request = JSON.readTree("""
+                {"locations":[
+                    {"provider":"git","repositoryUrl":"https://scm.example.org/org/team/product.git","paths":[]},
+                    {"provider":"gitea","repositoryUrl":"https://code.example.org/team/product","paths":["src/**"]}],
+                 "pipelines":[{"id":"ship","url":"https://ci.example.org/job/ship"}]}
+                """);
+        var saved = CodeLocationSettings.read("shipping", 8, CodeLocationSettings.replace(null, request));
+        assertThat(saved.locations()).extracting(CodeLocationSettings.Location::provider).containsExactly("git", "gitea");
+        assertThat(saved.locations().getFirst().repositoryUrl()).isEqualTo("https://scm.example.org/org/team/product");
+        assertThat(saved.pipelines()).containsExactly(new CodeLocationSettings.Pipeline("ship", "https://ci.example.org/job/ship"));
+        rejects(List.of(Map.of("provider", "gitea", "repositoryUrl", REPOSITORY, "paths", List.of())), List.of());
+        rejects(List.of(Map.of("provider", "git", "repositoryUrl", "https://source.example.org/org/../app", "paths", List.of())), List.of());
+    }
+
+    @Test
     void scopesRevisionsToTheWorkspaceAndEntityAndHashesOnlyNormalizedConfirmations() {
         var stored = CodeLocationSettings.replace(null, REQUEST);
         var revision = CodeLocationSettings.read("team-a", 15, stored).revision();
