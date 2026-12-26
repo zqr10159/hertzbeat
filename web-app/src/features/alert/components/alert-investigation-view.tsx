@@ -35,6 +35,7 @@ type LogRecord = ReadyState['snapshot']['logs']['records'][number];
 export function AlertInvestigationView({
   state,
   onBack,
+  onOpenChanges,
   onOpenMetric,
   onOpenLog,
   onOpenTrace,
@@ -42,6 +43,7 @@ export function AlertInvestigationView({
 }: {
   state: ReadyState;
   onBack: () => void;
+  onOpenChanges?: (() => void) | undefined;
   onOpenMetric?: (() => void) | undefined;
   onOpenLog: (record: LogRecord) => void;
   onOpenTrace: (trace: AlertInvestigationTraceSummary) => void;
@@ -55,7 +57,12 @@ export function AlertInvestigationView({
   };
   return (
     <main className={styles.workspace} data-alert-investigation="true" aria-label={t('alertInvestigation.title')}>
-      <AlertInvestigationHeader route={state.route} snapshot={state.snapshot} onBack={onBack} />
+      <AlertInvestigationHeader
+        route={state.route}
+        snapshot={state.snapshot}
+        onBack={onBack}
+        onOpenChanges={onOpenChanges}
+      />
       <InvestigationAvailability
         ariaLabel={t('alertInvestigation.availability')}
         stateLabels={stateLabels}

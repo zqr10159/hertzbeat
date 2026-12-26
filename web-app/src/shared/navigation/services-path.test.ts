@@ -85,3 +85,115 @@ it('keeps the directory usable when a deployment link has a blank service name',
     buildServicesPath(parsed)
   );
 });
+
+describe('service change links', () => {
+  const window = { start: 1000, end: 61000, timeZone: 'Asia/Seoul' };
+  const observation = { observed: true, serviceName: 'checkout / v2', environment: 'prod' };
+  const changes = { ...window, section: 'changes', anchor: 1000 } as const;
+  const read = (path: string) => parseServicesQuery(new URL(path, 'https://hertzbeat.local').searchParams);
+
+  it.each([
+    observation,
+    { entityId: '9223372036854775807', serviceName: 'checkout', serviceNamespace: 'shop' },
+    { monitorId: '42', resolve: true }
+  ])('admits direct entry and canonical returns for %o', identity => {
+    const query = { ...changes, ...identity };
+    const path = buildServicesPath(query);
+    expect(read(path)).toEqual(query);
+    expect(canonicalServicesReturnPath(path)).toBe(path);
+  });
+
+  it('keeps the original alert anchor when visiting the overview and reopening changes', () => {
+    const query = { ...changes, ...observation, anchor: 4000 };
+    const overview = read(buildServicesPath({ ...query, section: undefined }));
+    expect(overview.section).toBeUndefined();
+    expect(read(buildServicesPath({ ...overview, section: 'changes' }))).toEqual(query);
+  });
+
+  it.each([{ monitorId: '7' }, { entityId: '24' }])(
+    'round-trips only a valid metric on the %o changes tab',
+    selector => {
+      const base = { ...changes, ...selector, insightSource: 'infrastructure' } as const;
+      const query = { ...base, runtimeMetric: 'jvm_memory_used_bytes' };
+      const path = buildServicesPath(query);
+      expect(read(path)).toEqual(query);
+      expect(canonicalServicesReturnPath(path)).toBe(path);
+      expect(read(path + '&runtimeMetric=other')).toEqual(base);
+      expect(read(buildServicesPath({ ...query, runtimeMetric: 'sum(foo)' }))).toEqual(base);
+      expect(read(buildServicesPath({ ...query, section: undefined })).runtimeMetric).toBeUndefined();
+    }
+  );
+
+  it.each([
+    JSON.stringify(['ci/main', 'build#7?x=a&b=+%']),
+    JSON.stringify(['otlp', 45000, 'log/1+#', 0]),
+    JSON.stringify(['otlp', 45000, null, 3]),
+    JSON.stringify(['ci', 'e'.repeat(1015)]),
+    JSON.stringify(['ci', '\u754c'.repeat(1015)])
+  ])('encodes a selected deployment exactly once', deploymentEvent => {
+    const query = { ...changes, ...observation, deploymentEvent };
+    const path = buildServicesPath(query);
+    expect(new URL(path, 'https://hertzbeat.local').searchParams.get('deploymentEvent')).toBe(deploymentEvent);
+    expect(read(path)).toEqual(query);
+    expect(canonicalServicesReturnPath(path)).toBe(path);
+  });
+
+  it('retains the existing return URL limit for fields outside the event selector', () => {
+    const query = { ...changes, ...observation, search: 'a'.repeat(8192) };
+    expect(canonicalServicesReturnPath(buildServicesPath(query))).toBeUndefined();
+    const deploymentEvent = JSON.stringify(['ci', 'e'.repeat(1015)]);
+    expect(canonicalServicesReturnPath(buildServicesPath({ ...query, deploymentEvent }))).toBeUndefined();
+  });
+
+  it.each([
+    'serviceName=unscoped',
+    'observed=true&serviceName=+',
+    'observed=true&serviceName=' + 'a'.repeat(129),
+    'entityId=7&serviceNamespace=bad%00value',
+    'entityId=7&environment=+',
+    'entityId=0',
+    'monitorId=9223372036854775808',
+    'monitorId=1&monitorId=2',
+    'monitorId=7&entityId=1',
+    'monitorId=7&serviceName=checkout&observed=true',
+    'monitorId=7&environment=prod',
+    'monitorId=7&resolve=unrecognized',
+    'observed=true&serviceName=a&serviceName=b',
+    'entityId=7&environment=prod&environment=dev',
+    'monitorId=7&section=changes',
+    'monitorId=7&resolve=true&resolve=false'
+  ])('rejects invalid or ambiguous change scope %s', identity => {
+    const params = new URLSearchParams('section=changes&start=1000&end=61000&timeZone=UTC&' + identity);
+    expect(parseServicesQuery(params).section).toBeUndefined();
+    expect(canonicalServicesReturnPath('/observability/services?' + params.toString())).toBeUndefined();
+  });
+
+  it.each(['999', '61000', '1e4', '1000&anchor=2000'])('drops invalid anchors %s', anchor => {
+    const path = buildServicesPath({ ...window, ...observation, section: 'changes' }) + '&anchor=' + anchor;
+    expect(read(path).anchor).toBeUndefined();
+    expect(canonicalServicesReturnPath(path)).toBeUndefined();
+  });
+
+  it('drops orphaned, duplicate and oversized event selectors', () => {
+    const event = JSON.stringify(['ci', '123']);
+    const base = buildServicesPath({ ...changes, ...observation, deploymentEvent: event });
+    expect(read(base + '&deploymentEvent=other').deploymentEvent).toBeUndefined();
+    expect(
+      read(buildServicesPath({ ...observation, ...window, deploymentEvent: event })).deploymentEvent
+    ).toBeUndefined();
+    const oversized = JSON.stringify(['ci', 'e'.repeat(1016)]);
+    expect(
+      read(buildServicesPath({ ...changes, ...observation, deploymentEvent: oversized })).deploymentEvent
+    ).toBeUndefined();
+    expect(buildServicesPath({ ...changes, resolve: true, deploymentEvent: event })).toBe(buildServicesPath(window));
+  });
+
+  it.each(['//other.example', '["ci"]', '["otlp",1000,"id",-1]', '{"href":"/alerts"}'])(
+    'rejects malformed event selection %s',
+    value => {
+      const path = buildServicesPath({ ...changes, ...observation }) + '&deploymentEvent=' + encodeURIComponent(value);
+      expect(read(path).deploymentEvent).toBeUndefined();
+      expect(canonicalServicesReturnPath(path)).toBeUndefined();
+    }
+  );
+});

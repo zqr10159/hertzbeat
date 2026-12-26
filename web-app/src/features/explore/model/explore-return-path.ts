@@ -17,6 +17,22 @@ import { parseLogAnalysis, validLogAnalysis } from '@/platform/perses';
  */
 
 import { safeTopologyContext } from '@/features/topology/navigation';
+import { canonicalServicesReturnPath } from '@/shared/navigation/services-path';
+
+// A deployment key is encoded once for Services and a second time inside Explore.
+// Keep the original list budget for everything outside that validated key.
+const listLimit = 8192;
+function withinListLimit(value: string, params: URLSearchParams) {
+  if (value.length <= listLimit) return true;
+  const path = canonicalServicesReturnPath(params.get('servicesReturnTo'));
+  if (!path) return false;
+  const service = new URL(path, 'https://hertzbeat.local');
+  if (!service.searchParams.has('deploymentEvent')) return false;
+  service.searchParams.delete('deploymentEvent');
+  const reduced = new URLSearchParams(params);
+  reduced.set('servicesReturnTo', service.pathname + service.search);
+  return ('/explore?' + reduced.toString()).length <= listLimit;
+}
 
 export function canonicalExploreReturnPath(
   value: string | null | undefined,
@@ -24,14 +40,20 @@ export function canonicalExploreReturnPath(
 ): string | undefined {
   const topology = safeTopologyContext(value);
   if (topology) return topology;
-  if (!value || value.length > 8192 || !value.startsWith('/explore?') || /[#\\\r\n]/u.test(value)) return undefined;
+  if (!value || value.length > listLimit + 16_384 || !value.startsWith('/explore?') || /[#\\\r\n]/u.test(value))
+    return undefined;
   const params = new URLSearchParams(value.slice('/explore?'.length));
-  const signal = params.get('signal');
-  if (signal === 'metrics' ? !validMetricReturn(params) : !['logs', 'traces'].includes(signal ?? '')) return undefined;
+  if (!withinListLimit(value, params)) return undefined;
+  if (!validListSignal(params)) return undefined;
   if (!isListReturnParams(params)) return undefined;
   if (!validReturnIdentities(params)) return undefined;
   const canonical = canonicalize(params);
   return canonical === value ? canonical : undefined;
+}
+
+function validListSignal(params: URLSearchParams) {
+  const signal = params.get('signal');
+  return signal === 'metrics' ? validMetricReturn(params) : signal === 'logs' || signal === 'traces';
 }
 
 function validMetricReturn(params: URLSearchParams) {

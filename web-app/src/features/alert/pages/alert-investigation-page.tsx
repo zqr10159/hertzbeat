@@ -20,10 +20,13 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { OperationalPage } from '@/shared/operational-page';
+import { serviceEntryState } from '@/shared/navigation/service-visit';
+import { useServiceOwner } from '@/shared/navigation/use-catalog-location';
 
 import { AlertInvestigationView } from '../components/alert-investigation-view';
 import { useAlertInvestigationController } from '../controller/use-alert-investigation-controller';
 import {
+  buildAlertChangesLink,
   buildAlertInvestigationLogPath,
   buildAlertInvestigationMetricPath,
   buildAlertInvestigationTopologyPath,
@@ -35,17 +38,27 @@ export function AlertInvestigationPage() {
   const { alertId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
+  const owner = useServiceOwner();
   const route = readAlertInvestigationRoute(alertId, searchParams);
   const controller = useAlertInvestigationController(route);
   const { state } = controller;
   if (state.kind !== 'ready') return <AlertInvestigationPageState state={state.kind} retry={controller.refetch} />;
   const metricPath = buildAlertInvestigationMetricPath(state.route, state.snapshot);
   const topologyPath = buildAlertInvestigationTopologyPath(state.route, state.snapshot);
+  const changes = buildAlertChangesLink(state.route, state.snapshot);
   return (
     <OperationalPage mode="workspace">
       <AlertInvestigationView
         state={state}
         onBack={() => void navigate(state.route.returnTo)}
+        onOpenChanges={
+          changes
+            ? () =>
+                void navigate(changes.path, {
+                  state: serviceEntryState(changes.path, changes.state, owner)
+                })
+            : undefined
+        }
         onOpenMetric={metricPath ? () => void navigate(metricPath) : undefined}
         onOpenLog={record =>
           navigateRequired(buildAlertInvestigationLogPath(state.route, state.snapshot, record), navigate)

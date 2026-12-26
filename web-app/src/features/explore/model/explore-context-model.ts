@@ -47,6 +47,9 @@ export function mergeExploreContextChanges(context: QueryContext, changes: Explo
   ) as Partial<QueryContext>;
   const next = mergeQueryContext(context, patch);
   if (queryContextScopeKey(next) === queryContextScopeKey(context)) return changes;
+  const changedService = exploreContextFields.some(
+    field => field !== 'endpoint' && field !== 'instance' && next[field] !== context[field]
+  );
   return {
     traceId: undefined,
     traceSearchId: undefined,
@@ -54,6 +57,7 @@ export function mergeExploreContextChanges(context: QueryContext, changes: Explo
     operationName: undefined,
     pageIndex: undefined,
     ...changes,
+    ...(changedService && { servicesReturnTo: undefined }),
     entityId: next.entityId,
     monitorId: next.monitorId,
     intakeProfileId: next.intakeProfileId,

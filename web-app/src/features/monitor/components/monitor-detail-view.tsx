@@ -90,6 +90,7 @@ function MonitorReadyDetailView({
           <>
             <MonitorHelpLink />
             <Button onClick={actions.back}>{t('common.back')}</Button>
+            {actions.openChanges && <Button onClick={actions.openChanges}>{t('services.openChanges')}</Button>}
             <Button onClick={() => setConfigurationOpen(true)}>{t('monitor.metadata.viewConfiguration')}</Button>
             {state.canEdit ? (
               <Button type="primary" onClick={actions.edit}>

@@ -1,0 +1,138 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+.body,
+.section,
+.field,
+.value {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.body {
+  gap: var(--hb-space-4);
+  container-type: inline-size;
+}
+
+.section {
+  gap: var(--hb-space-2);
+}
+
+.section + .section {
+  padding-block-start: var(--hb-space-4);
+  border-block-start: 1px solid var(--hb-border-subtle);
+}
+
+.body :is(h3, p, dl, dd, ul) {
+  margin: 0;
+}
+
+.body h3 {
+  font-size: var(--hb-section-title-size);
+  font-weight: var(--hb-font-weight-strong);
+}
+
+.identity {
+  display: grid;
+  grid-template-columns: minmax(0, 30%) minmax(0, 1fr);
+  gap: var(--hb-space-1) var(--hb-space-3);
+}
+
+.identity dt,
+.hint {
+  color: var(--hb-text-secondary);
+}
+
+.hint {
+  font-size: var(--hb-font-size-secondary);
+  line-height: var(--hb-line-height-secondary);
+}
+
+.list,
+.monitors {
+  padding: 0;
+  list-style: none;
+}
+
+.monitors {
+  max-height: 8rem;
+  overflow: auto;
+}
+
+.list > li,
+.heading,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hb-space-2);
+}
+
+.list > li,
+.heading {
+  justify-content: space-between;
+}
+
+.list > li + li {
+  border-block-start: 1px solid var(--hb-border-subtle);
+  padding-block-start: var(--hb-space-2);
+  margin-block-start: var(--hb-space-2);
+}
+
+.value {
+  flex: 1 1 15rem;
+}
+
+.field {
+  gap: var(--hb-space-1);
+}
+
+.actions {
+  justify-content: flex-end;
+}
+
+.code {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+  padding: var(--hb-space-2);
+  background: var(--hb-bg-canvas);
+  border: 1px solid var(--hb-border-subtle);
+  border-radius: var(--hb-radius-control);
+  color: var(--hb-text-primary);
+  font-family: var(--hb-font-family-mono);
+  font-size: var(--hb-font-size-secondary);
+  line-height: var(--hb-line-height-secondary);
+}
+
+@container (max-width: 350px) {
+  .identity {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .identity dt {
+    font-size: var(--hb-font-size-secondary);
+  }
+
+  .body :global(.ant-btn) {
+    white-space: normal;
+    height: auto;
+    max-width: 100%;
+  }
+}

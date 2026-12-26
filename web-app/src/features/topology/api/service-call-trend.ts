@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { apiMessageGet } from '@/core/http/api-message';
 import type { ExactTimeWindow } from '@/shared/query-context';
 import { peerBasis, type TopologyNode } from '../model/topology-contract';
+import { serviceObservationScope, type ServiceObservationScope } from '../model/service-trend';
 
 import { callMeasurementsSchema } from './topology-schema';
 
@@ -30,19 +31,25 @@ const bucket = z.object({
   measurements: callMeasurementsSchema.nullish()
 });
 
+export function serviceObservationParams({
+  window,
+  serviceName,
+  serviceNamespace,
+  environment
+}: ServiceObservationScope) {
+  const params = new URLSearchParams({ start: String(window.from), end: String(window.to), serviceName });
+  if (serviceNamespace) params.set('serviceNamespace', serviceNamespace);
+  if (environment) params.set('environment', environment);
+  return params;
+}
+
 export function serviceTrendParams(
   window: ExactTimeWindow,
   source: TopologyNode,
   target?: TopologyNode,
   hideInternal?: boolean
 ) {
-  const params = new URLSearchParams({
-    start: String(window.from),
-    end: String(window.to),
-    serviceName: source.observation?.name ?? source.entityName
-  });
-  if (source.namespace) params.set('serviceNamespace', source.namespace);
-  if (source.environment) params.set('environment', source.environment);
+  const params = serviceObservationParams(serviceObservationScope({ window, source }));
   if (target) {
     params.set('targetName', target.observation?.name ?? target.entityName);
     if (target.namespace) params.set('targetNamespace', target.namespace);

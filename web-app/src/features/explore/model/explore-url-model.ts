@@ -32,6 +32,7 @@ import { readTelemetrySource } from './explore-source';
 import { appendSignalParams } from './explore-url-append';
 import { migrateVisibleLegacyLogFilters } from './explore-log-search-migration';
 import { canonicalServicesReturnPath } from '@/shared/navigation/services-path';
+import { exploreServicePath } from '@/shared/navigation/service-return-state';
 import { applicationRoutePaths } from '@/shared/navigation/app-paths';
 import { normalizeSavedQueryKey } from '@/shared/navigation/signal-route-paths';
 import { canonicalSignalDashboardPath } from '@/shared/navigation/signal-dashboard-paths';
@@ -58,7 +59,7 @@ export function parseExploreQuery(params: URLSearchParams): ExploreQuery {
   return normalizeExploreQuery({
     savedView: normalizeSavedQueryKey(params.get('savedView')),
     returnTo: normalizeExploreReturnTo(params.get('returnTo')),
-    servicesReturnTo: canonicalServicesReturnPath(params.get('servicesReturnTo')),
+    servicesReturnTo: exploreServicePath(params),
     dashboardReturnTo: canonicalSignalDashboardPath(params.get('dashboardReturnTo')),
     signal: readSignal(params.get('signal')),
     timeRange: readTimeRange(aliasedValue(params, 'timeRange', 'range')),

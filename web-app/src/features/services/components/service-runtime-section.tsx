@@ -42,12 +42,13 @@ export function ServiceRuntimeSection({
 }: ServiceRuntimeSlot & { query: RuntimeQuery; source: ServicesQuery }) {
   const { t } = useTranslation();
   const [selected, select] = useState(source.runtimeMetric);
-  const [open, setOpen] = useState(Boolean(source.runtimeMetric));
+  const changes = source.section === 'changes';
+  const [open, setOpen] = useState(changes || Boolean(source.runtimeMetric));
   const revision = useSharedTimeOptional()?.refreshRevision ?? 0;
   if (!RuntimeMetrics) return null;
   return (
     <details className={styles.evidenceSection} open={open} onToggle={event => setOpen(event.currentTarget.open)}>
-      <summary>{t('services.runtime.title')}</summary>
+      <summary>{t(changes ? 'services.changes.serviceMetrics' : 'services.runtime.title')}</summary>
       {open && (
         <Suspense fallback={<p role="status">{t('services.state.loading')}</p>}>
           <RuntimeMetrics query={query} source={source} selected={selected} select={select} revision={revision} />

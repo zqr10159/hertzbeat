@@ -18,9 +18,58 @@
 import { useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { z } from 'zod';
-import { entityRoutePaths } from './app-paths';
+import { useSession } from '@/core/auth/session-context';
+import { applicationRoutePaths, buildMonitorDetailPath, entityRoutePaths } from './app-paths';
+import {
+  canonicalServicesReturnPath,
+  parseServicesQuery,
+  servicesExactWindow,
+  type ServicesQuery
+} from './services-path';
+
+const investigation = z.object({
+  start: z.number().int().positive(),
+  end: z.number().int().positive(),
+  timeZone: z.string(),
+  returnTo: z.string().max(8192)
+});
+const serviceInvestigation = z
+  .discriminatedUnion('kind', [
+    investigation.extend({ kind: z.literal('alert'), alertId: z.number().int().positive() }),
+    investigation.extend({
+      kind: z.literal('monitor'),
+      monitorId: z.number().int().positive(),
+      metric: z.string().max(1024),
+      history: z.string().max(4),
+      refresh: z.number().int().nonnegative()
+    })
+  ])
+  .refine(({ start, end, timeZone }) => !!servicesExactWindow({ start, end, timeZone }));
+
+export type ServiceInvestigationOrigin = z.infer<typeof serviceInvestigation>;
+
+export function monitorInvestigationPath(origin: Extract<ServiceInvestigationOrigin, { kind: 'monitor' }>) {
+  const params = new URLSearchParams({
+    history: origin.history,
+    refresh: String(origin.refresh),
+    returnTo: origin.returnTo
+  });
+  if (origin.metric) params.set('metric', origin.metric);
+  return buildMonitorDetailPath(origin.monitorId) + '?' + params.toString();
+}
 
 export const catalogStateSchema = z.object({
+  serviceVisit: z
+    .object({
+      owner: z.string().max(2048),
+      scope: z.string().max(8192),
+      changes: z
+        .string()
+        .refine(path => !!canonicalServicesReturnPath(path))
+        .optional()
+    })
+    .optional(),
+  serviceInvestigation: serviceInvestigation.optional().catch(undefined),
   serviceMapSearch: z
     .string()
     .max(8192)
@@ -38,8 +87,39 @@ export const catalogStateSchema = z.object({
     .catch(undefined)
 });
 
+export type CatalogState = z.infer<typeof catalogStateSchema>;
+
+export function serviceVisitScope(query: ServicesQuery) {
+  return JSON.stringify([
+    query.entityId,
+    query.monitorId,
+    query.serviceName,
+    query.serviceNamespace,
+    query.environment,
+    query.instance,
+    query.observed,
+    query.start,
+    query.end,
+    query.timeZone ?? 'UTC',
+    query.anchor
+  ]);
+}
+
+export function useServiceOwner() {
+  const { session } = useSession();
+  return JSON.stringify([session?.workspaceId, session?.username]);
+}
+
 export function useCatalogLocation() {
   const location = useLocation();
-  const state = useMemo(() => catalogStateSchema.safeParse(location.state).data, [location.state]);
-  return { ...location, state };
+  const owner = useServiceOwner();
+  const state = useMemo(() => {
+    const parsed = catalogStateSchema.safeParse(location.state).data;
+    const visit = parsed?.serviceVisit;
+    if (!visit) return parsed;
+    if (owner !== visit.owner || location.pathname !== applicationRoutePaths.services) return;
+    const query = parseServicesQuery(new URLSearchParams(location.search));
+    return serviceVisitScope(query) === visit.scope ? parsed : undefined;
+  }, [location.pathname, location.search, location.state, owner]);
+  return { ...location, state, owner };
 }

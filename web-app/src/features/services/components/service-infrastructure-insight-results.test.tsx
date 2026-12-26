@@ -50,7 +50,7 @@ const data: ServiceInfrastructureInsights = {
     }
   ]
 };
-const path = '/explore/metrics?start=1000&end=2000&sample=canary';
+const path = '/explore?signal=metrics&timeRange=last-30m&query=canary&start=1000&end=2000&timeZone=UTC';
 const samplePath = vi.fn(() => path);
 const view = (value: ServiceInfrastructureInsights, timeZone = 'UTC') => (
   <MemoryRouter>

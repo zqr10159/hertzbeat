@@ -17,3 +17,4 @@
 
 export { TopologyPage } from './pages/topology-page';
 export { EmbeddedServiceMap } from './pages/embedded-service-map';
+export { ServiceVersionCompareAction } from './pages/service-version-compare-action';

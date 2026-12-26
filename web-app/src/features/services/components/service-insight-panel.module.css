@@ -55,6 +55,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.results .match {
+  background: var(--hb-bg-selected);
+  box-shadow: inset 3px 0 var(--hb-brand-accent);
+  padding-inline: var(--hb-space-3);
+}
 .populations dt {
   color: var(--hb-text-secondary);
 }

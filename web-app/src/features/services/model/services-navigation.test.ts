@@ -16,7 +16,14 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { serviceReturnState } from '@/shared/navigation/service-return-state';
+import {
+  exploreServiceState,
+  serviceEvidenceTarget,
+  serviceReturnState
+} from '@/shared/navigation/service-return-state';
+import { serviceEntryState, servicePathQuery, serviceSectionTarget } from '@/shared/navigation/service-visit';
+import { changesParams } from '../api/service-changes';
+import { catalogStateSchema } from '@/shared/navigation/use-catalog-location';
 import { appRouteCatalog } from '@/app/route-registry';
 import { buildServicesPath, parseServicesQuery, canonicalServicesReturnPath } from '@/shared/navigation/services-path';
 import {
@@ -181,6 +188,17 @@ describe('service endpoint navigation', () => {
     timeZone: source.timeZone
   };
 
+  it('keeps frontend activity filters and origin even when the sample omits a service name', () => {
+    const entry = { ...observed, frontendActivity: { journey: 'cart', view: '/checkout' } };
+    const serviceMapSearch = '?sourceKind=otlp-trace-call&nodeId=checkout';
+    const evidence = serviceEvidenceTarget(buildResourceSamplePath(entry, sample)!, entry, {
+      owner: 'team',
+      state: { serviceMapSearch }
+    })!;
+    const path = buildServicesPath(entry);
+    expect(exploreServiceState(evidence.to, path, evidence.state, 'team')).toMatchObject({ serviceMapSearch });
+  });
+
   it.each(['serviceNamespace', 'environment'] as const)(
     'opens the deployment directory for a ranking across %s',
     key => {
@@ -305,6 +323,38 @@ describe('services investigation navigation', () => {
     expect(exploreHandoffState(back)).toBe('scoped');
     expect(back.servicesReturnTo).toBe(buildServicesPath(source));
   });
+  it('keeps a full 1024-character Unicode deployment key through a focused Explore result and back', () => {
+    const deploymentEvent = JSON.stringify(['ci', '\u6d4b'.repeat(1024 - JSON.stringify(['ci', '']).length)]);
+    const selected = { ...source, section: 'changes', deploymentEvent } as const;
+    const list = parseExploreQuery(
+      new URL(buildServiceSignalPath(selected, 'logs'), 'https://hertzbeat.local').searchParams
+    );
+    const detail = buildLogInvestigationPath(
+      list,
+      {
+        logRecordUid: 'local-log-1',
+        timeUnixNano: String(BigInt(source.start) * 1000000n)
+      },
+      { from: source.start, to: source.end },
+      source.timeZone
+    );
+    const focused = parseExploreQuery(new URL(detail, 'https://hertzbeat.local').searchParams);
+    expect(focused.servicesReturnTo).toBe(buildServicesPath(selected));
+    expect(focused.returnTo).toBe(buildExplorePath(list));
+  });
+  it('does not widen the Explore list limit for a long search alongside a short deployment key', () => {
+    const selected = { ...source, section: 'changes', deploymentEvent: '["ci","7"]' } as const;
+    const list = parseExploreQuery(
+      new URL(buildServiceSignalPath(selected, 'logs'), 'https://hertzbeat.local').searchParams
+    );
+    const detail = buildLogInvestigationPath(
+      { ...list, query: 'a'.repeat(8192) },
+      { logRecordUid: 'log-1', timeUnixNano: String(BigInt(source.start) * 1000000n) },
+      { from: source.start, to: source.end },
+      source.timeZone
+    );
+    expect(new URL(detail, 'https://hertzbeat.local').searchParams.has('returnTo')).toBe(false);
+  });
   it('allows unresolved scoped telemetry without requiring a catalog entity', () => {
     const query = parseExploreQuery(
       new URL(buildServiceSignalPath({ ...source, entityId: undefined }, 'traces'), 'https://hertzbeat.local')
@@ -344,4 +394,153 @@ it('returns from observed endpoint tabs to the filtered catalog, originating ran
     source.end +
     '&timeZone=UTC';
   expect(observedServiceOrigin(source, { serviceMapSearch })?.path).toContain('sourceKind=otlp-trace-call');
+});
+
+describe('change investigation returns', () => {
+  const window = { start: source.start, end: source.end, timeZone: 'Asia/Seoul' };
+  const query = {
+    ...window,
+    section: 'changes',
+    observed: true,
+    serviceName: 'checkout',
+    anchor: source.start + 1
+  } as const;
+  const alert = { ...window, kind: 'alert', alertId: 11, returnTo: '/alerts?status=firing&pageIndex=3&token=drop' };
+
+  const monitor = {
+    ...window,
+    start: window.end - 3600000,
+    kind: 'monitor',
+    monitorId: 7,
+    history: '1h',
+    refresh: 0,
+    metric: 'http.status',
+    returnTo: '/monitors?app=website'
+  };
+  const map =
+    '?sourceKind=otlp-trace-call&nodeId=checkout&depth=1&' +
+    new URLSearchParams({ start: String(window.start), end: String(window.end), timeZone: window.timeZone }).toString();
+  it.each([
+    { selector: { monitorId: '7', resolve: true }, catalog: { serviceInvestigation: monitor }, route: '/monitors/7' },
+    {
+      selector: { entityId: '42', resolve: true },
+      catalog: { serviceInvestigation: alert },
+      route: '/alerts/11/investigate'
+    },
+    { selector: { observed: true, serviceName: 'checkout' }, catalog: { serviceMapSearch: map }, route: '/topology' }
+  ])(
+    'restores $route through overview, changes, Explore, log detail and the results list',
+    ({ selector, catalog, route }) => {
+      const owner = 'team';
+      const entry = {
+        ...window,
+        ...selector,
+        anchor: query.anchor,
+        deploymentEvent: '["ci","7"]',
+        section: 'changes'
+      } as const;
+      const entryPath = buildServicesPath(entry);
+      const state = serviceEntryState(entryPath, catalogStateSchema.parse(catalog), owner);
+      const overview = {
+        ...('entityId' in selector ? entry : query),
+        section: undefined,
+        resolve: undefined,
+        deploymentEvent: undefined
+      };
+      const first = serviceSectionTarget(entry, overview, { owner, state });
+      const current = servicePathQuery(first.path)!;
+      const changes = serviceSectionTarget(current, { ...current, section: 'changes' }, { owner, state: first.state });
+      expect(changes.path).toBe(entryPath);
+      const exact = { ...query, deploymentEvent: entry.deploymentEvent };
+      const evidence = serviceEvidenceTarget(buildServiceSignalPath(exact, 'logs'), entry, {
+        state: changes.state,
+        owner
+      })!;
+      const list = parseExploreQuery(new URL(evidence.to, 'https://hertzbeat.local').searchParams);
+      expect(list.servicesReturnTo).toBe(entryPath);
+      const detail = buildLogInvestigationPath(
+        list,
+        { logRecordUid: 'log-1', timeUnixNano: String(BigInt(window.start) * 1000000n) },
+        { from: window.start, to: window.end },
+        window.timeZone
+      );
+      const detailState = exploreServiceState(evidence.to, detail, evidence.state, owner);
+      const back = parseExploreQuery(new URL(detail, 'https://hertzbeat.local').searchParams).returnTo!;
+      const listState = exploreServiceState(detail, back, detailState, owner);
+      const returned = exploreServiceState(back, entryPath, listState, owner);
+      const restored = servicePathQuery(entryPath)!;
+      const origin = observedServiceOrigin(restored, catalogStateSchema.parse(returned))!;
+      const url = new URL(origin.path, 'https://hertzbeat.local');
+      expect(url.pathname).toBe(route);
+      if (route === '/topology') expect(url.searchParams.get('nodeId')).toBe('checkout');
+      if ('monitorId' in selector) {
+        expect(origin.state?.serviceInvestigation).toEqual(monitor);
+        expect(Object.fromEntries(new URLSearchParams(changesParams(restored)))).toEqual({
+          monitorId: '7',
+          resolve: 'true',
+          start: String(window.start),
+          end: String(window.end)
+        });
+      }
+    }
+  );
+
+  it('restores a non-centred alert window and public list filters through Explore', () => {
+    const selected = { ...query, deploymentEvent: JSON.stringify(['ci', 'deploy/7']) };
+    const path = buildServiceSignalPath(selected, 'logs');
+    const explore = parseExploreQuery(new URL(path, 'https://hertzbeat.local').searchParams);
+    expect(explore.servicesReturnTo).toBe(buildServicesPath(selected));
+    const back = explore.servicesReturnTo!;
+    const catalog = { serviceInvestigation: alert, private: 'drop' };
+    const state = serviceReturnState(back, { serviceMapReturn: { path: back, catalog, endpointFlow: {} } });
+    const returned = parseServicesQuery(new URL(back, 'https://hertzbeat.local').searchParams);
+    expect(returned).toEqual(selected);
+    const origin = observedServiceOrigin(returned, state);
+    expect(origin?.label).toBe('alertInvestigation.title');
+    const route = new URL(origin!.path, 'https://hertzbeat.local');
+    expect(route.pathname).toBe('/alerts/11/investigate');
+    expect(Object.fromEntries(route.searchParams)).toEqual({
+      start: String(window.start),
+      end: String(window.end),
+      timeZone: window.timeZone,
+      returnTo: '/alerts?status=firing&pageIndex=3'
+    });
+  });
+
+  it('keeps a monitor return scoped to the original frozen investigation after a candidate and range change', () => {
+    const monitor = {
+      ...window,
+      start: window.end - 3600000,
+      kind: 'monitor',
+      monitorId: 7,
+      history: '1h',
+      refresh: 0,
+      metric: 'http.status',
+      returnTo: '/monitors?app=website&pageIndex=2&password=drop'
+    };
+    const state = catalogStateSchema.parse({ serviceInvestigation: monitor });
+    const origin = observedServiceOrigin(query, state);
+    expect(origin?.label).toBe('monitor.detail');
+    const route = new URL(origin!.path, 'https://hertzbeat.local');
+    expect(route.pathname).toBe('/monitors/7');
+    expect(Object.fromEntries(route.searchParams)).toEqual({
+      metric: 'http.status',
+      history: '1h',
+      refresh: '0',
+      returnTo: '/monitors?app=website&pageIndex=2'
+    });
+    expect(origin?.state).toMatchObject({
+      serviceInvestigation: { monitorId: 7, start: monitor.start, end: monitor.end, timeZone: monitor.timeZone }
+    });
+    expect(JSON.stringify(origin)).not.toContain('drop');
+    expect(observedServiceOrigin({ ...query, monitorId: '8' }, state)).toBeUndefined();
+  });
+
+  it.each([{ alertId: 0 }, { end: window.start }, { timeZone: 'bad/zone' }, { kind: 'other' }])(
+    'ignores invalid investigation state %o',
+    patch => {
+      const state = catalogStateSchema.parse({ serviceInvestigation: { ...alert, ...patch }, path: '//example.test' });
+      expect(observedServiceOrigin(query, state)).toBeUndefined();
+    }
+  );
 });

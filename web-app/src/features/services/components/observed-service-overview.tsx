@@ -18,6 +18,7 @@
 import { Descriptions, Flex } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { ServiceEvidenceLink } from '@/shared/navigation/service-evidence-link';
 
 import { readServiceMapHandoffPath, serviceCallSource, serviceMapPath } from '@/features/topology/navigation';
 import { servicesExactWindow, type ServicesQuery } from '@/shared/navigation/services-path';
@@ -89,9 +90,9 @@ export function ObservedServiceOverview({ row, query }: Props) {
       <Flex wrap gap="middle" align="center">
         <ServiceHealthStatus evidence={row.profile} timeZone={query.timeZone} />
         {signals?.map(signal => (
-          <Link key={signal} to={buildServiceSignalPath(query, signal)}>
+          <ServiceEvidenceLink key={signal} to={buildServiceSignalPath(query, signal)}>
             {t(signalLabels[signal])}
-          </Link>
+          </ServiceEvidenceLink>
         ))}
         {map && <Link to={map}>{t('topology.detail.viewCalls')}</Link>}
       </Flex>

@@ -21,6 +21,7 @@ import { MonitorReadPermissionState } from '../components/monitor-read-permissio
 import { MonitorSignalView } from '../components/monitor-signal-view';
 import { useMonitorCapabilities } from '../controller/use-monitor-capabilities';
 import { useMonitorDetailController } from '../controller/use-monitor-detail-controller';
+import { useMonitorChanges } from '../controller/use-monitor-investigation';
 import { useMonitorMetricWorkbenchController } from '../controller/use-monitor-metric-workbench-controller';
 import { buildMonitorInvestigationEntityPath } from '../model/monitor-investigation-model';
 import { useNavigate } from 'react-router-dom';
@@ -44,9 +45,11 @@ function MonitorDetailWorkspace() {
       setRefreshSeconds: detail.actions.setRefreshSeconds
     }
   });
+  const openChanges = useMonitorChanges(ready?.monitor.id, metrics.state, detail.state.returnTo);
   return (
     <MonitorDetailView
-      {...detail}
+      state={detail.state}
+      actions={{ ...detail.actions, openChanges: openChanges ? () => void openChanges() : undefined }}
       signalView={
         ready ? (
           <MonitorSignalView

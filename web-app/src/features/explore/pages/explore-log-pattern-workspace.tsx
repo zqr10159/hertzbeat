@@ -16,7 +16,7 @@
  */
 
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { ServiceEvidenceLink } from '@/shared/navigation/service-evidence-link';
 import { SignalResultTable } from '@/platform/perses';
 import { groupLogPatterns } from '../model/explore-log-patterns';
 import { patternDimensionLabel, defaultPatternSettings } from '../model/log-pattern-fields';
@@ -93,7 +93,7 @@ export function ServiceLogPatternSummary({
       ) : (
         <ServicePatternSample {...groupLogPatterns(load.data.content, load.data.totalElements)} t={t} />
       )}
-      <Link to={buildExplorePath(query)}>{t('entity.signals.openExplore')}</Link>
+      <ServiceEvidenceLink to={buildExplorePath(query)}>{t('entity.signals.openExplore')}</ServiceEvidenceLink>
     </div>
   );
 }

@@ -18,8 +18,10 @@
 import { describe, expect, it } from 'vitest';
 
 import { parseTopologyQuery } from '@/features/topology/model/topology-model';
+import { parseServicesQuery } from '@/shared/navigation/services-path';
 
 import {
+  buildAlertChangesLink,
   buildAlertInvestigationLogPath,
   buildAlertInvestigationMetricPath,
   buildAlertInvestigationTopologyPath,
@@ -29,6 +31,100 @@ import type { AlertInvestigationSnapshot } from './alert-investigation-contract'
 import { alertInvestigationSnapshot, alertReadyRoute } from './alert-investigation-test-fixtures';
 
 describe('Alert investigation handoffs', () => {
+  it('uses the authoritative service, exact window and alert anchor, independently of signal availability', () => {
+    const snapshot = alertInvestigationSnapshot();
+    snapshot.window.anchor = 1001;
+    snapshot.alert.labels = { 'service.name': 'stale', token: 'drop' };
+    snapshot.topology.state = 'unavailable';
+    const route = { ...alertReadyRoute(), returnTo: '/alerts?status=firing&pageIndex=3' };
+    const link = buildAlertChangesLink(route, snapshot)!;
+    const url = new URL(link.path, 'https://hertzbeat.local');
+    expect(url.pathname).toBe('/observability/services');
+    expect(parseServicesQuery(url.searchParams)).toEqual({
+      section: 'changes',
+      observed: true,
+      serviceName: 'checkout',
+      serviceNamespace: 'commerce',
+      environment: 'prod',
+      entityId: '7',
+      resolve: true,
+      start: 1000,
+      end: 2000,
+      anchor: 1001,
+      timeZone: 'UTC'
+    });
+    expect(link.state.serviceInvestigation).toMatchObject({
+      kind: 'alert',
+      alertId: 11,
+      start: 1000,
+      end: 2000,
+      timeZone: 'UTC',
+      returnTo: route.returnTo
+    });
+    expect(JSON.stringify(link)).not.toMatch(/stale|drop|http.server.duration/u);
+  });
+
+  it('uses the monitor selector on its own when the alert has no service name or entity', () => {
+    const snapshot = alertInvestigationSnapshot();
+    Object.assign(snapshot.identity.identity!, { serviceName: null, entityId: null, entityType: null });
+    const link = buildAlertChangesLink(alertReadyRoute(), snapshot)!;
+    const query = parseServicesQuery(new URL(link.path, 'https://hertzbeat.local').searchParams);
+    expect(query).toEqual({
+      section: 'changes',
+      monitorId: '42',
+      resolve: true,
+      anchor: 1500,
+      start: 1000,
+      end: 2000,
+      timeZone: 'UTC'
+    });
+  });
+
+  it('keeps the alert service identity separate from a monitor binding lookup', () => {
+    const snapshot = alertInvestigationSnapshot();
+    Object.assign(snapshot.identity.identity!, { entityId: null, entityType: null });
+    const link = buildAlertChangesLink(alertReadyRoute(), snapshot)!;
+    const query = parseServicesQuery(new URL(link.path, 'https://hertzbeat.local').searchParams);
+    expect(query).toMatchObject({
+      section: 'changes',
+      observed: true,
+      serviceName: 'checkout',
+      serviceNamespace: 'commerce',
+      environment: 'prod'
+    });
+    expect(query.monitorId).toBeUndefined();
+  });
+
+  it.each([{ serviceName: 'shop' }, { monitorId: 42 }, { entityId: 7 }])(
+    'resolves available identity only for %o',
+    identity => {
+      const snapshot = alertInvestigationSnapshot();
+      Object.assign(snapshot.identity.identity!, {
+        serviceName: null,
+        entityId: null,
+        entityType: null,
+        monitorId: null,
+        serviceNamespace: null,
+        deploymentEnvironment: null,
+        ...identity
+      });
+      const link = buildAlertChangesLink(alertReadyRoute(), snapshot)!;
+      const query = parseServicesQuery(new URL(link.path, 'https://hertzbeat.local').searchParams);
+      expect(query).toMatchObject({ section: 'changes', resolve: true, anchor: 1500 });
+      for (const [key, value] of Object.entries(identity)) expect(query).toHaveProperty(key, String(value));
+    }
+  );
+
+  it('omits change links for malformed, missing and metric-only identities', () => {
+    const snapshot = alertInvestigationSnapshot();
+    snapshot.identity.identity!.serviceName = 'x'.repeat(129);
+    expect(buildAlertChangesLink(alertReadyRoute(), snapshot)).toBeUndefined();
+    Object.assign(snapshot.identity.identity!, { serviceName: null, entityId: null, monitorId: null });
+    expect(buildAlertChangesLink(alertReadyRoute(), snapshot)).toBeUndefined();
+    snapshot.identity = { state: 'unavailable', reason: 'malformed_data', source: 'persisted_alert', identity: null };
+    expect(buildAlertChangesLink(alertReadyRoute(), snapshot)).toBeUndefined();
+  });
+
   it('uses snapshot identity rather than alert labels and preserves the exact Metric window', () => {
     const snapshot = alertInvestigationSnapshot();
     snapshot.alert.labels = { 'service.name': 'stale', credential: 'private' };

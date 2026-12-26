@@ -16,7 +16,8 @@
  */
 
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
+import { serviceReturnState } from '@/shared/navigation/service-return-state';
 import { afterEach, expect, it, vi } from 'vitest';
 import { buildServicesPath } from '@/shared/navigation/services-path';
 import type { ServiceObservationRow } from '../model/service-observation';
@@ -64,6 +65,23 @@ function show(value: ServiceObservationRow) {
   );
 }
 const destination = (name: string) => new URL(screen.getByRole<HTMLAnchorElement>('link', { name }).href);
+
+it('retains the topology selection when opening Explore from the observed overview', async () => {
+  const path = buildServicesPath(query);
+  const { pathname, search } = new URL(path, 'https://hertzbeat.local');
+  const serviceMapSearch = '?sourceKind=otlp-trace-call&nodeId=node-7&start=1000&end=61000&timeZone=Asia%2FSeoul';
+  const router = createMemoryRouter(
+    [
+      { path: pathname, element: <ObservedServiceOverview row={row} query={query} /> },
+      { path: '/explore', element: <output>evidence</output> }
+    ],
+    { initialEntries: [{ pathname, search, state: { serviceMapSearch } }] }
+  );
+  render(<RouterProvider router={router} />);
+  fireEvent.click(screen.getByRole('link', { name: 'services.openLogs' }));
+  await screen.findByText('evidence');
+  expect(serviceReturnState(path, router.state.location.state)).toMatchObject({ serviceMapSearch });
+});
 
 it('shows measured RED and preserves the observed deployment, exact interval and return address in all three signals', () => {
   show(row);

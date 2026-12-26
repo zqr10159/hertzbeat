@@ -23,11 +23,11 @@ import { metricResultState } from '../model/explore-signal-model';
 import type { RuntimeMetricScope } from '../model/service-runtime-metric-query';
 import { exploreQueryKeys } from './explore-query-keys';
 
-export function useRuntimeMetricInventory(query: RuntimeMetricScope, revision: number) {
+export function useRuntimeMetricInventory(query: RuntimeMetricScope, revision: number, runtimeOnly: boolean) {
   const owner = useRuntimeMetricOwner();
   return useQuery({
-    queryKey: exploreQueryKeys.serviceRuntime('inventory', owner, query, revision),
-    queryFn: ({ signal }) => loadMetricInventory(query, '', signal, { runtimeOnly: true }),
+    queryKey: exploreQueryKeys.serviceRuntime(runtimeOnly ? 'runtime' : 'all', owner, query, revision),
+    queryFn: ({ signal }) => loadMetricInventory(query, '', signal, { runtimeOnly }),
     retry: false
   });
 }

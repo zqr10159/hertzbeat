@@ -41,6 +41,8 @@ export const monitorQueryKeys = {
   detail: (id: number | undefined) => [...rootKey, 'detail', id] as const,
   investigation: (id: number | undefined, window: { from: number; to: number } | undefined) =>
     [...rootKey, 'investigation', id, window?.from, window?.to] as const,
+  serviceProbe: (id: number, window: { from: number; to: number }, entity: string, revision: number) =>
+    [...monitorQueryKeys.investigation(id, window), entity, revision] as const,
   importTasks: () => [...rootKey, 'import-tasks'] as const,
   importTask: (taskId: string | null) => [...rootKey, 'import-tasks', 'detail', taskId] as const,
   collectors: () => [...rootKey, 'collectors'] as const,

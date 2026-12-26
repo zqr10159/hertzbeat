@@ -18,6 +18,8 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ActiveLocationKey } from '@/shared/navigation/active-location-key';
+import { buildServicesPath } from '@/shared/navigation/services-path';
+import { serviceEntryState } from '@/shared/navigation/service-visit';
 import { useTracePageCorrection } from './use-trace-page-correction';
 import type { HistoricalEvidence } from '../model/explore-result-model';
 
@@ -34,6 +36,27 @@ const current = { data, isSuccess: true, isFetching: false, isPlaceholderData: f
 
 describe('current trace page correction', () => {
   beforeEach(() => navigate.mockClear());
+  it('does not carry another session’s service history into the corrected page', () => {
+    const path = buildServicesPath({ start: 1000, end: 2000, timeZone: 'UTC', section: 'changes', entityId: '7' });
+    const catalog = serviceEntryState(path, { serviceListSearch: '?view=registered' }, 'another workspace');
+    renderHook(() =>
+      useTracePageCorrection({ ...query, servicesReturnTo: path }, current, true, {
+        serviceMapReturn: { path, catalog }
+      })
+    );
+    expect(navigate).toHaveBeenCalledWith(expect.stringContaining('page=1'), { replace: true });
+  });
+  it('keeps the service visit when correcting its own out of range trace result page', () => {
+    const path = buildServicesPath({ start: 1000, end: 2000, timeZone: 'UTC', section: 'changes', entityId: '7' });
+    const serviceMapReturn = { path, catalog: { serviceListSearch: '?view=registered' } };
+    renderHook(() =>
+      useTracePageCorrection({ ...query, servicesReturnTo: path }, current, true, { serviceMapReturn, extra: 'drop' })
+    );
+    expect(navigate).toHaveBeenCalledWith(expect.stringContaining('page=1'), {
+      replace: true,
+      state: { serviceMapReturn }
+    });
+  });
   it('does not apply a late correction to the entry opened with Back', () => {
     renderHook(() => useTracePageCorrection(query, current, true), {
       wrapper: ({ children }) => (

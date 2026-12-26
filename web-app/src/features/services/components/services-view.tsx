@@ -22,6 +22,8 @@ import { OperationalPage, OperationalPageHeader } from '@/shared/operational-pag
 import { useServiceDirectoryFocus } from './use-service-directory-focus';
 import { useServiceTableLayout } from './use-service-table-layout';
 import { registeredEnvironment, type ServicesViewProps } from '../model/services-model';
+import { buildServicesPath } from '@/shared/navigation/services-path';
+import { ServiceSections } from './service-sections';
 import { ServiceOverview } from './service-overview';
 import { ServicePerformanceDirectory } from './service-performance-directory';
 import { ServiceDirectory } from './service-directory';
@@ -59,6 +61,7 @@ export function ServicesView({ state, actions }: ServicesViewProps) {
             </div>
           }
         />
+        {selected && <ServiceSections query={state.query} open={query => actions.open(buildServicesPath(query))} />}
         {!selected && <ServiceViewSwitch state={state} actions={actions} />}
         {!selected && <ServiceQueryControls state={state} actions={actions} />}
         <ServiceSignalActions state={state} actions={actions} />

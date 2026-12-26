@@ -53,6 +53,7 @@ export type MonitorDetailViewState = {
 };
 export type MonitorDetailViewActions = {
   back: () => void;
+  openChanges?: (() => void) | undefined;
   edit: () => void;
   refresh: () => void;
   deleteGrafanaDashboard: () => Promise<void>;

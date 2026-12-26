@@ -1,0 +1,156 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import type { ServicesQuery } from '@/shared/navigation/services-path';
+
+type Text = string | null | undefined;
+export type ChangeIdentity = { serviceName: string; serviceNamespace?: Text; environment?: Text };
+export type DeploymentEvent = ChangeIdentity & {
+  eventId: string;
+  source: string;
+  time: number;
+  version: string;
+  status: 'SUCCESS' | 'FAILED' | 'STARTED' | 'CANCELLED';
+  rollback: boolean;
+  repositoryUrl?: Text;
+  commitSha?: Text;
+  pullRequest?: Text;
+  pipelineId?: Text;
+  runUrl?: Text;
+  jobUrl?: Text;
+  deploymentUrl?: Text;
+  artifact?: Text;
+};
+export type ChangePoint = { time: number; requests: number; errors: number; latencyP95Ms?: number | null | undefined };
+type Signal = 'traces' | 'logs' | 'metrics';
+export type ObservedRelease = {
+  version: string;
+  firstSeen: number;
+  lastSeen: number;
+  signals: Signal[];
+  revisions: { repositoryUrl: string; commitSha: string; signals: Signal[] }[];
+};
+export type ChangeContext = {
+  workspaceId: string;
+  start: number;
+  end: number;
+  state: 'ready' | 'ambiguous' | 'unbound';
+  entityId?: Text;
+  identity?: ChangeIdentity | null | undefined;
+  candidates: ChangeIdentity[];
+  events: DeploymentEvent[];
+  previous?: DeploymentEvent | null | undefined;
+  versions: ObservedRelease[];
+  telemetry: 'ready' | 'unavailable';
+  deployments: { time: number; version?: Text; logUid?: Text }[];
+  truncated: boolean;
+  trend: ChangePoint[];
+  monitors: { id: string; name: string }[];
+};
+export type Release = {
+  key: string;
+  time: number;
+  version?: Text;
+  status: DeploymentEvent['status'];
+  previous: boolean;
+  logUid?: Text;
+  event?: DeploymentEvent;
+};
+
+export function sameDeployment(left: ChangeIdentity, right: ChangeIdentity) {
+  return (
+    left.serviceName === right.serviceName &&
+    (left.serviceNamespace ?? null) === (right.serviceNamespace ?? null) &&
+    (left.environment ?? null) === (right.environment ?? null)
+  );
+}
+
+export function releases(context: ChangeContext): Release[] {
+  const events = context.previous ? [...context.events, context.previous] : context.events;
+  const rows: Release[] = events.map(event => ({
+    key: JSON.stringify([event.source, event.eventId]),
+    time: event.time,
+    version: event.version,
+    status: event.status,
+    previous: event.time < context.start,
+    event
+  }));
+  context.deployments.forEach(({ time, version, logUid }, index) => {
+    rows.push({
+      key: JSON.stringify(['otlp', time, logUid, index]),
+      time,
+      version,
+      logUid,
+      status: 'SUCCESS',
+      previous: false
+    });
+  });
+  return rows.sort((a, b) => b.time - a.time);
+}
+
+export function selectRelease(rows: Release[], anchor: number, selected?: string, truncated = false) {
+  if (selected !== undefined) return rows.find(item => item.key === selected);
+  const latest = rows.find(row => row.time <= anchor && row.status === 'SUCCESS');
+  if (!latest || (truncated && latest.previous)) return;
+  const conflict = rows.some(
+    row => row.time === latest.time && row.status === 'SUCCESS' && row.version !== latest.version
+  );
+  return conflict ? undefined : latest;
+}
+
+export function candidateRevisions(rows: Release[], version: Text, observations: ObservedRelease[]) {
+  const commits = new Map<string, Pick<DeploymentEvent, 'repositoryUrl' | 'commitSha'>>();
+  if (!version) return [];
+  const runtime = observations.find(item => item.version === version)?.revisions ?? [];
+  const deployed = rows.flatMap(row =>
+    row.version === version && row.status === 'SUCCESS' && row.event?.commitSha ? [row.event] : []
+  );
+  for (const item of [...deployed, ...runtime]) {
+    const key = JSON.stringify([item.repositoryUrl, item.commitSha]);
+    commits.set(key, item);
+  }
+  return Array.from(commits.values());
+}
+
+export function versionEvidence(selected: Release | undefined, rows: Release[], versions: ChangeContext['versions']) {
+  if (!selected?.version || selected.status !== 'SUCCESS') return 'unknown';
+  if (candidateRevisions(rows, selected.version, versions).length > 1) return 'ambiguous';
+  return versions.some(item => item.version === selected.version) ? 'observed' : 'unobserved';
+}
+
+export function exactChangeQuery(query: ServicesQuery, identity: ChangeIdentity): ServicesQuery {
+  return {
+    observed: true,
+    section: 'changes',
+    serviceName: identity.serviceName,
+    serviceNamespace: identity.serviceNamespace ?? undefined,
+    environment: identity.environment ?? undefined,
+    start: query.start,
+    end: query.end,
+    timeZone: query.timeZone ?? 'UTC',
+    anchor: query.anchor,
+    instance: query.instance,
+    runtimeMetric: query.runtimeMetric,
+    insightSource: query.insightSource,
+    deploymentEvent: query.deploymentEvent
+  };
+}
+
+export function pipelineLabel(row: Release | undefined) {
+  if (!row) return '—';
+  return row.event?.pipelineId ?? row.event?.source ?? 'CDEvents';
+}

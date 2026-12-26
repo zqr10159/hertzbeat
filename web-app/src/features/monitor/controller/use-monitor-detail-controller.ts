@@ -17,7 +17,7 @@
 
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 
 import { classifyMonitorDetailReadError, deleteMonitorGrafanaDashboard, loadMonitorDetail } from '../api/monitor-api';
 import type { MonitorDetail } from '../model/monitor-contract';
@@ -31,6 +31,7 @@ import {
 } from '../model/monitor-detail-model';
 import { buildMonitorRoutePath, safeMonitorReturnTo } from '../model/monitor-model';
 import { useMonitorCapabilities } from './use-monitor-capabilities';
+import { useMonitorDetailSearch } from './use-monitor-service-return';
 import { monitorQueryKeys } from './monitor-query-keys';
 
 type DeleteOwner = { id: number; epoch: number; controller: AbortController };
@@ -40,8 +41,8 @@ export function useMonitorDetailController() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { monitorId } = useParams();
-  const [searchParams, setSearchParams] = useSearchParams();
   const id = parseMonitorRouteId(monitorId);
+  const [searchParams, setSearchParams, visit] = useMonitorDetailSearch(id);
   const returnTo = safeMonitorReturnTo(searchParams.get('returnTo'));
   const refreshSeconds = parseMonitorDetailRefresh(searchParams.get('refresh'));
   const dashboardDelete = useGrafanaDashboardDelete(id, queryClient, capabilities.canDeleteGrafanaDashboard);
@@ -63,7 +64,8 @@ export function useMonitorDetailController() {
     },
     actions: {
       back: () => {
-        void navigate(returnTo);
+        if (visit) void navigate(visit.path, { state: visit.catalog });
+        else void navigate(returnTo);
       },
       edit: () => {
         if (capabilities.canWrite && id !== undefined) void navigate(buildMonitorRoutePath(id, 'edit', returnTo));

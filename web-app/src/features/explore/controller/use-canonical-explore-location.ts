@@ -19,6 +19,8 @@ import { useEffect, useMemo } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { useOwnsLocation } from '@/shared/navigation/active-location-key';
+import { exploreServiceState } from '@/shared/navigation/service-return-state';
+import { useServiceOwner } from '@/shared/navigation/use-catalog-location';
 import { buildExplorePath, parseExploreQuery } from '../model/explore-model';
 
 export function useExploreLocationQuery() {
@@ -32,14 +34,23 @@ export function useExploreLocationQuery() {
 
 function useCanonicalExploreLocation(currentSearch: string, canonicalSearch: string) {
   const location = useLocation();
+  const owner = useServiceOwner();
   const navigate = useNavigate();
   const ownsLocation = useOwnsLocation();
   const historyState: unknown = location.state;
   useEffect(() => {
     if (currentSearch === canonicalSearch || !ownsLocation()) return;
+    const state = new URLSearchParams(currentSearch).has('servicesReturnTo')
+      ? exploreServiceState(
+          location.pathname + '?' + currentSearch,
+          location.pathname + '?' + canonicalSearch,
+          historyState,
+          owner
+        )
+      : historyState;
     void navigate(
       { pathname: location.pathname, search: canonicalSearch ? `?${canonicalSearch}` : '', hash: location.hash },
-      { replace: true, state: historyState }
+      { replace: true, state }
     );
-  }, [ownsLocation, canonicalSearch, currentSearch, historyState, location.pathname, location.hash, navigate]);
+  }, [owner, ownsLocation, canonicalSearch, currentSearch, historyState, location.pathname, location.hash, navigate]);
 }

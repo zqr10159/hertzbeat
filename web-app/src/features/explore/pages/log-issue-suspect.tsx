@@ -18,10 +18,9 @@
 import { Button } from 'antd';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { LogIssueSampleLink } from './log-issue-sample-link';
 import { LogIssueSuspectDisclosure } from '../components/log-issue-suspect';
 import { useLogIssueSuspect, type MatchedCommit } from '../controller/use-log-issue-suspect';
-import { buildExplorePath } from '../model/explore-url-model';
 import type { LogExploreQuery } from '../model/explore-query';
 import type { IssueRequest } from '../controller/log-issue-request';
 
@@ -50,17 +49,6 @@ export function LogIssueSuspect({ id, request, query }: { id: string; request: I
 
 function CommitEvidence({ evidence, query }: { evidence: MatchedCommit; query: LogExploreQuery }) {
   const { t } = useTranslation();
-  const start = Number(BigInt(evidence.firstNs) / 1000000n);
-  const path = buildExplorePath({
-    signal: 'logs',
-    source: query.source,
-    timeRange: query.timeRange,
-    timeZone: query.timeZone,
-    start,
-    end: start + 1,
-    logRecordUid: evidence.uid,
-    returnTo: buildExplorePath(query)
-  });
   return (
     <dl>
       <dt>{t('explore.logIssues.suspect.deployment', { release: evidence.release })}</dt>
@@ -79,7 +67,7 @@ function CommitEvidence({ evidence, query }: { evidence: MatchedCommit; query: L
       </dd>
       <dt>{t('explore.logIssues.suspect.occurrence')}</dt>
       <dd>
-        <Link to={path}>{evidence.uid}</Link>
+        <LogIssueSampleLink query={query} uid={evidence.uid} nanos={evidence.firstNs} />
       </dd>
       {evidence.nearby.length > 0 && (
         <>

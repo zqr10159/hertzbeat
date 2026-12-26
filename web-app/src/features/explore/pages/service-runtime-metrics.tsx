@@ -16,7 +16,7 @@
  */
 
 import { Button, Select } from 'antd';
-import { Link } from 'react-router-dom';
+import { ServiceEvidenceLink } from '@/shared/navigation/service-evidence-link';
 import { useTranslation } from 'react-i18next';
 import { HertzBeatMetricTimeSeriesResult, HertzBeatTimeZoneProvider } from '@/platform/perses';
 import type { ServicesQuery } from '@/shared/navigation/services-path';
@@ -46,12 +46,13 @@ type Props = {
 
 export function ServiceRuntimeMetrics({ query, source, selected, select, revision }: Props) {
   const { t } = useTranslation();
-  const inventory = useRuntimeMetricInventory(query, revision);
+  const changes = source.section === 'changes';
+  const inventory = useRuntimeMetricInventory(query, revision, !changes);
   if (inventory.isPending) return <p role="status">{t('services.state.loading')}</p>;
   if (inventory.isError) return <RuntimeFailure error={inventory.error} retry={() => void inventory.refetch()} />;
   const items = runtimeMetricChoices(inventory.data.items);
   const metric = selectedRuntimeMetric(items, selected);
-  if (!metric) return <p role="status">{t('services.runtime.empty')}</p>;
+  if (!metric) return <p role="status">{t(changes ? 'services.changes.noMetrics' : 'services.runtime.empty')}</p>;
 
   const seriesQuery = buildRuntimeSeriesQuery(query, source, metric);
   const label = runtimeMetricLabel(metric);
@@ -69,7 +70,7 @@ export function ServiceRuntimeMetrics({ query, source, selected, select, revisio
           optionFilterProp="label"
           virtual={false}
         />
-        <Link to={buildExplorePath(seriesQuery)}>{t('entity.signals.openExplore')}</Link>
+        <ServiceEvidenceLink to={buildExplorePath(seriesQuery)}>{t('entity.signals.openExplore')}</ServiceEvidenceLink>
       </div>
       {inventory.data.truncated && (
         <p role="status">{t('services.runtime.truncated', { count: inventory.data.limit })}</p>

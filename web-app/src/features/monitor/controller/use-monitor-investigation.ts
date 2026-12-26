@@ -19,10 +19,17 @@ import { skipToken, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import {
+  monitorInvestigationPath,
+  useCatalogLocation,
+  useServiceOwner
+} from '@/shared/navigation/use-catalog-location';
+import { serviceEntryState } from '@/shared/navigation/service-visit';
 import { normalizeInvestigationTimeZone, type SignalKind } from '@/shared/query-context';
 import { classifyMonitorReadError, loadMonitorInvestigation } from '../api/monitor-api';
 import type { Monitor } from '../model/monitor-contract';
-import type { MonitorMetricHistory } from '../model/monitor-detail-model';
+import type { MonitorMetricHistory, MonitorMetricWorkbenchController } from '../model/monitor-detail-model';
+import { buildMonitorChangesLink } from '../model/monitor-service-changes';
 import {
   buildMonitorInvestigationSignalPath,
   createMonitorInvestigation,
@@ -30,6 +37,7 @@ import {
   type MonitorInvestigationViewState
 } from '../model/monitor-investigation-model';
 import { monitorQueryKeys } from './monitor-query-keys';
+import { useMonitorServiceReturn } from './use-monitor-service-return';
 
 export function useMonitorInvestigation(monitor: Monitor | undefined, history: MonitorMetricHistory) {
   const navigate = useNavigate();
@@ -63,14 +71,52 @@ export function useMonitorInvestigation(monitor: Monitor | undefined, history: M
 }
 
 function useFrozenInvestigationWindow(monitorId: number | undefined, history: MonitorMetricHistory) {
+  const visit = useMonitorServiceReturn(monitorId);
+  const { state } = useCatalogLocation();
+  const [initial] = useState(() => ({ origin: state?.serviceInvestigation, history }));
   const [timeZone] = useState(browserTimeZone);
   const [to] = useState(Date.now);
   if (!monitorId) return undefined;
   try {
+    if (visit) {
+      const { window } = visit;
+      return history === initial.history ? window : monitorInvestigationWindow(history, window.to, window.timeZone);
+    }
+    const { origin } = initial;
+    if (origin?.kind === 'monitor' && origin.monitorId === monitorId && origin.history === initial.history) {
+      const original = monitorInvestigationWindow(initial.history, origin.end, origin.timeZone);
+      if (original.from === origin.start) return monitorInvestigationWindow(history, original.to, original.timeZone);
+    }
     return monitorInvestigationWindow(history, to, timeZone);
   } catch {
     return undefined;
   }
+}
+
+export function useMonitorChanges(
+  monitorId: number | undefined,
+  metrics: MonitorMetricWorkbenchController['state'],
+  returnTo: string
+) {
+  const navigate = useNavigate();
+  const owner = useServiceOwner();
+  const visit = useMonitorServiceReturn(monitorId);
+  const link = buildMonitorChangesLink(monitorId, metrics, returnTo);
+  if (!link) return;
+  const origin = link.state.serviceInvestigation;
+  return async () => {
+    if (visit && visit.window.from === origin.start && visit.window.to === origin.end) {
+      await navigate(visit.path, { state: visit.catalog });
+      return;
+    }
+    // Browser Back must restore the same frozen window as the explicit return action.
+    await navigate(monitorInvestigationPath(origin), {
+      state: link.state,
+      replace: true,
+      preventScrollReset: true
+    });
+    await navigate(link.path, { state: serviceEntryState(link.path, link.state, owner) });
+  };
 }
 
 function investigationState(

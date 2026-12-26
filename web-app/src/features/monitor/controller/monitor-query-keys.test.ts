@@ -38,6 +38,14 @@ const historySource = {
 };
 
 describe('Monitor Query Key factory', () => {
+  it('isolates service probes by binding, investigation window and manual refresh', () => {
+    const range = { from: 10, to: 20 };
+    const key = monitorQueryKeys.serviceProbe(7, range, '42', 1);
+    expect(key).not.toEqual(monitorQueryKeys.serviceProbe(7, range, '42', 2));
+    expect(key).not.toEqual(monitorQueryKeys.serviceProbe(7, range, '43', 1));
+    expect(key).not.toEqual(monitorQueryKeys.serviceProbe(7, { ...range, to: 15 }, '42', 1));
+    expect(key).not.toEqual(monitorQueryKeys.investigation(7, range));
+  });
   it('keeps equivalent resource inputs stable', () => {
     expect(monitorQueryKeys.list(listQuery)).toEqual(monitorQueryKeys.list({ ...listQuery }));
     expect(monitorQueryKeys.apps('en-US')).toEqual(monitorQueryKeys.apps('en-US'));

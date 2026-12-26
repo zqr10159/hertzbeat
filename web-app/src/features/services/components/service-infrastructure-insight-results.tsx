@@ -16,7 +16,7 @@
  */
 
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { ServiceEvidenceLink as Link } from '@/shared/navigation/service-evidence-link';
 import { formatShortLocalTime } from '@/shared/time/format-local-time';
 import type { ServiceInfrastructureInsights } from '../model/service-infrastructure-insights';
 import styles from './service-insight-panel.module.css';

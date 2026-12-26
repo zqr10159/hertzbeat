@@ -15,69 +15,29 @@
  * limitations under the License.
  */
 
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ServiceTrendScope } from '../model/service-trend';
+import type { ServiceObservationScope } from '../model/service-trend';
 import {
   pairVersionEvidence,
+  versionChanges,
+  versionMeasures,
   type ServiceVersionComparison,
   type VersionError,
+  type VersionMetrics,
   type VersionPair
 } from '../model/service-version-comparison';
 import { sampleWindow } from '../navigation/sample-window';
 import { SampleTraceLink } from './sample-trace-link';
 import { BucketChart } from './service-map-trend';
+import { VersionComparisonTable } from './service-version-table';
 import styles from './service-version-comparison.module.css';
-import table from './service-map-dependency-table.module.css';
 
-type EvidenceProps = { scope: ServiceTrendScope; data: ServiceVersionComparison; pair: VersionPair };
-type ComparisonRow = { name: string; label: string; baseline: ReactNode; comparison: ReactNode };
-
-function ComparisonTable({
-  heading,
-  dimension,
-  pair,
-  rows,
-  total
-}: {
-  heading: string;
-  dimension: string;
+type EvidenceProps = {
+  scope: ServiceObservationScope;
+  data: ServiceVersionComparison;
   pair: VersionPair;
-  rows: ComparisonRow[];
-  total?: number | undefined;
-}) {
-  const { t } = useTranslation();
-  return (
-    <section className={styles.section} aria-label={heading}>
-      <h3>{heading}</h3>
-      {rows.length ? (
-        <table className={table.measurements}>
-          <thead>
-            <tr>
-              <th scope="col">{dimension}</th>
-              <th scope="col">{pair.baseline}</th>
-              <th scope="col">{pair.comparison}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(row => (
-              <tr key={row.name}>
-                <th scope="row">{row.label}</th>
-                <td>{row.baseline ?? '—'}</td>
-                <td>{row.comparison ?? '—'}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <p>{t('serviceMap.noSamples')}</p>
-      )}
-      {total != null && total > rows.length && (
-        <small>{t('serviceMap.context.comparisonCount', { shown: rows.length, total })}</small>
-      )}
-    </section>
-  );
-}
+  returnPath?: string | undefined;
+};
 
 export function ServiceVersionEvidence(props: EvidenceProps) {
   return (
@@ -90,78 +50,103 @@ export function ServiceVersionEvidence(props: EvidenceProps) {
   );
 }
 
-function VersionTotals({ data, pair }: EvidenceProps) {
+function signedNumber(locale: string) {
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 2, signDisplay: 'exceptZero' });
+}
+
+function VersionTotals({ data, pair, returnPath }: EvidenceProps) {
   const { t, i18n } = useTranslation();
   const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
+  const signed = signedNumber(i18n.language);
   const percent = new Intl.NumberFormat(i18n.language, { style: 'percent', maximumFractionDigits: 2 });
-  const baseline = data.totals.find(row => row.version === pair.baseline);
-  const comparison = data.totals.find(row => row.version === pair.comparison);
-  const latency = (value: number | null | undefined) => (value == null ? undefined : number.format(value) + ' ms');
-  const counts = (value: number | null | undefined) => (value == null ? undefined : number.format(value));
+  const baseline = versionMeasures(data.totals.find(row => row.version === pair.baseline));
+  const comparison = versionMeasures(data.totals.find(row => row.version === pair.comparison));
+  const changes = versionChanges(baseline, comparison);
   const measures = [
-    { name: 'requests', label: t('services.requests'), format: (row: typeof baseline) => counts(row?.requests) },
-    { name: 'errors', label: t('services.errorRequests'), format: (row: typeof baseline) => counts(row?.errors) },
-    {
-      name: 'rate',
-      label: t('services.errorRate'),
-      format: (row: typeof baseline) => row && percent.format(row.errors / row.requests)
-    },
-    { name: 'p95', label: t('services.latencyP95'), format: (row: typeof baseline) => latency(row?.latencyP95Ms) }
-  ];
+    { name: 'requests', label: t('services.requests') },
+    { name: 'errors', label: t('services.errorRequests') },
+    { name: 'rate', label: t('services.errorRate') },
+    { name: 'latencyP95Ms', label: t('services.latencyP95') }
+  ] as const;
+  function format(name: (typeof measures)[number]['name'], value: number | null | undefined, delta = false) {
+    if (value == null) return;
+    if (name === 'rate') {
+      return delta
+        ? t('serviceMap.context.percentagePoints', { value: signed.format(value * 100) })
+        : percent.format(value);
+    }
+    return (delta ? signed : number).format(value) + (name === 'latencyP95Ms' ? ' ms' : '');
+  }
   return (
-    <ComparisonTable
+    <VersionComparisonTable
       heading={t('serviceMap.context.versionTotals')}
       dimension={t('serviceMap.context.comparisonMeasure')}
       pair={pair}
-      rows={measures.map(({ name, label, format }) => ({
+      showChanges={returnPath !== undefined}
+      rows={measures.map(({ name, label }) => ({
         name,
         label,
-        baseline: format(baseline),
-        comparison: format(comparison)
+        baseline: format(name, baseline?.[name]),
+        comparison: format(name, comparison?.[name]),
+        change: format(name, changes?.[name], true)
       }))}
     />
   );
 }
 
-function VersionEndpoints({ data, pair }: EvidenceProps) {
+function VersionEndpoints({ data, pair, returnPath }: EvidenceProps) {
   const { t, i18n } = useTranslation();
   const number = new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 });
-  const render = (row: (typeof data.endpoints)[number] | undefined) =>
-    row &&
-    t('serviceMap.context.versionEndpointValues', {
-      requests: number.format(row.requests),
-      errors: number.format(row.errors),
-      latency: row.latencyP95Ms === null ? '—' : number.format(row.latencyP95Ms) + ' ms'
-    });
+  const signed = signedNumber(i18n.language);
+  function render(row: VersionMetrics | undefined, formatter = number) {
+    if (!row) return;
+    const latency = row.latencyP95Ms === null ? '—' : formatter.format(row.latencyP95Ms) + ' ms';
+    return (
+      <span className={styles.endpointValues}>
+        <span>{t('serviceMap.context.versionEndpointRequests', { value: formatter.format(row.requests) })}</span>
+        <span aria-hidden="true"> · </span>
+        <span>{t('serviceMap.context.versionEndpointErrors', { value: formatter.format(row.errors) })}</span>
+        <span aria-hidden="true"> · </span>
+        <span>{t('serviceMap.context.versionEndpointLatency', { value: latency })}</span>
+      </span>
+    );
+  }
   return (
-    <ComparisonTable
+    <VersionComparisonTable
       heading={t('serviceMap.context.endpointComparison')}
       dimension={t('serviceMap.resource')}
       pair={pair}
+      showChanges={returnPath !== undefined}
       total={data.endpointTotal}
       rows={pairVersionEvidence(data.endpoints, pair).map(group => ({
         name: group.name,
         label: group.name || t('services.unnamedOperation'),
         baseline: render(group.baseline),
-        comparison: render(group.comparison)
+        comparison: render(group.comparison),
+        change: render(versionChanges(group.baseline, group.comparison), signed)
       }))}
     />
   );
 }
 
-function VersionErrors({ scope, data, pair }: EvidenceProps) {
-  const { t } = useTranslation();
+function VersionErrors({ scope, data, pair, returnPath }: EvidenceProps) {
+  const { t, i18n } = useTranslation();
+  const signed = signedNumber(i18n.language);
+  const render = (sample?: VersionError) =>
+    sample && <ErrorEvidence scope={scope} sample={sample} returnPath={returnPath} />;
   return (
-    <ComparisonTable
+    <VersionComparisonTable
       heading={t('serviceMap.context.errorTypeComparison')}
       dimension={t('serviceMap.context.errorType')}
       pair={pair}
+      showChanges={returnPath !== undefined}
       total={data.errorTypeTotal}
       rows={pairVersionEvidence(data.errorTypes, pair).map(group => ({
         name: group.name,
         label: group.name || t('serviceMap.context.unclassifiedError'),
-        baseline: group.baseline && <ErrorEvidence scope={scope} sample={group.baseline} />,
-        comparison: group.comparison && <ErrorEvidence scope={scope} sample={group.comparison} />
+        baseline: render(group.baseline),
+        comparison: render(group.comparison),
+        change: group.baseline && group.comparison && signed.format(group.comparison.requests - group.baseline.requests)
       }))}
     />
   );
@@ -202,15 +187,21 @@ function VersionTraffic({ scope, data, pair }: EvidenceProps) {
   );
 }
 
-function ErrorEvidence({ scope, sample }: { scope: ServiceTrendScope; sample: VersionError }) {
+function ErrorEvidence({
+  scope,
+  sample,
+  returnPath
+}: Pick<EvidenceProps, 'scope' | 'returnPath'> & { sample: VersionError }) {
+  const { i18n } = useTranslation();
   return (
     <span className={styles.evidence}>
-      <span>{sample.requests.toLocaleString()}</span>
+      <span>{sample.requests.toLocaleString(i18n.language)}</span>
       <SampleTraceLink
         traceId={sample.traceId}
         spanId={sample.spanId}
         window={sampleWindow(scope.window, sample.seenAt)}
         timeZone={scope.zone}
+        servicesReturnTo={returnPath}
       />
     </span>
   );

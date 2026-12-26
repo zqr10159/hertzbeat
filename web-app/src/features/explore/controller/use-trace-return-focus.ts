@@ -16,7 +16,10 @@
  */
 
 import { useEffect, useRef } from 'react';
-import { serviceReturnState } from '@/shared/navigation/service-return-state';
+import { applicationRoutePaths, parseInternalRouteUrl } from '@/shared/navigation/app-paths';
+import { canonicalServicesReturnPath } from '@/shared/navigation/services-path';
+import { exploreServiceState } from '@/shared/navigation/service-return-state';
+import { useServiceOwner } from '@/shared/navigation/use-catalog-location';
 import { safeTopologyContext } from '@/features/topology/navigation';
 import { buildExplorePath, parseExploreQuery } from '../model/explore-model';
 import { exploreInvestigationRoute } from '../model/explore-investigation-model';
@@ -27,6 +30,7 @@ export function useTraceReturnFocus(
   navigate: (path: string, options?: { state: unknown }) => void | Promise<void>,
   routeState?: unknown
 ) {
+  const owner = useServiceOwner();
   const origin = useRef<{ trigger: HTMLElement; host: HTMLElement | null; background: string } | null>(null);
   useEffect(() => {
     const pending = origin.current;
@@ -41,12 +45,14 @@ export function useTraceReturnFocus(
     });
   }, [path]);
   return (next: string) => {
+    if (!parseInternalRouteUrl(next) || /[\\\r\n]/u.test(next)) return;
+    if (next.startsWith(applicationRoutePaths.services + '?') && !canonicalServicesReturnPath(next)) return;
     if (!isTraceDetail(path) && isTraceDetail(next) && document.activeElement instanceof HTMLElement) {
       const trigger = document.activeElement;
       const host = trigger.closest<HTMLElement>('[data-trace-results]');
       if (host) origin.current = { trigger, host, background: traceBackgroundPath(parsePath(next)) };
     }
-    const state = serviceReturnState(next, routeState) ?? dependencyReturnState(next, routeState);
+    const state = exploreServiceState(path, next, routeState, owner) ?? dependencyReturnState(next, routeState);
     if (state) void navigate(next, { state });
     else void navigate(next);
   };

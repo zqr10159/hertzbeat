@@ -48,6 +48,7 @@ describe('AlertInvestigationView', () => {
 
   it('focuses the alert heading and keeps the five signal regions in deterministic order', () => {
     const snapshot = alertInvestigationSnapshot();
+    const openChanges = vi.fn();
     render(
       <AlertInvestigationView
         state={{
@@ -57,12 +58,15 @@ describe('AlertInvestigationView', () => {
           perses: createAlertInvestigationPersesResults(snapshot)
         }}
         onBack={vi.fn()}
+        onOpenChanges={openChanges}
         onOpenLog={vi.fn()}
         onOpenTrace={vi.fn()}
       />
     );
 
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'services.openChanges' }));
+    expect(openChanges).toHaveBeenCalledOnce();
     expect(screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual([
       'alertInvestigation.sections.metrics',
       'alertInvestigation.sections.logs',

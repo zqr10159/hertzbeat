@@ -18,7 +18,7 @@
 import { Button } from 'antd';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { LogIssueSampleLink } from './log-issue-sample-link';
 import {
   issueTitle,
   formatIssueTime,
@@ -28,7 +28,6 @@ import {
 } from '../model/log-error-issues';
 import { useLogIssueMembers } from '../controller/use-log-error-issues';
 import type { IssueRequest } from '../controller/log-issue-request';
-import { buildExplorePath } from '../model/explore-url-model';
 import type { LogExploreQuery } from '../model/explore-query';
 import { PatternPager } from '../components/log-pattern-controls';
 import { TransactionRailFrame } from '../components/explore-log-transaction-frame';
@@ -104,7 +103,7 @@ function MemberList({ rows, query, issue }: { rows: IssueSample[]; query: LogExp
             {row.message || issue.type || issue.service}
           </span>{' '}
           {row.destination === 'ready' && row.uid ? (
-            <Link to={samplePath(row, query)}>{row.uid}</Link>
+            <LogIssueSampleLink query={query} uid={row.uid} nanos={row.nanos} />
           ) : (
             <span>
               {t(row.destination === 'unavailable' ? 'explore.logIssues.failed' : 'explore.logIssues.unresolved')}
@@ -114,18 +113,4 @@ function MemberList({ rows, query, issue }: { rows: IssueSample[]; query: LogExp
       ))}
     </ul>
   );
-}
-
-function samplePath(row: IssueSample, query: LogExploreQuery) {
-  const start = Number(BigInt(row.nanos) / 1_000_000n);
-  return buildExplorePath({
-    signal: 'logs',
-    timeRange: query.timeRange,
-    start,
-    end: start + 1,
-    source: query.source,
-    timeZone: query.timeZone,
-    logRecordUid: row.uid ?? undefined,
-    returnTo: buildExplorePath(query)
-  });
 }

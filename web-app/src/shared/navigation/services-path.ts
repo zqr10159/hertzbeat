@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { z } from 'zod';
 import { applicationRoutePaths } from './app-paths';
 import { readFrontendActivity, writeFrontendActivity, type ServiceFrontendActivity } from './service-frontend-activity';
 import {
@@ -39,6 +40,10 @@ export type ServiceSelection = 'logical' | 'deployment';
 
 export type ServicesQuery = QueryContext & {
   observed?: boolean | undefined;
+  section?: 'changes' | undefined;
+  anchor?: number | undefined;
+  resolve?: boolean | undefined;
+  deploymentEvent?: string | undefined;
   runtimeMetric?: string | undefined;
   frontendActivity?: ServiceFrontendActivity | undefined;
   insightSource?: ServiceInsightSignal | undefined;
@@ -69,31 +74,25 @@ function readRuntimeMetric(params: URLSearchParams) {
   return !rest.length && name && runtimeMetricName.test(name) ? name : undefined;
 }
 
+function readServiceEvidence(params: URLSearchParams) {
+  const runtimeMetric = readRuntimeMetric(params);
+  const [source, ...rest] = params.getAll('insightSource');
+  const insightSource = !rest.length && insightSignals.find(signal => signal === source);
+  return { ...(runtimeMetric && { runtimeMetric }), ...(insightSource && { insightSource }) };
+}
+
 function parseObservedResources(
   params: URLSearchParams,
   serviceName: string | undefined
-): Pick<
-  ServicesQuery,
-  | 'observed'
-  | 'runtimeMetric'
-  | 'resourcePage'
-  | 'resourceView'
-  | 'endpointSelection'
-  | 'frontendActivity'
-  | 'insightSource'
-> {
+): Pick<ServicesQuery, 'observed' | 'resourcePage' | 'resourceView' | 'endpointSelection' | 'frontendActivity'> {
   if (params.get('observed') !== 'true' || !serviceName) return {};
   const resourcePage = params.get('resourcePage');
   const database = params.get('resourceView') === 'database';
   const frontendActivity = readFrontendActivity(params);
-  const runtimeMetric = readRuntimeMetric(params);
-  const insightSource = insightSignals.find(signal => signal === params.get('insightSource'));
   const endpointSelection = database ? undefined : parseEndpointSelection(params);
   return {
     observed: true,
-    ...(runtimeMetric ? { runtimeMetric } : {}),
     ...(frontendActivity ? { frontendActivity } : {}),
-    ...(insightSource ? { insightSource } : {}),
     ...(database ? { resourceView: 'database' } : {}),
     ...(endpointSelection ? { endpointSelection } : {}),
     ...(resourcePage && /^[1-9]\d*$/u.test(resourcePage) && Number(resourcePage) <= 2_147_483_647
@@ -148,12 +147,82 @@ export function parseServicesQuery(params: URLSearchParams): ServicesQuery {
       delete query.pageIndex;
     }
   }
-  return query;
+  if (hasChangeScope(params)) readChangeSelection(params, query);
+  return query.observed || query.section ? { ...query, ...readServiceEvidence(params) } : query;
+}
+
+function readChangeSelection(params: URLSearchParams, query: ServicesQuery) {
+  const anchor = serviceTimeBound(params.getAll('anchor'));
+  if (inServiceWindow(query, anchor)) query.anchor = anchor;
+  if (params.get('section') !== 'changes') return;
+  query.section = 'changes';
+  if (params.get('resolve') === 'true') query.resolve = true;
+  const [event, ...others] = params.getAll('deploymentEvent');
+  if (!others.length && validDeploymentEvent(event)) query.deploymentEvent = event;
+}
+
+const dimensions = ['serviceName', 'serviceNamespace', 'environment'] as const;
+const serviceFields = ['entityId', ...dimensions];
+const changeScopeFields = ['section', 'observed', 'monitorId', 'resolve', ...serviceFields];
+
+function validChangeHint(value: string | null | undefined) {
+  return value == null || (value.length <= 128 && !!value.trim() && !/\p{Cc}/u.test(value));
+}
+
+export function validServiceChangeHints(scope: QueryContext) {
+  return dimensions.every(key => validChangeHint(scope[key]));
+}
+
+function validChangeId(id: string | null) {
+  return id === null || (/^[1-9]\d{0,18}$/u.test(id) && BigInt(id) <= 9223372036854775807n);
+}
+
+function hasChangeScope(params: URLSearchParams) {
+  if (changeScopeFields.some(field => params.getAll(field).length > 1)) return false;
+  const resolve = params.get('resolve');
+  if (resolve !== null && resolve !== 'true' && resolve !== 'false') return false;
+  if (!validChangeId(params.get('monitorId')) || !validChangeId(params.get('entityId'))) return false;
+  if (params.has('monitorId')) return !serviceFields.some(field => params.has(field));
+  if (!dimensions.every(key => validChangeHint(params.get(key)))) return false;
+  return params.has('entityId') || (params.get('observed') === 'true' && params.has('serviceName'));
+}
+
+function inServiceWindow(query: ServicesQuery, anchor: number) {
+  if (!Number.isSafeInteger(anchor)) return false;
+  const window = servicesExactWindow(query);
+  return window && anchor >= window.from && anchor < window.to;
+}
+
+const maxDeploymentEventLength = 1024;
+const deploymentEventKey = z.union([
+  z.tuple([z.string().trim().min(1), z.string().trim().min(1)]),
+  z.tuple([z.literal('otlp'), z.number().int().positive(), z.string().nullable(), z.number().int().nonnegative()])
+]);
+
+function validDeploymentEvent(value: string | undefined): value is string {
+  if (!value || value.length > maxDeploymentEventLength) return false;
+  try {
+    return deploymentEventKey.safeParse(JSON.parse(value)).success;
+  } catch {
+    return false;
+  }
+}
+
+function writeChangeSelection(params: URLSearchParams, query: ServicesQuery) {
+  if ((!query.section && query.anchor == null) || !hasChangeScope(params)) return;
+  if (query.section === 'changes') {
+    params.set('section', 'changes');
+    if (!params.has('observed')) writeServiceEvidence(params, query);
+    if (query.resolve) params.set('resolve', 'true');
+    if (validDeploymentEvent(query.deploymentEvent)) params.set('deploymentEvent', query.deploymentEvent);
+  }
+  if (query.anchor != null && inServiceWindow(query, query.anchor)) params.set('anchor', String(query.anchor));
 }
 
 export function buildServicesPath(query: ServicesQuery = {}) {
   const params = writeQueryContext(new URLSearchParams(), query);
   writeObservedResources(params, query);
+  writeChangeSelection(params, query);
   textFields.forEach(key => {
     if (query[key]?.trim()) params.set(key, query[key].trim());
   });
@@ -165,13 +234,17 @@ export function buildServicesPath(query: ServicesQuery = {}) {
   return applicationRoutePaths.services + (search ? '?' + search : '');
 }
 
+function writeServiceEvidence(params: URLSearchParams, query: ServicesQuery) {
+  if (query.runtimeMetric && runtimeMetricName.test(query.runtimeMetric))
+    params.set('runtimeMetric', query.runtimeMetric);
+  if (query.insightSource) params.set('insightSource', query.insightSource);
+}
+
 function writeObservedResources(params: URLSearchParams, query: ServicesQuery) {
   if (query.observed && params.has('serviceName')) {
     params.set('observed', 'true');
-    if (query.runtimeMetric && runtimeMetricName.test(query.runtimeMetric))
-      params.set('runtimeMetric', query.runtimeMetric);
+    writeServiceEvidence(params, query);
     if (query.frontendActivity) writeFrontendActivity(params, query.frontendActivity);
-    if (query.insightSource) params.set('insightSource', query.insightSource);
     if (query.resourcePage) params.set('resourcePage', String(query.resourcePage));
     if (query.resourceView) params.set('resourceView', query.resourceView);
     if (!query.resourceView && query.endpointSelection) writeEndpointSelection(params, query.endpointSelection);
@@ -200,12 +273,22 @@ export function servicesExactWindow(query: ServicesQuery) {
     : undefined;
 }
 
+const returnPathLimit = 8192;
+// One UTF-16 code unit may need three percent-encoded UTF-8 bytes.
+const encodedReturnLimit = returnPathLimit + '&deploymentEvent='.length + 9 * maxDeploymentEventLength;
+
 export function canonicalServicesReturnPath(value: string | null | undefined) {
   const prefix = `${applicationRoutePaths.services}?`;
-  if (!value || value.length > 8192 || !value.startsWith(prefix) || /[#\\\r\n]/u.test(value)) return undefined;
+  if (!value || value.length > encodedReturnLimit || !value.startsWith(prefix) || /[#\\\r\n]/u.test(value))
+    return undefined;
   const query = parseServicesQuery(new URLSearchParams(value.slice(prefix.length)));
   if (!servicesExactWindow(query) || !normalizeInvestigationTimeZone(query.timeZone)) return undefined;
   if (query.entityId != null && !/^[1-9]\d*$/u.test(query.entityId)) return undefined;
+  if (
+    value.length > returnPathLimit &&
+    buildServicesPath({ ...query, deploymentEvent: undefined }).length > returnPathLimit
+  )
+    return undefined;
   const canonical = buildServicesPath(query);
   return canonical === value ? canonical : undefined;
 }

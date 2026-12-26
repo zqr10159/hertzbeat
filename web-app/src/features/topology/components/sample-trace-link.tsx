@@ -19,6 +19,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useInRouterContext, useLocation } from 'react-router-dom';
 import { buildExplorePath, type TraceExploreQuery } from '@/features/explore';
+import { ServiceEvidenceLink } from '@/shared/navigation/service-evidence-link';
 import type { ExactTimeWindow } from '@/shared/query-context';
 import { useSharedTimeOptional } from '@/shared/time';
 import {
@@ -35,12 +36,14 @@ export function SampleTraceLink({
   spanId,
   window,
   timeZone,
+  servicesReturnTo,
   children
 }: {
   traceId: string;
   spanId: string | null;
   window: ExactTimeWindow;
   timeZone?: string | undefined;
+  servicesReturnTo?: string | undefined;
   children?: ReactNode;
 }) {
   const { t } = useTranslation();
@@ -55,11 +58,11 @@ export function SampleTraceLink({
     timeZone: timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone
   };
   const label = children ?? t('explore.perses.openTraceAction');
-  return routed ? (
-    <RoutedSampleTraceLink trace={trace}>{label}</RoutedSampleTraceLink>
-  ) : (
-    <a href={buildExplorePath(trace)}>{label}</a>
-  );
+  if (routed && servicesReturnTo === undefined) {
+    return <RoutedSampleTraceLink trace={trace}>{label}</RoutedSampleTraceLink>;
+  }
+  const to = buildExplorePath({ ...trace, servicesReturnTo });
+  return routed ? <ServiceEvidenceLink to={to}>{label}</ServiceEvidenceLink> : <a href={to}>{label}</a>;
 }
 
 function RoutedSampleTraceLink({ trace, children }: { trace: SampleTraceQuery; children: ReactNode }) {

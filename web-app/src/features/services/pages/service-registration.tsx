@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { Alert } from 'antd';
 import { useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -26,8 +27,25 @@ import { useEntityRegistration } from '@/features/entity/queries';
 import { topologyQueryKeys } from '@/features/topology/queries';
 import { servicesQueryKeys } from '../controller/services-query-keys';
 import { useAssignmentOwner, type AssignmentScope } from '../controller/use-service-assignment';
+import { useObservedService } from '../controller/use-observed-service';
+import { ServiceAssignmentAction } from './service-assignment';
 
 type Props = { scope: AssignmentScope; timeZone: string; workspaceId: string };
+
+export function UnassignedServiceActions({ scope, query }: { scope: AssignmentScope; query: ServicesQuery }) {
+  const { t } = useTranslation();
+  const owner = useAssignmentOwner(scope);
+  const { read, workspaceId } = useObservedService(owner ? query : undefined);
+  if (!owner) return null;
+  const row = !read.isError && !read.isFetching ? read.data : undefined;
+  return (
+    <>
+      <ServiceAssignmentAction scope={scope} conflict={row?.registrationConflict} />
+      {row?.registrationConflict && <Alert type="warning" showIcon message={t('entityRegistration.conflictHint')} />}
+      {row && !row.entity && <ServiceCatalogAction {...{ row, scope, workspaceId, query }} />}
+    </>
+  );
+}
 
 export function ServiceCatalogAction({
   scope,

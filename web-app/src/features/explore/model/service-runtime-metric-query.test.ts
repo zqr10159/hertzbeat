@@ -77,3 +77,13 @@ it('offers a single histogram and derives p95 from cumulative buckets without hi
     temporalAggregation: 'raw'
   });
 });
+
+it('groups application metrics by version in a release investigation and retains the selected window', () => {
+  const source = { ...scope, section: 'changes', observed: true, timeZone: 'UTC' } as const;
+  const query = buildRuntimeSeriesQuery(scope, source, item('checkout_duration_ms', 'gauge'));
+  expect(query).toMatchObject({ groupBy: 'service_version', aggregation: 'avg', start: scope.start, end: scope.end });
+  expect(query.servicesReturnTo).toContain('section=changes');
+  expect(buildRuntimeSeriesQuery(scope, source, item('jvm_memory_used_bytes', 'gauge')).groupBy).toBe(
+    'service_version,jvm_memory_type,jvm_memory_pool_name'
+  );
+});

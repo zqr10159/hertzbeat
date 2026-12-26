@@ -17,6 +17,8 @@
 
 import { buildExplorePath } from '@/features/explore';
 import { buildTopologyInvestigationPath } from '@/features/topology/navigation';
+import { buildServicesPath, validServiceChangeHints } from '@/shared/navigation/services-path';
+import type { ServiceInvestigationOrigin } from '@/shared/navigation/use-catalog-location';
 
 import type {
   AlertInvestigationIdentity,
@@ -27,6 +29,33 @@ import type {
 import type { AlertInvestigationRoute } from './alert-investigation-route';
 
 type ReadyRoute = Extract<AlertInvestigationRoute, { kind: 'ready' }>;
+
+export function buildAlertChangesLink(route: ReadyRoute, snapshot: AlertInvestigationSnapshot) {
+  const { monitorId, ...service } = exploreContext(snapshot.identity.identity) ?? {};
+  if (!service.serviceName && !service.entityId && !monitorId) return;
+  const scope = service.serviceName || service.entityId ? service : { monitorId };
+  if (!validServiceChangeHints(scope)) return;
+  const { from: start, to: end, timeZone } = route.window;
+  const path = buildServicesPath({
+    ...scope,
+    observed: !!service.serviceName,
+    section: 'changes',
+    resolve: true,
+    anchor: snapshot.window.anchor,
+    start,
+    end,
+    timeZone
+  });
+  const serviceInvestigation: ServiceInvestigationOrigin = {
+    kind: 'alert',
+    alertId: route.alertId,
+    returnTo: route.returnTo,
+    start,
+    end,
+    timeZone
+  };
+  return { path, state: { serviceInvestigation } };
+}
 
 export function buildAlertInvestigationMetricPath(route: ReadyRoute, snapshot: AlertInvestigationSnapshot) {
   if (snapshot.metrics.state !== 'ready') return undefined;

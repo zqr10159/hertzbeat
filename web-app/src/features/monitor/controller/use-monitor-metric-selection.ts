@@ -17,7 +17,7 @@
 
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import type { SetURLSearchParams } from 'react-router-dom';
 
 import { useOwnsLocation } from '@/shared/navigation/active-location-key';
 import { loadMonitorMetricCatalog } from '../api/monitor-api';
@@ -31,9 +31,10 @@ import {
 } from '../model/monitor-detail-model';
 import { catalogEvidence } from './monitor-metric-query-evidence';
 import { monitorQueryKeys } from './monitor-query-keys';
+import { useMonitorDetailSearch } from './use-monitor-service-return';
 
 export function useMonitorMetricSelection(monitor: Monitor | undefined, embedded: MonitorDetailMetric[]) {
-  const [params, setParams] = useSearchParams();
+  const [params, setParams] = useMonitorDetailSearch(monitor?.id);
   const { catalog, definitions, retryCatalog } = useMonitorMetricCatalog(monitor, embedded);
   const requestedMetric = params.get('metric') ?? '';
   const requestedHistory = params.get('history');
@@ -82,7 +83,7 @@ function useCanonicalMetricParams(input: {
   metricKey: string;
   history: MonitorMetricHistory;
   params: URLSearchParams;
-  setParams: ReturnType<typeof useSearchParams>[1];
+  setParams: SetURLSearchParams;
 }) {
   const { monitor, catalog, requestedHistory, requestedMetric, metricKey, history, params, setParams } = input;
   const ownsLocation = useOwnsLocation();
@@ -106,7 +107,7 @@ function useMetricUrlActions(input: {
   history: MonitorMetricHistory;
   metricKey: string;
   params: URLSearchParams;
-  setParams: ReturnType<typeof useSearchParams>[1];
+  setParams: SetURLSearchParams;
 }) {
   const { catalog, history, metricKey, params, setParams } = input;
   const setMetric = useCallback(

@@ -18,36 +18,55 @@
 import { Button, Drawer, Select } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { formatShortLocalTimeRange } from '@/shared/time';
-import type { ServiceTrendScope } from '../model/service-trend';
+import type { ServiceObservationScope } from '../model/service-trend';
+import type { TopologyFailure } from '../model/topology-model';
 import type { ServiceVersionComparison, VersionPair } from '../model/service-version-comparison';
 import { ServiceVersionEvidence } from './service-version-evidence';
 import styles from './service-version-comparison.module.css';
 
 type Props = {
-  scope: ServiceTrendScope;
+  scope: ServiceObservationScope;
+  changes?: { returnPath: string; diffUrl: string | undefined };
   versions: string[];
   pair: VersionPair;
   data?: ServiceVersionComparison | undefined;
-  failure?: string | undefined;
+  failure?: TopologyFailure['kind'] | undefined;
   close: () => void;
   change: (pair: VersionPair) => void;
   retry: () => void;
 };
 
-export function ServiceVersionComparisonDrawer({ scope, versions, pair, data, failure, close, change, retry }: Props) {
+function comparisonStatus({ data, failure, changes }: Props) {
+  if (data && !failure) return 'serviceMap.noSamples';
+  if (!changes) return 'topology.evidence.' + (failure ?? 'loading');
+  return 'services.state.' + (failure === 'contract' ? 'invalid' : (failure ?? 'loading'));
+}
+
+export function ServiceVersionComparisonDrawer(props: Props) {
   const { t } = useTranslation();
-  const name = scope.source.observation?.name ?? scope.source.entityName;
+  const { scope, versions, pair, data, failure, close, change, retry, changes } = props;
   return (
     <Drawer
       open
       onClose={close}
       width="min(1000px, 94vw)"
-      title={t('serviceMap.context.compareVersions') + ' · ' + name}
+      title={
+        <span className={styles.title}>
+          {t('serviceMap.context.compareVersions')} · {scope.serviceName}
+        </span>
+      }
     >
       <div className={styles.scope}>
-        <time>
-          {formatShortLocalTimeRange(scope.window.from, scope.window.to, { date: true, timeZone: scope.zone })}
-        </time>
+        <div className={styles.window}>
+          <time>
+            {formatShortLocalTimeRange(scope.window.from, scope.window.to, { date: true, timeZone: scope.zone })}
+          </time>
+          {changes?.diffUrl && (
+            <a href={changes.diffUrl} target="_blank" rel="noopener noreferrer">
+              {t('serviceMap.context.viewGitDiff')}
+            </a>
+          )}
+        </div>
         <div className={styles.versions}>
           <VersionChoice
             label={t('serviceMap.context.baselineVersion')}
@@ -68,11 +87,9 @@ export function ServiceVersionComparisonDrawer({ scope, versions, pair, data, fa
         </div>
       </div>
       {!failure && data?.totals.length ? (
-        <ServiceVersionEvidence scope={scope} data={data} pair={pair} />
+        <ServiceVersionEvidence scope={scope} data={data} pair={pair} returnPath={changes?.returnPath} />
       ) : (
-        <p role="status">
-          {t(failure ? 'topology.evidence.' + failure : data ? 'serviceMap.noSamples' : 'topology.evidence.loading')}
-        </p>
+        <p role="status">{t(comparisonStatus(props))}</p>
       )}
       {failure && <Button onClick={retry}>{t('common.retry')}</Button>}
     </Drawer>

@@ -18,6 +18,7 @@
 import { act, cleanup, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { buildServicesPath } from '@/shared/navigation/services-path';
 import { useTraceReturnFocus } from './use-trace-return-focus';
 
 afterEach(cleanup);
@@ -117,6 +118,52 @@ describe('dependency investigation return', () => {
       const { result } = renderHook(() => useTraceReturnFocus(detail, navigate, state));
       act(() => result.current(next));
       expect(navigate).toHaveBeenCalledWith(next);
+    }
+  );
+});
+
+describe('service investigation returns', () => {
+  const window = { start: 1000, end: 2000, timeZone: 'UTC' };
+  const path = buildServicesPath({
+    ...window,
+    section: 'changes',
+    anchor: 1200,
+    observed: true,
+    serviceName: 'shop',
+    environment: 'prod',
+    deploymentEvent: '["ci","7"]'
+  });
+  const catalog = { serviceInvestigation: { kind: 'alert', alertId: 5, returnTo: '/alerts', ...window } };
+  const state = { serviceMapReturn: { path, catalog } };
+  const list = background + '&serviceName=shop&environment=prod&servicesReturnTo=' + encodeURIComponent(path);
+  const focused = list + '&traceId=' + 'a'.repeat(32);
+
+  it('forwards only the matching service visit from list to detail, back and to the service', () => {
+    const navigate = vi.fn();
+    const { result } = renderHook(() => useTraceReturnFocus(list, navigate, { ...state, extra: 'drop' }));
+    act(() => result.current(focused));
+    expect(navigate).toHaveBeenLastCalledWith(focused, { state });
+    act(() => result.current(path));
+    expect(navigate).toHaveBeenLastCalledWith(path, { state: catalog });
+  });
+
+  it.each(['&environment=dev', '&source=self', '&servicesReturnTo=other', '&savedView=another'])(
+    'drops stale state on a conflicting Explore visit %s',
+    suffix => {
+      const navigate = vi.fn();
+      const { result } = renderHook(() => useTraceReturnFocus(list, navigate, state));
+      act(() => result.current(focused + suffix));
+      expect(navigate).toHaveBeenLastCalledWith(focused + suffix);
+    }
+  );
+
+  it.each(['//elsewhere.test', 'https://elsewhere.test', path + '&returnTo=//evil'])(
+    'does not navigate to an untrusted return %s',
+    next => {
+      const navigate = vi.fn();
+      const { result } = renderHook(() => useTraceReturnFocus(list, navigate, state));
+      act(() => result.current(next));
+      expect(navigate).not.toHaveBeenCalled();
     }
   );
 });

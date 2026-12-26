@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Button, Tag } from 'antd';
+import { Button, Space, Tag } from 'antd';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -28,10 +28,12 @@ type ReadyRoute = Extract<AlertInvestigationRoute, { kind: 'ready' }>;
 export function AlertInvestigationHeader({
   route,
   snapshot,
+  onOpenChanges,
   onBack
 }: {
   route: ReadyRoute;
   snapshot: AlertInvestigationSnapshot;
+  onOpenChanges?: (() => void) | undefined;
   onBack: () => void;
 }) {
   const { t } = useTranslation();
@@ -58,7 +60,10 @@ export function AlertInvestigationHeader({
         </div>
         {snapshot.alert.summary ? <p>{snapshot.alert.summary}</p> : null}
       </div>
-      <Button onClick={onBack}>{t('alertInvestigation.actions.back')}</Button>
+      <Space wrap>
+        {onOpenChanges && <Button onClick={onOpenChanges}>{t('services.openChanges')}</Button>}
+        <Button onClick={onBack}>{t('alertInvestigation.actions.back')}</Button>
+      </Space>
     </header>
   );
 }

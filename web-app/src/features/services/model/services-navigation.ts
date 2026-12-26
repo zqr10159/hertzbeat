@@ -17,8 +17,26 @@
 
 import type { ServiceIdentity } from './service-observation';
 import { isLogRecordUid } from '@/shared/query-context/log-record-uid';
-import { safeEntityListPath } from '@/features/entity/navigation';
-import { applicationRoutePaths, buildEntityDetailPath, entityRoutePaths } from '@/shared/navigation/app-paths';
+import { entityMonitorReturnTo, safeEntityListPath } from '@/features/entity/navigation';
+import {
+  alertRoutePaths,
+  applicationRoutePaths,
+  buildAlertInvestigationRoutePath,
+  buildEntityDetailPath,
+  entityRoutePaths,
+  monitorRoutePaths,
+  normalizeAlertCenterReturnTo,
+  parseInternalRouteUrl
+} from '@/shared/navigation/app-paths';
+import { monitorInvestigationPath, type ServiceInvestigationOrigin } from '@/shared/navigation/use-catalog-location';
+import { serviceEvidenceTarget } from '@/shared/navigation/service-return-state';
+import {
+  catalogForVisit,
+  matchesServiceVisit,
+  servicePathQuery,
+  serviceSectionTarget,
+  type ServiceLocation
+} from '@/shared/navigation/service-visit';
 import { safeTopologyContext, sampleWindow } from '@/features/topology/navigation';
 import type { ServiceResourcePage } from '@/shared/service-catalog/service-resource-api';
 import {
@@ -43,7 +61,7 @@ export function buildServiceSignalPath(source: ServicesQuery, signal: SignalKind
     buildInvestigationSignalHandoffPath(signal, context, { ...window, timeZone: source.timeZone ?? 'UTC' }),
     'https://hertzbeat.local'
   );
-  url.searchParams.set('servicesReturnTo', buildServicesPath(source));
+  url.searchParams.set('servicesReturnTo', buildServicesPath({ ...source, timeZone: source.timeZone ?? 'UTC' }));
   if (signal === 'logs' && source.observed && source.serviceName && !source.entityId) {
     const missing = missingLogDimensions(source.serviceNamespace, source.environment);
     if (missing) {
@@ -92,6 +110,7 @@ export function buildObservedDeploymentPath(query: ServicesQuery) {
     serviceName: query.serviceName,
     serviceNamespace: query.serviceNamespace,
     environment: query.environment,
+    anchor: query.anchor,
     start: window.from,
     end: window.to,
     timeZone: query.timeZone ?? 'UTC'
@@ -187,20 +206,68 @@ export function buildServiceLogRecordPath(source: ServicesQuery, uid: string, se
   return target.pathname + target.search;
 }
 
-type ServiceOrigin = {
-  catalogReturn?: string | undefined;
-  serviceListSearch?: string | undefined;
-  serviceMapSearch?: string | undefined;
-};
+export function directoryTarget(path: string, query: ServicesQuery, location: ServiceLocation, endpoints?: string) {
+  if (!parseInternalRouteUrl(path)) return;
+  if (path.startsWith(applicationRoutePaths.explore + '?')) return serviceEvidenceTarget(path, query, location);
+  const next = servicePathQuery(path);
+  if (next?.section) {
+    const target = serviceSectionTarget(query, next, location);
+    return { to: target.path, state: target.state };
+  }
+  if (!next || path !== endpoints || !matchesServiceVisit(query, next)) return { to: path };
+  const serviceListSearch = new URL(buildServicesPath(query), 'https://hertzbeat.local').search;
+  const catalog = catalogForVisit(next, location, location.state?.serviceVisit?.changes);
+  return { to: path, state: { ...catalog, serviceListSearch } };
+}
 
-export function observedServiceOrigin(query: ServicesQuery, origin?: ServiceOrigin) {
-  if (origin?.catalogReturn) return { path: safeEntityListPath(origin.catalogReturn), label: 'catalogIntake.back' };
-  if (origin?.serviceListSearch) {
+type ReturnLink = { path: string; label: string; state?: { serviceInvestigation: ServiceInvestigationOrigin } };
+
+export function observedServiceOrigin(query: ServicesQuery, origin?: ServiceLocation['state']): ReturnLink | undefined {
+  if (!origin) return;
+  if (origin.serviceInvestigation) return investigationOrigin(query, origin.serviceInvestigation);
+  if (origin.catalogReturn) return { path: safeEntityListPath(origin.catalogReturn), label: 'catalogIntake.back' };
+  if (origin.serviceListSearch) {
     const path = canonicalServicesReturnPath(applicationRoutePaths.services + origin.serviceListSearch);
     const parent = parseServicesQuery(new URLSearchParams(origin.serviceListSearch));
-    if (path && !parent.observed && sameWindow(parent, query)) return { path, label: 'common.back' };
+    if (path && !parent.observed && !parent.section && sameWindow(parent, query)) return { path, label: 'common.back' };
   }
-  if (origin?.serviceMapSearch) return mapOrigin(origin.serviceMapSearch, query);
+  if (origin.serviceMapSearch) return mapOrigin(origin.serviceMapSearch, query);
+}
+
+function investigationOrigin(query: ServicesQuery, origin: ServiceInvestigationOrigin) {
+  const { start, end, timeZone, returnTo } = origin;
+  if (origin.kind === 'alert') {
+    const params = new URLSearchParams({
+      start: String(start),
+      end: String(end),
+      timeZone,
+      returnTo: normalizeAlertCenterReturnTo(returnTo) ?? alertRoutePaths.center
+    });
+    return {
+      path: buildAlertInvestigationRoutePath(origin.alertId) + '?' + params.toString(),
+      label: 'alertInvestigation.title'
+    };
+  }
+  if (query.monitorId && query.monitorId !== String(origin.monitorId)) return;
+  const serviceInvestigation = { ...origin, returnTo: monitorParent(returnTo) };
+  return {
+    path: monitorInvestigationPath(serviceInvestigation),
+    label: 'monitor.detail',
+    state: { serviceInvestigation }
+  };
+}
+
+function monitorParent(value: string) {
+  if (value === applicationRoutePaths.dashboard) return value;
+  const url = parseInternalRouteUrl(value);
+  if (url?.pathname !== monitorRoutePaths.list)
+    return entityMonitorReturnTo(value) ?? normalizeAlertCenterReturnTo(value) ?? monitorRoutePaths.list;
+  const filters = new URLSearchParams();
+  for (const key of ['search', 'app', 'status', 'labels', 'sort', 'order', 'pageIndex', 'pageSize']) {
+    const entry = url.searchParams.get(key);
+    if (entry) filters.set(key, entry);
+  }
+  return monitorRoutePaths.list + (filters.size ? '?' + filters.toString() : '');
 }
 
 function mapOrigin(search: string, query: ServicesQuery) {

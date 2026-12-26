@@ -214,15 +214,30 @@ export const appRoutes: RouteObject[] = [
                 ...getAppRouteIdentity('services'),
                 lazy: async () => {
                   const { ServicesPage } = await import('@/features/services');
+                  const CompareVersions = lazy(async () => ({
+                    default: (await import('@/features/topology')).ServiceVersionCompareAction
+                  }));
+                  const MonitorEvidence = lazy(async () => ({
+                    default: (await import('@/features/monitor')).ServiceMonitorEvidence
+                  }));
                   const RuntimeMetrics = lazy(async () => ({
                     default: (await import('@/features/explore')).ServiceRuntimeMetrics
+                  }));
+                  const LogIssues = lazy(async () => ({
+                    default: (await import('@/features/explore')).ExploreErrorIssues
                   }));
                   const LogPatternSummary = lazy(async () => ({
                     default: (await import('@/features/explore')).ServiceLogPatternSummary
                   }));
                   return {
                     Component: () => (
-                      <ServicesPage RuntimeMetrics={RuntimeMetrics} LogPatternSummary={LogPatternSummary} />
+                      <ServicesPage
+                        CompareVersions={CompareVersions}
+                        MonitorEvidence={MonitorEvidence}
+                        LogIssues={LogIssues}
+                        RuntimeMetrics={RuntimeMetrics}
+                        LogPatternSummary={LogPatternSummary}
+                      />
                     )
                   };
                 }

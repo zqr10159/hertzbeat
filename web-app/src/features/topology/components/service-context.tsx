@@ -16,6 +16,7 @@
  */
 
 import { Button } from 'antd';
+import { useInRouterContext } from 'react-router-dom';
 import { MapNavigationLink } from './map-navigation-link';
 import { applicationRoutePaths, buildMonitorDetailPath, buildEntityDetailPath } from '@/shared/navigation/app-paths';
 import { useTranslation } from 'react-i18next';
@@ -26,7 +27,7 @@ import {
   type ServiceContext
 } from '../model/service-context';
 import type { ServiceTrendScope } from '../model/service-trend';
-import { ServiceDeploymentEvidence, ServiceObservedVersions } from './service-release-evidence';
+import { ServiceChangesLink, ServiceDeploymentEvidence, ServiceObservedVersions } from './service-release-evidence';
 import { ServiceAvailability } from './service-availability';
 import { ServiceBurnRateEvidence } from './service-burn-rate-evidence';
 import styles from './service-context.module.css';
@@ -34,6 +35,7 @@ import styles from './service-context.module.css';
 type Props = { data: ServiceContext; scope: ServiceTrendScope; edit: () => void; compare?: (() => void) | undefined };
 export function ServiceContextSection({ data, scope, edit, compare }: Props) {
   const { t, i18n } = useTranslation();
+  const routed = useInRouterContext();
   const stamp = new Intl.DateTimeFormat(i18n.language, {
     dateStyle: 'short',
     timeStyle: 'medium',
@@ -62,6 +64,7 @@ export function ServiceContextSection({ data, scope, edit, compare }: Props) {
         </p>
       )}
       <BoundMonitors data={data} scope={scope} />
+      {routed && <ServiceChangesLink scope={scope} />}
       {deploymentEvidence && <ServiceDeploymentEvidence data={data} scope={scope} stamp={stamp} />}
       {data.versions.length > 0 && <ServiceObservedVersions data={data} stamp={stamp} compare={compare} />}
       {objectiveConfigured && <ServiceAvailability key={scope.source.id} data={data} scope={scope} />}

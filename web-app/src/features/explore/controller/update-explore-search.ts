@@ -18,6 +18,7 @@
 import type { Location, NavigateFunction, SetURLSearchParams } from 'react-router-dom';
 import type { LogAskTimePatch } from '../model/log-ask-window';
 import type { ExactTimeWindow, QueryContext } from '@/shared/query-context';
+import { exploreServiceState } from '@/shared/navigation/service-return-state';
 import {
   buildExplorePath,
   mergeExploreContextChanges,
@@ -67,11 +68,12 @@ export function updateExploreSearch(
   location: Location,
   navigate: NavigateFunction,
   setSearchParams: SetURLSearchParams,
-  immediate = false
+  immediate = false,
+  owner?: string
 ) {
   const marker = path.indexOf('?');
   const nextSearch = new URLSearchParams(marker < 0 ? '' : path.slice(marker + 1));
-  const options = immediate ? { flushSync: true } : undefined;
+  const options = searchOptions(location, path, immediate, owner);
   if (signal === 'logs' && location.hash === '#saved-queries') {
     void navigate({ pathname: location.pathname, search: `?${nextSearch.toString()}`, hash: location.hash }, options);
   } else {
@@ -79,6 +81,12 @@ export function updateExploreSearch(
       signal === 'metrics' && nextSearch.get('signal') === 'metrics' && !nextSearch.has('savedView')
         ? metricSessionFromLocation(location.state)
         : undefined;
-    setSearchParams(nextSearch, metricSession ? { state: { metricSession } } : options);
+    setSearchParams(nextSearch, metricSession ? { ...options, state: { ...options?.state, metricSession } } : options);
   }
+}
+
+function searchOptions(location: Location, path: string, immediate: boolean, owner: string | undefined) {
+  const state = exploreServiceState(location.pathname + location.search, path, location.state, owner);
+  if (!state && !immediate) return;
+  return { ...(immediate && { flushSync: true }), ...(state && { state }) };
 }

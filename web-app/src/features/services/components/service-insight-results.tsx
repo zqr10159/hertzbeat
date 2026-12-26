@@ -16,9 +16,10 @@
  */
 
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { ServiceEvidenceLink as Link } from '@/shared/navigation/service-evidence-link';
 import type { ServicesQuery } from '@/shared/navigation/services-path';
-import type { ServiceInsight, ServiceInsights } from '../model/service-insights';
+import { formatMeasure } from '../model/insight-measure';
+import type { ServiceInsights } from '../model/service-insights';
 import type { ServiceLogInsights } from '../model/service-log-insights';
 import {
   buildResourceSamplePath,
@@ -42,14 +43,25 @@ function emptyReason(data: Data) {
   return data.comparableGroups ? 'services.insights.none' : 'services.insights.insufficient';
 }
 
-export function ServiceInsightResults({ data, query }: { data: Data; query: ServicesQuery }) {
+export function ServiceInsightResults({
+  data,
+  query,
+  highlight
+}: {
+  data: Data;
+  query: ServicesQuery;
+  highlight?: string | undefined;
+}) {
   const { t } = useTranslation();
   if (!data.findings.length) return <p>{t(emptyReason(data))}</p>;
   return (
     <>
       <ul className={styles.results}>
         {data.findings.map(row => (
-          <li key={JSON.stringify([row.kind, row.dimension, row.value])}>
+          <li
+            key={JSON.stringify([row.kind, row.dimension, row.value])}
+            className={row.dimension === 'service.version' && row.value === highlight ? styles.match : undefined}
+          >
             <InsightEvidence row={row} query={query} />
           </li>
         ))}
@@ -99,17 +111,5 @@ function InsightEvidence({ row, query }: { row: Row; query: ServicesQuery }) {
         {event && <Link to={event}>{t('services.insights.deployment')}</Link>}
       </div>
     </>
-  );
-}
-
-function formatMeasure(kind: ServiceInsight['kind'], group: Row['cohort'], locale: string) {
-  if (kind === 'ERROR_RATE' || 'logs' in group) {
-    return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2 }).format(
-      group.errors / ('logs' in group ? group.logs : group.requests)
-    );
-  }
-  if (group.meanLatencyMs === null) return '—';
-  return new Intl.NumberFormat(locale, { style: 'unit', unit: 'millisecond', maximumFractionDigits: 2 }).format(
-    group.meanLatencyMs
   );
 }

@@ -16,6 +16,8 @@
  */
 
 import { lazy, Suspense } from 'react';
+import { Spin } from 'antd';
+import type { ChangeSlots } from '../model/change-slots';
 import { useNormalizationAccess } from '../controller/use-normalization-access';
 import { useSearchParams } from 'react-router-dom';
 import { parseServicesQuery } from '@/shared/navigation/services-path';
@@ -23,13 +25,27 @@ import { ObservedServicePage, type ObservationSlots } from './observed-service-p
 import { ServicesView } from '../components/services-view';
 import { useServicesController } from '../controller/use-services-controller';
 
+const ServiceChangesPage = lazy(async () => ({ default: (await import('./service-changes-page')).ServiceChangesPage }));
+
 const NormalizationRuleDrawer = lazy(async () => ({
   default: (await import('./normalization-rule-drawer')).NormalizationRuleDrawer
 }));
 
-export function ServicesPage(slots: ObservationSlots) {
+export function ServicesPage(slots: ObservationSlots & ChangeSlots) {
   const [params] = useSearchParams();
   const query = parseServicesQuery(params);
+  if (query.section === 'changes')
+    return (
+      <Suspense fallback={<Spin />}>
+        <ServiceChangesPage
+          query={query}
+          MonitorEvidence={slots.MonitorEvidence}
+          RuntimeMetrics={slots.RuntimeMetrics}
+          LogIssues={slots.LogIssues}
+          CompareVersions={slots.CompareVersions}
+        />
+      </Suspense>
+    );
   return query.observed && !query.entityId ? (
     <ObservedServicePage {...slots} query={query} />
   ) : (

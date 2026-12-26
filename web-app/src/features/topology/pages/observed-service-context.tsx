@@ -23,7 +23,7 @@ import { ServiceVersionComparisonDrawer } from '../components/service-version-co
 import { useServiceContext, useServiceSettings } from '../controller/use-service-context';
 import { useServiceVersionComparison } from '../controller/use-service-version-comparison';
 import type { ReactNode } from 'react';
-import type { ServiceTrendScope } from '../model/service-trend';
+import { serviceObservationScope, type ServiceTrendScope } from '../model/service-trend';
 import type { MapSettings } from '../model/service-context';
 import { comparableVersions } from '../model/service-version-comparison';
 
@@ -39,7 +39,8 @@ export function ObservedServiceContext({ children, edit, ...scope }: Props) {
   const { data, failure } = useServiceContext(scope);
   const context = failure ? undefined : data;
   const versions = comparableVersions(context?.versions.map(({ version }) => version) ?? []);
-  const comparison = useServiceVersionComparison(scope, versions);
+  const observation = serviceObservationScope(scope);
+  const comparison = useServiceVersionComparison(observation, versions);
   return (
     <>
       {context ? (
@@ -58,7 +59,7 @@ export function ObservedServiceContext({ children, edit, ...scope }: Props) {
       )}
       {comparison.pair && (
         <ServiceVersionComparisonDrawer
-          scope={scope}
+          scope={observation}
           versions={versions}
           pair={comparison.pair}
           data={comparison.data}

@@ -21,6 +21,7 @@ import { logFilterFailureReason } from '../api/explore-signal-api-model';
 import { useMemo } from 'react';
 import { useExploreSignalSources } from './use-explore-transaction-source';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useServiceOwner } from '@/shared/navigation/use-catalog-location';
 import { useSavedQueryActiveContext } from './use-saved-query-active-context';
 
 import { useQueryContextOptional } from '@/shared/query-context';
@@ -56,6 +57,7 @@ import { exploreQueryNavigation, updateExploreSearch } from './update-explore-se
 export function useExplorePageController() {
   const navigate = useNavigate();
   const location = useLocation();
+  const owner = useServiceOwner();
   const openPath = useTraceReturnFocus(location.pathname + location.search, navigate, location.state);
   const { query: parsedQuery, setSearchParams, canonical } = useExploreLocationQuery();
   const sharedTime = useSharedTimeOptional();
@@ -77,7 +79,7 @@ export function useExplorePageController() {
     investigationRoute.kind === 'trace'
   );
   const updateSearch = (path: string, immediate?: boolean) =>
-    updateExploreSearch(path, query.signal, location, navigate, setSearchParams, immediate);
+    updateExploreSearch(path, query.signal, location, navigate, setSearchParams, immediate, owner);
   const { updateQuery, updateManualQuery } = exploreQueryNavigation(query, context, evidence?.window, updateSearch);
   const time = useExploreRouteTime(query, sharedTime, updateQuery);
   const submission = useWindowedSubmission(query, fixedWindow, sharedWindow, updateManualQuery);
@@ -88,7 +90,7 @@ export function useExplorePageController() {
     transactions.active ? transactions.refresh : queryResult.refetch
   );
   const canCorrectPage = historical && investigationRoute.kind === 'inactive';
-  const correctingPage = useTracePageCorrection(query, queryResult, canCorrectPage);
+  const correctingPage = useTracePageCorrection(query, queryResult, canCorrectPage, location.state);
   return {
     query,
     transactions,

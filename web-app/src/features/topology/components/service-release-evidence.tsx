@@ -16,13 +16,39 @@
  */
 
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { Button } from 'antd';
 import { buildExplorePath } from '@/features/explore';
+import { buildServicesPath, parseServicesQuery, validServiceChangeHints } from '@/shared/navigation/services-path';
+import { serviceEntryState } from '@/shared/navigation/service-visit';
+import { useServiceOwner } from '@/shared/navigation/use-catalog-location';
 import type { ServiceContext } from '../model/service-context';
 import type { ServiceTrendScope } from '../model/service-trend';
+import { parseTopologyQuery } from '../model/topology-model';
+import { serviceDeploymentLink } from '../model/topology-navigation-model';
 import { sampleWindow } from '../navigation/sample-window';
 import { MapNavigationLink } from './map-navigation-link';
 import styles from './service-context.module.css';
+
+export function ServiceChangesLink({ scope }: { scope: ServiceTrendScope }) {
+  const { t } = useTranslation();
+  const [params] = useSearchParams();
+  const owner = useServiceOwner();
+  const link = serviceDeploymentLink(scope.source, {
+    ...parseTopologyQuery(params),
+    window: scope.window,
+    ...(scope.zone && { timeZone: scope.zone })
+  });
+  if (!link) return null;
+  const query = parseServicesQuery(new URL(link.path, 'https://hertzbeat.local').searchParams);
+  if (!query.observed || !validServiceChangeHints(query)) return null;
+  const path = buildServicesPath({ ...query, section: 'changes' });
+  return (
+    <MapNavigationLink to={path} state={serviceEntryState(path, link.state, owner)}>
+      {t('services.openChanges')}
+    </MapNavigationLink>
+  );
+}
 
 type DeploymentProps = { data: ServiceContext; scope: ServiceTrendScope; stamp: Intl.DateTimeFormat };
 

@@ -28,11 +28,11 @@ import { PatternPager } from '../components/log-pattern-controls';
 import { LogIssueMembers } from './log-issue-members';
 import type { LogExploreQuery } from '../model/explore-query';
 
-type Props = { request: IssueRequest; query: LogExploreQuery };
+type Props = { request: IssueRequest; query: LogExploreQuery; release?: string | undefined };
 const initial: IssueFilters = { order: 'users', release: '', filter: '' };
-export function IssueList({ request, query }: Props) {
+export function IssueList({ request, query, release = '' }: Props) {
   const { t } = useTranslation();
-  const [filters, setFilters] = useState(initial),
+  const [filters, setFilters] = useState({ ...initial, release }),
     [page, setPage] = useState(0);
   const [selected, setSelected] = useState<ReturnType<typeof selectIssue>>();
   const read = useLogErrorIssues(request, filters, page);

@@ -19,6 +19,8 @@ import { readTraceView } from '../model/explore-trace-view';
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useOwnsLocation } from '@/shared/navigation/active-location-key';
+import { exploreServiceState } from '@/shared/navigation/service-return-state';
+import { useServiceOwner } from '@/shared/navigation/use-catalog-location';
 import { authoritativePageIndexCorrection } from '@/shared/pagination';
 import { buildExplorePath, type ExploreQuery } from '../model/explore-model';
 import type { HistoricalEvidence } from '../model/explore-result-model';
@@ -30,13 +32,21 @@ type CurrentQuery = {
   isPlaceholderData: boolean;
 };
 
-export function useTracePageCorrection(query: ExploreQuery, result: CurrentQuery, active: boolean) {
+export function useTracePageCorrection(
+  query: ExploreQuery,
+  result: CurrentQuery,
+  active: boolean,
+  routeState?: unknown
+) {
   const navigate = useNavigate();
+  const owner = useServiceOwner();
   const ownsLocation = useOwnsLocation();
   const path = correctedTracePath(query, result, active);
   useEffect(() => {
-    if (path && ownsLocation()) void navigate(path, { replace: true });
-  }, [navigate, ownsLocation, path]);
+    if (!path || !ownsLocation()) return;
+    const state = exploreServiceState(buildExplorePath(query), path, routeState, owner);
+    void navigate(path, { replace: true, ...(state && { state }) });
+  }, [navigate, owner, ownsLocation, path, query, routeState]);
   return path != null;
 }
 

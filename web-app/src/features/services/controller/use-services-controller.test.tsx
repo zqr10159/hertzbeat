@@ -21,6 +21,11 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import type { PropsWithChildren } from 'react';
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { GlobalTimeProvider, RouteTimeProvider } from '@/shared/time';
+import { buildServicesPath } from '@/shared/navigation/services-path';
+import { serviceReturnState } from '@/shared/navigation/service-return-state';
+import { useCatalogLocation } from '@/shared/navigation/use-catalog-location';
+import { buildResourceSamplePath } from '../model/services-navigation';
+import { useObservedEndpoints } from './use-observed-endpoints';
 import { loadEntityRedSignal } from '@/features/entity/queries';
 import { loadServices, loadServiceDetail, loadServiceOperations, loadServiceTraceFreshness } from '../api/services-api';
 import { useServicesController } from './use-services-controller';
@@ -67,12 +72,19 @@ beforeEach(() => {
   vi.mocked(loadEntityRedSignal).mockRejectedValue(new Error('unavailable'));
 });
 afterEach(cleanup);
-function wrapper(path: string, serviceMapSearch?: string) {
+function wrapper(path: string, serviceMapSearch?: string, serviceInvestigation?: unknown) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const url = new URL(path, 'https://hertzbeat.local');
   return ({ children }: PropsWithChildren) => (
     <MemoryRouter
-      initialEntries={[{ pathname: url.pathname, search: url.search, hash: url.hash, state: { serviceMapSearch } }]}
+      initialEntries={[
+        {
+          pathname: url.pathname,
+          search: url.search,
+          hash: url.hash,
+          state: { serviceMapSearch, serviceInvestigation }
+        }
+      ]}
     >
       <QueryClientProvider client={client}>
         <GlobalTimeProvider>
@@ -85,6 +97,63 @@ function wrapper(path: string, serviceMapSearch?: string) {
   );
 }
 describe('services query controller boundaries', () => {
+  const alert = {
+    kind: 'alert',
+    alertId: 12,
+    returnTo: '/alerts?pageIndex=2',
+    start: 1750000000000,
+    end: 1750000060000,
+    timeZone: 'UTC'
+  };
+  const registered = base + '&entityId=7&serviceName=checkout&environment=prod&anchor=1750000000010';
+  it('rebinds a registered investigation to the same exact deployment before opening an endpoint span', async () => {
+    const { result } = renderHook(
+      () => {
+        const page = useServicesController();
+        const endpoints = useObservedEndpoints(page.state.query);
+        return { page, endpoints, location: useLocation(), catalog: useCatalogLocation() };
+      },
+      { wrapper: wrapper(registered + '&serviceNamespace=cart', undefined, alert) }
+    );
+    await waitFor(() => expect(result.current.page.state.paths.endpoints).toBeTruthy());
+    act(() => result.current.page.actions.open(result.current.page.state.paths.endpoints!));
+    const observed = result.current.page.state.query;
+    expect(observed).toMatchObject({ observed: true, anchor: 1750000000010 });
+    expect(result.current.catalog.state?.serviceInvestigation).toEqual(alert);
+    const sample = buildResourceSamplePath(observed, {
+      sampleTime: alert.start + 10,
+      traceId: 'a'.repeat(32),
+      spanId: 'b'.repeat(16)
+    });
+    act(() => result.current.endpoints.actions.open(sample!));
+    expect(serviceReturnState(buildServicesPath(observed), result.current.location.state)).toMatchObject({
+      serviceInvestigation: alert
+    });
+  });
+  it('keeps the original investigation on registered tab changes and drops it when selecting another entity', () => {
+    const { result } = renderHook(() => ({ page: useServicesController(), location: useLocation() }), {
+      wrapper: wrapper(registered, undefined, alert)
+    });
+    const changes = buildServicesPath({ ...result.current.page.state.query, section: 'changes' });
+    act(() => result.current.page.actions.open(changes));
+    expect(result.current.location.state?.serviceInvestigation).toEqual(alert);
+    expect(result.current.location.search).toContain('anchor=1750000000010');
+    act(() => result.current.page.actions.directory());
+    act(() => result.current.page.actions.select(9));
+    expect(result.current.location.state?.serviceInvestigation).toBeUndefined();
+  });
+
+  it('carries the registered investigation through a signal visit', async () => {
+    const { result } = renderHook(() => ({ page: useServicesController(), location: useLocation() }), {
+      wrapper: wrapper(registered, undefined, alert)
+    });
+    await waitFor(() => expect(result.current.page.state.paths.logs).toContain('servicesReturnTo='));
+    act(() => result.current.page.actions.open(result.current.page.state.paths.logs));
+    const { search, state } = result.current.location;
+    const back = new URLSearchParams(search).get('servicesReturnTo')!;
+    expect(serviceReturnState(back, state)).toMatchObject({ serviceInvestigation: alert });
+  });
+
   it('keeps the directory focus request local to the return entry', async () => {
     const original = '?sourceKind=otlp-trace-call&edgeId=selected-call';
     const { result } = renderHook(() => ({ page: useServicesController(), location: useLocation() }), {

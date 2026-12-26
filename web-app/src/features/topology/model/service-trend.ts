@@ -17,13 +17,31 @@
 
 import type { ExactTimeWindow } from '@/shared/query-context';
 import type { CallMeasurements, TopologyNode } from './topology-contract';
-export type ServiceTrendScope = {
+
+export type ServiceObservationScope = {
   window: ExactTimeWindow;
   zone?: string | undefined;
+  serviceName: string;
+  serviceNamespace?: string | undefined;
+  environment?: string | undefined;
+};
+
+export type ServiceTrendScope = Pick<ServiceObservationScope, 'window' | 'zone'> & {
   source: TopologyNode;
   hideInternal?: boolean | undefined;
   target?: TopologyNode | undefined;
 };
+
+export function serviceObservationScope({ window, zone, source }: ServiceTrendScope): ServiceObservationScope {
+  return {
+    window,
+    zone,
+    serviceName: source.observation?.name ?? source.entityName,
+    serviceNamespace: source.namespace,
+    environment: source.environment
+  };
+}
+
 export type CallBucket = {
   start: number;
   requests: number;

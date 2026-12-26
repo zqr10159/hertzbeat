@@ -17,14 +17,12 @@
 
 import { Alert, Button } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
-import { useCatalogLocation } from '@/shared/navigation/use-catalog-location';
 import { buildServicesPath, servicesExactWindow, type ServicesQuery } from '@/shared/navigation/services-path';
-import { OperationalPage, OperationalPageHeader, OperationalStatePanel } from '@/shared/operational-page';
-import { formatShortLocalTimeRange } from '@/shared/time';
+import { OperationalPage, OperationalStatePanel } from '@/shared/operational-page';
+import { ServiceDetailHeader } from './service-detail-header';
 import { ServiceLogPatternsSection, type ServicePatternSlot } from '../components/service-log-patterns-section';
 import { ServiceRuntimeSection, type ServiceRuntimeSlot } from '../components/service-runtime-section';
-import { buildServiceRuntimeQuery, observedServiceOrigin } from '../model/services-navigation';
+import { buildServiceRuntimeQuery } from '../model/services-navigation';
 import { ServiceInsightsSection } from './service-insights-section';
 import { ServiceProfilingSection } from './service-profiling-section';
 import { ServiceFrontendActivitySection } from './service-frontend-activity';
@@ -33,6 +31,8 @@ import { ObservedServiceOverview } from '../components/observed-service-overview
 import { ObservedEndpoints } from './observed-endpoints';
 import { ServiceCatalogAction } from './service-registration';
 import { ServiceAssignmentAction } from './service-assignment';
+import { ServiceSections } from '../components/service-sections';
+import { useServiceSections } from '../controller/use-service-changes';
 import { useObservedService } from '../controller/use-observed-service';
 import type { ServiceObservationRow } from '../model/service-observation';
 import styles from '../components/services-view.module.css';
@@ -41,17 +41,13 @@ import observed from '../components/observed-service.module.css';
 export type ObservationSlots = ServiceRuntimeSlot & ServicePatternSlot;
 export function ObservedServicePage({ query, ...slots }: { query: ServicesQuery } & ObservationSlots) {
   const { t } = useTranslation();
+  const openSection = useServiceSections();
   const { read, workspaceId, window } = useObservedService(query);
   return (
     <div className={styles.pageInset}>
-      <OperationalPage mode="workspace" inset="compact">
-        <OperationalPageHeader
-          title={query.serviceName}
-          description={
-            window && formatShortLocalTimeRange(window.from, window.to, { timeZone: query.timeZone ?? 'UTC' })
-          }
-          actions={<ServiceReturn query={query} window={window} />}
-        />
+      <OperationalPage mode="workspace" inset="compact" alignControls>
+        <ServiceDetailHeader query={query} loading={read.isFetching} />
+        <ServiceSections query={query} open={openSection} />
         {!window ? (
           <OperationalStatePanel kind="error" title={t('services.invalidWindow')} />
         ) : !workspaceId || read.isError ? (
@@ -124,20 +120,4 @@ function Observation({
       <ServiceCostSection {...evidence} />
     </div>
   );
-}
-
-function ServiceReturn({
-  query,
-  window
-}: {
-  query: ServicesQuery;
-  window: ReturnType<typeof useObservedService>['window'];
-}) {
-  const { t } = useTranslation();
-  const origin = observedServiceOrigin(query, useCatalogLocation().state);
-  const directory = buildServicesPath({
-    environmentFilter: query.environment,
-    ...(window ? { start: window.from, end: window.to, timeZone: query.timeZone } : {})
-  });
-  return <Link to={origin?.path ?? directory}>{t(origin?.label ?? 'services.directory')}</Link>;
 }

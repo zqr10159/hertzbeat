@@ -1,0 +1,188 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+.timeline {
+  min-width: 0;
+  padding-block: var(--hb-space-4);
+  border-block: 1px solid var(--hb-border-subtle);
+}
+.tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--hb-space-2);
+}
+.tools h3 {
+  margin: 0;
+  font-size: var(--hb-section-title-size);
+  font-weight: var(--hb-font-weight-strong);
+}
+.canvas {
+  display: flex;
+  gap: var(--hb-space-3);
+  margin: 48px var(--hb-space-4) 26px 0;
+  font-size: var(--hb-font-size-secondary);
+  color: var(--hb-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.scale {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-block: -8px;
+  min-width: 40px;
+}
+.scale span:last-child {
+  margin-top: auto;
+}
+.plot {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 112px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.axis {
+  position: absolute;
+  inset: calc(100% + var(--hb-space-1)) 0 auto;
+  display: flex;
+  justify-content: space-between;
+}
+.grid {
+  border-top: 1px solid var(--hb-border-subtle);
+}
+.bar {
+  position: absolute;
+  min-height: 2px;
+  width: min(3.55%, 40px);
+  bottom: 0;
+  background: var(--hb-brand-accent);
+  opacity: 0.65;
+  border-radius: 2px 2px 0 0;
+}
+.bar:hover {
+  opacity: 1;
+}
+.marker,
+.anchor {
+  position: absolute;
+  border-inline-start: 1px dashed currentColor;
+  color: var(--hb-text-muted);
+  top: -8px;
+  bottom: 0;
+  pointer-events: none;
+}
+.marker[data-status='FAILED'] {
+  color: var(--hb-status-unavailable);
+}
+.marker[data-active='true'],
+.marker:hover,
+.marker:focus-within {
+  color: var(--hb-brand-accent);
+  border-inline-start: 2px solid;
+  z-index: 1;
+}
+.marker button {
+  position: absolute;
+  padding: 0;
+  background: none;
+  border: 0;
+  width: 28px;
+  height: 28px;
+  top: -14px;
+  left: -15px;
+  cursor: pointer;
+  pointer-events: auto;
+  color: inherit;
+}
+.marker button > span {
+  border-radius: 50%;
+  background: var(--hb-bg-raised);
+  font-size: var(--hb-font-size-body);
+}
+.marker button:empty::before {
+  display: block;
+  content: '';
+  margin: auto;
+  width: 10px;
+  height: 10px;
+  border: 2px solid currentColor;
+  background: var(--hb-bg-raised);
+  transform: rotate(45deg);
+}
+.marker[data-active='true'] button:empty::before {
+  background: currentColor;
+}
+.anchor {
+  color: var(--hb-status-unavailable);
+}
+.anchor span {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  white-space: nowrap;
+  color: var(--hb-text-primary);
+  font-weight: var(--hb-font-weight-medium);
+}
+.anchor span[data-left='true'] {
+  right: 0;
+}
+.empty {
+  position: absolute;
+  align-self: center;
+  top: 50%;
+  transform: translateY(-50%);
+  padding-inline: var(--hb-space-2);
+  background: var(--hb-content-bg);
+  text-align: center;
+}
+@container (max-width:620px) {
+  .canvas {
+    margin-inline-end: var(--hb-space-3);
+    gap: var(--hb-space-2);
+  }
+  .scale {
+    min-width: 24px;
+  }
+  .plot {
+    height: 88px;
+  }
+  .tools :global(.ant-segmented-item-label) {
+    font-size: var(--hb-font-size-secondary);
+    padding-inline: var(--hb-space-2);
+  }
+  .axis span {
+    text-align: center;
+    max-width: 66px;
+    line-height: 15px;
+  }
+  .axis span:nth-child(even) {
+    display: none;
+  }
+  .anchor span {
+    white-space: normal;
+    width: max-content;
+    max-width: 114px;
+    line-height: 16px;
+  }
+  .canvas {
+    margin-block-start: 56px;
+  }
+}

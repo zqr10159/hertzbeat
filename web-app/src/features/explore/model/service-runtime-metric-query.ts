@@ -42,11 +42,12 @@ export function isRuntimeHistogram(item: RuntimeMetric) {
 export function buildRuntimeSeriesQuery(scope: RuntimeMetricScope, source: ServicesQuery, metric: RuntimeMetric) {
   const histogram = isRuntimeHistogram(metric);
   const jvm = jvmDimensions.find(([prefix]) => metric.metricName.startsWith(prefix))?.[1];
+  const grouping = source.section === 'changes' ? 'service_version' : 'service_instance_id';
   const scalarAggregation = metric.metadata?.declaredType === 'gauge' ? 'avg' : 'sum';
   return {
     ...scope,
     query: metric.metricName,
-    groupBy: jvm ? 'service_instance_id,' + jvm : 'service_instance_id',
+    groupBy: jvm ? grouping + ',' + jvm : grouping,
     aggregation: histogram ? 'histogram_p95' : scalarAggregation,
     temporalAggregation: histogram && metric.metadata?.temporality === 'cumulative' ? 'rate' : 'raw',
     step: String(Math.max(1, Math.ceil((scope.end - scope.start) / 240_000))),

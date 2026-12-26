@@ -22,6 +22,8 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { QueryContextProvider } from '@/shared/query-context';
+import { buildServicesPath } from '@/shared/navigation/services-path';
+import { serviceEntryState } from '@/shared/navigation/service-visit';
 import { GlobalTimeProvider, RouteTimeProvider, useSharedTime, type SharedTimeValue } from '@/shared/time';
 
 import { buildTraceInvestigationPath } from '../model/explore-investigation-model';
@@ -45,6 +47,79 @@ describe('Explore page controller', () => {
     api.loadMetricSignal.mockResolvedValue(metricConsole([]));
     api.loadLogSignal.mockResolvedValue(logEvidence(page([])));
     api.loadTraceSignal.mockResolvedValue(page([]));
+  });
+
+  it('preserves only a matching service origin across canonicalization, signal changes and search', async () => {
+    const window = { start: 1000, end: 2000, timeZone: 'UTC' };
+    const path = buildServicesPath({
+      ...window,
+      section: 'changes',
+      observed: true,
+      serviceName: 'shop',
+      environment: 'prod'
+    });
+    const catalog = { serviceInvestigation: { kind: 'alert', alertId: 11, ...window, returnTo: '/alerts' } };
+    const serviceMapReturn = { path, catalog };
+    const routed = renderController([
+      {
+        pathname: '/explore',
+        search:
+          '?signal=traces&serviceName=shop&environment=prod&start=1000&end=2000&timeZone=UTC&servicesReturnTo=' +
+          encodeURIComponent(path),
+        state: { serviceMapReturn, unrelated: 'drop' }
+      }
+    ]);
+    await waitFor(() => expect(routed.router.state.location.search).toContain('timeRange='));
+    expect(routed.router.state.location.state).toEqual({ serviceMapReturn });
+    act(() => routed.current().updateQuery({ signal: 'logs' }));
+    await waitFor(() => expect(routed.current().query.signal).toBe('logs'));
+    expect(routed.router.state.location.state).toEqual({ serviceMapReturn });
+    act(() => routed.current().updateQuery({ environment: 'dev' }));
+    await waitFor(() => expect(routed.current().query.environment).toBe('dev'));
+    expect(routed.current().query.servicesReturnTo).toBeUndefined();
+    expect(routed.router.state.location.state).toBeNull();
+  });
+
+  it.each([true, false])(
+    'drops visits from a different session on Explore updates (canonicalize %s)',
+    async canonicalize => {
+      const path = buildServicesPath({ start: 1000, end: 2000, timeZone: 'UTC', section: 'changes', monitorId: '7' });
+      const catalog = serviceEntryState(path, { serviceListSearch: '?view=registered' }, 'another workspace');
+      const query = {
+        signal: 'traces',
+        timeRange: 'last-30m',
+        start: '1000',
+        end: '2000',
+        timeZone: 'UTC',
+        servicesReturnTo: path
+      };
+      const params = new URLSearchParams(query);
+      if (canonicalize) params.delete('timeRange');
+      const routed = renderController([
+        { pathname: '/explore', search: '?' + params.toString(), state: { serviceMapReturn: { path, catalog } } }
+      ]);
+      if (!canonicalize) act(() => routed.current().updateQuery({ signal: 'logs' }));
+      await waitFor(() => expect(routed.router.state.location.state).toBeNull());
+      routed.unmount();
+    }
+  );
+
+  it('rejects multiple or conflicting service returns in a direct Explore URL', () => {
+    const path = buildServicesPath({
+      start: 1000,
+      end: 2000,
+      timeZone: 'UTC',
+      section: 'changes',
+      observed: true,
+      serviceName: 'api',
+      environment: 'prod'
+    });
+    for (const extra of ['environment=dev', 'servicesReturnTo=' + encodeURIComponent(path), 'source=self']) {
+      const params = new URLSearchParams(
+        'signal=traces&serviceName=api&servicesReturnTo=' + encodeURIComponent(path) + '&' + extra
+      );
+      expect(parseExploreQuery(params).servicesReturnTo).toBeUndefined();
+    }
   });
 
   it('binds syntax diagnostics to the failed historical query and drops them after a new request', async () => {

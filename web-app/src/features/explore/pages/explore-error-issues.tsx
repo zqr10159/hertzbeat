@@ -28,11 +28,13 @@ const IssueList = lazy(async () => ({ default: (await import('./log-issue-list')
 export function ExploreErrorIssues({
   query,
   window,
-  revision
+  revision,
+  release
 }: {
   query: LogExploreQuery;
   window: ExactTimeWindow;
   revision: number;
+  release?: string | undefined;
 }) {
   const { t } = useTranslation();
   const actor = useLogPreferenceScope();
@@ -48,9 +50,9 @@ export function ExploreErrorIssues({
   const request = issueRequest(actor, query, window, revision);
   const origin = { ...query, start: window.from, end: window.to, windowMode: undefined, autoRefreshMs: undefined };
   return (
-    <LogIssueDisclosure key={JSON.stringify(request)}>
+    <LogIssueDisclosure key={JSON.stringify([request, release])}>
       <Suspense fallback={<span role="status">{t('common.loading')}</span>}>
-        <IssueList query={origin} request={request} />
+        <IssueList query={origin} request={request} release={release} />
       </Suspense>
     </LogIssueDisclosure>
   );

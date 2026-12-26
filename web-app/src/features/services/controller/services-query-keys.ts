@@ -19,6 +19,9 @@ import { servicesQueryRoot as root } from '@/shared/service-catalog/service-prof
 import { servicesExactWindow, type ServicesQuery } from '@/shared/navigation/services-path';
 import { scopedQueryKey } from '@/shared/query-context';
 export const servicesQueryKeys = {
+  deliverySettings: (workspaceId: string, entityId: string | undefined) =>
+    [...root, 'delivery-settings', workspaceId, entityId] as const,
+  changes: (workspaceId: string, scope: string | undefined) => [...root, 'changes', workspaceId, scope] as const,
   resources: (workspace: string, query: ServicesQuery, revision: number) =>
     scopedQueryKey(
       [...root, 'resources', workspace, query.resourceView, query.resourcePage ?? 1],

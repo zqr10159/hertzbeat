@@ -41,11 +41,13 @@ vi.mock('../controller/use-alert-investigation-controller', () => ({
 vi.mock('../components/alert-investigation-view', () => ({
   AlertInvestigationView: (props: {
     onBack: () => void;
+    onOpenChanges?: () => void;
     onOpenLog: (record: unknown) => void;
     onOpenTrace: (trace: unknown) => void;
   }) => (
     <div data-testid="ready-view">
       <button onClick={props.onBack}>back</button>
+      {props.onOpenChanges && <button onClick={props.onOpenChanges}>changes</button>}
       <button onClick={() => props.onOpenLog(alertInvestigationSnapshot().logs.records[0])}>log</button>
       <button onClick={() => props.onOpenTrace(alertInvestigationSnapshot().traces.traces[0])}>trace</button>
     </div>
@@ -54,7 +56,12 @@ vi.mock('../components/alert-investigation-view', () => ({
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 
 function Location() {
-  return <output data-testid="location">{useLocation().pathname + useLocation().search}</output>;
+  const location = useLocation();
+  return (
+    <output data-testid="location" data-state={JSON.stringify(location.state)}>
+      {location.pathname + location.search}
+    </output>
+  );
 }
 
 function renderPage(path: string) {
@@ -96,6 +103,21 @@ describe('AlertInvestigationPage', () => {
 
     expect(screen.getByRole('alert')).toBeInTheDocument();
     expect(document.querySelector('[data-alert-investigation="true"]')).toBeInTheDocument();
+  });
+
+  it('passes the alert return context separately from the changes URL', () => {
+    const route = alertReadyRoute();
+    const snapshot = alertInvestigationSnapshot();
+    controller.state = { kind: 'ready', route, snapshot, perses: createAlertInvestigationPersesResults(snapshot) };
+    renderPage('/alerts/11/investigate?start=1000&end=2000&timeZone=UTC');
+    fireEvent.click(screen.getByRole('button', { name: 'changes' }));
+    const location = screen.getByTestId('location');
+    expect(location).toHaveTextContent('/observability/services?');
+    expect(location).toHaveTextContent('section=changes');
+    expect(location).toHaveTextContent('anchor=1500');
+    expect(location).not.toHaveTextContent('returnTo');
+    expect(JSON.parse(location.dataset.state!)).toMatchObject({ serviceInvestigation: { alertId: 11 } });
+    expect(JSON.parse(location.dataset.state!)).toHaveProperty('serviceVisit.scope');
   });
 
   it('preserves the frozen scope when opening focused trace evidence', () => {

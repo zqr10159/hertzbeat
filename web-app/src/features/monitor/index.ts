@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+export { ServiceMonitorEvidence } from './pages/service-monitor-evidence';
 export { MonitorDetailPage } from './pages/monitor-detail-page';
 export { MonitorEditorPage } from './pages/monitor-editor-page';
 export { MonitorListPage } from './pages/monitor-list-page';

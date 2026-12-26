@@ -17,6 +17,7 @@
 
 import type { SetURLSearchParams } from 'react-router-dom';
 import { expect, it, vi } from 'vitest';
+import { buildServicesPath } from '@/shared/navigation/services-path';
 import { DEFAULT_LOG_ANALYSIS, encodeLogAnalysis } from '@/platform/perses';
 import { exploreQueryContext } from '../model/explore-context-model';
 import { exploreQueryNavigation, updateExploreSearch } from './update-explore-search';
@@ -72,3 +73,32 @@ it('preserves only the current metric session and drops it on opening a saved vi
     undefined
   ]);
 });
+
+it.each(['', '#saved-queries'])(
+  'keeps a bounded service visit through pagination %s and drops a changed scope',
+  hash => {
+    const window = { start: 1000, end: 2000, timeZone: 'UTC' };
+    const path = buildServicesPath({
+      ...window,
+      section: 'changes',
+      observed: true,
+      serviceName: 'shop',
+      environment: 'prod'
+    });
+    const catalog = { serviceInvestigation: { kind: 'alert', alertId: 5, returnTo: '/alerts', ...window } };
+    const serviceMapReturn = { path, catalog };
+    const search = '?signal=logs&serviceName=shop&environment=prod&servicesReturnTo=' + encodeURIComponent(path);
+    const location = { pathname: '/explore', search, hash, key: 'logs', state: { serviceMapReturn, private: 'drop' } };
+    const write = vi.fn();
+    updateExploreSearch('/explore' + search + '&page=2', 'logs', location, write, write, true);
+    expect(write.mock.calls[0]?.[1]).toEqual({ flushSync: true, state: { serviceMapReturn } });
+    updateExploreSearch(
+      '/explore' + search.replace('environment=prod', 'environment=dev'),
+      'logs',
+      location,
+      write,
+      write
+    );
+    expect(write.mock.calls[1]?.[1]).toBeUndefined();
+  }
+);

@@ -20,9 +20,12 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import type { TFunction } from 'i18next';
 import { afterEach, expect, it, vi } from 'vitest';
 import { loadLogPatternSample } from '../api/explore-log-patterns-api';
-import { MemoryRouter } from 'react-router-dom';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
+import { buildServicesPath } from '@/shared/navigation/services-path';
+import { serviceReturnState } from '@/shared/navigation/service-return-state';
 import { ExploreLogPatternWorkspace, ServiceLogPatternSummary } from './explore-log-pattern-workspace';
 
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }));
 vi.mock('../api/explore-log-patterns-api', () => ({
   buildLogPatternSamplePath: () => '/api/logs/list?proof=1',
   loadLogPatternSample: vi.fn()
@@ -30,6 +33,43 @@ vi.mock('../api/explore-log-patterns-api', () => ({
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+it('carries the service origin through the log patterns shortcut', async () => {
+  const query = { start: 1000, end: 2000, timeZone: 'UTC', serviceName: 'orders' };
+  const path = buildServicesPath({ ...query, observed: true });
+  const { pathname, search } = new URL(path, 'https://hertzbeat.local');
+  const serviceMapSearch = '?sourceKind=otlp-trace-call&nodeId=node-1';
+  const router = createMemoryRouter(
+    [
+      {
+        path: pathname,
+        element: (
+          <ServiceLogPatternSummary
+            query={{
+              ...query,
+              signal: 'logs',
+              timeRange: 'last-30m',
+              logAggregation: 'patterns',
+              servicesReturnTo: path
+            }}
+            window={{ from: query.start, to: query.end }}
+          />
+        )
+      },
+      { path: '/explore', element: <output>results</output> }
+    ],
+    { initialEntries: [{ pathname, search, state: { serviceMapSearch } }] }
+  );
+  vi.mocked(loadLogPatternSample).mockResolvedValueOnce({ content: [], totalElements: 0 });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  );
+  fireEvent.click(screen.getByRole('link'));
+  await screen.findByText('results');
+  expect(serviceReturnState(path, router.state.location.state)).toMatchObject({ serviceMapSearch });
 });
 
 it('shows sample failure and recovers the same query through Retry', async () => {

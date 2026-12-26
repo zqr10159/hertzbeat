@@ -31,6 +31,7 @@ import { useQueryDraft } from '@/shared/query-context';
 import { formatShortLocalTimeRange, useSharedTime } from '@/shared/time';
 import {
   buildObservedDeploymentPath,
+  directoryTarget,
   buildServiceSignalPath,
   buildDeploymentDirectoryPath,
   serviceRecordPath
@@ -44,7 +45,7 @@ import {
 import { useServiceQueries } from './use-service-queries';
 
 export function useServicesController(): { state: ServicesViewModel; actions: ServicesActions } {
-  const { params, query, time, update, open, navigate, map, returnRowId } = useDirectoryRoute();
+  const { params, query, time, update, open, map, returnRowId } = useDirectoryRoute();
   const window = servicesExactWindow(query);
   const draft = useQueryDraft<ServicesViewModel['draft']>(params.toString(), {
     search: query.search ?? '',
@@ -87,7 +88,7 @@ export function useServicesController(): { state: ServicesViewModel; actions: Se
       operation: (operation, errorsOnly) => {
         if (!signalSource || !paths.traces) return;
         const next = { ...signalSource, operation, errorsOnly };
-        void navigate(buildServiceSignalPath(next, 'traces'));
+        open(buildServiceSignalPath(next, 'traces'));
       },
       open: path => open(path, paths.endpoints),
       refresh
@@ -99,7 +100,8 @@ function useDirectoryRoute() {
   const [params, setParams] = useOwnedSearchParams();
   const time = useSharedTime();
   const navigate = useNavigate();
-  const { state } = useCatalogLocation();
+  const location = useCatalogLocation();
+  const { state } = location;
   // A quick Back from Explore can remount the directory after the detail has already closed.
   // Keep the focus target on this push only, outside the shareable URL and forwarded catalog state.
   const row = (useLocation().state as { serviceReturnRow?: unknown } | null)?.serviceReturnRow;
@@ -121,17 +123,15 @@ function useDirectoryRoute() {
       next.environmentFilter !== query.environmentFilter ||
       !Object.is(next.start, query.start) ||
       !Object.is(next.end, query.end);
-    const origin = changed ? undefined : state;
+    const leftInvestigation = query.entityId !== next.entityId && (state?.serviceVisit || state?.serviceInvestigation);
+    const origin = changed || leftInvestigation ? undefined : state;
     setParams(buildServicesPath(next).split('?')[1] ?? '', {
       state: focusRowId ? { ...origin, serviceReturnRow: focusRowId } : origin
     });
   };
   const open = (path: string, endpoints?: string) => {
-    const origin =
-      path === endpoints
-        ? { ...state, serviceListSearch: new URL(canonical, 'https://hertzbeat.local').search }
-        : undefined;
-    void navigate(path, { state: origin });
+    const target = directoryTarget(path, query, location, endpoints);
+    if (target) void navigate(target.to, { state: target.state });
   };
   return {
     params,
@@ -139,7 +139,6 @@ function useDirectoryRoute() {
     time,
     update,
     open,
-    navigate,
     returnRowId,
     map: mapFromDirectory(query, state?.serviceMapSearch)
   };

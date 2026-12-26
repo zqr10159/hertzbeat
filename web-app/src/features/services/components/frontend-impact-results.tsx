@@ -17,7 +17,7 @@
 
 import type { PropsWithChildren } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
+import { ServiceEvidenceLink } from '@/shared/navigation/service-evidence-link';
 import type { ServicesQuery } from '@/shared/navigation/services-path';
 import type { FrontendSample, ServiceFrontendImpact } from '../model/service-frontend-impact';
 import { buildResourceSamplePath } from '../model/services-navigation';
@@ -44,9 +44,9 @@ function SampleLink({
     sampleTime: sample.seenAt
   });
   return path ? (
-    <Link to={path} aria-label={name ? t(prefix + 'sampleFor', { name }) : undefined}>
+    <ServiceEvidenceLink to={path} aria-label={name ? t(prefix + 'sampleFor', { name }) : undefined}>
       {children}
-    </Link>
+    </ServiceEvidenceLink>
   ) : (
     children
   );

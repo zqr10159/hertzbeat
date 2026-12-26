@@ -1,0 +1,471 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import { installBackendContract } from './production-browser-support';
+import { signalBody } from './visual-signal-fixtures';
+
+const base = '/api/entities/services/observations/';
+const identity = { serviceName: 'checkout', serviceNamespace: 'commerce', environment: 'canary' };
+const start = 1_772_500_860_000;
+const minute = (offset: number) => start + offset * 60_000;
+const end = minute(20);
+const anchor = minute(12);
+const range = { start: String(start), end: String(end) };
+const scope = { ...identity, ...range };
+const investigation = {
+  observed: 'true',
+  section: 'changes',
+  ...range,
+  timeZone: 'Asia/Seoul',
+  anchor: String(anchor)
+};
+const url = '/observability/services?' + new URLSearchParams({ ...investigation, ...identity }).toString();
+const repositoryUrl = 'https://git.example.org/shop/checkout';
+const suggestion = 'https://git.example.org/shop/new-checkout';
+const pipeline = { id: 'release', url: 'https://ci.example.org/jobs/checkout' };
+const settings = {
+  revision: 'a'.repeat(64),
+  locations: [{ id: 'checkout', provider: 'github', repositoryUrl, paths: [] }],
+  pipelines: [pipeline],
+  suggestions: [{ repositoryUrl: suggestion, paths: [] }],
+  fingerprints: []
+};
+
+function release(version: string, at: number, hash: string) {
+  return {
+    ...identity,
+    eventId: 'build-' + at,
+    source: 'ci',
+    time: minute(at),
+    version,
+    status: 'SUCCESS',
+    rollback: false,
+    repositoryUrl,
+    commitSha: hash.repeat(40),
+    pullRequest: String(at),
+    pipelineId: pipeline.id,
+    runUrl: pipeline.url + '/' + at
+  };
+}
+
+const baseline = release('2.0', 2, 'a');
+const deployed = release('2.1', 6, 'b');
+const failed = { ...release('2.1.1', 9, 'c'), status: 'FAILED' };
+const latest = { ...release('2.2', 16, 'd'), repositoryUrl: suggestion, runUrl: pipeline.url + '-other/16' };
+const empty = {
+  workspaceId: 'default',
+  start,
+  end,
+  candidates: [],
+  events: [],
+  deployments: [],
+  versions: [],
+  trend: [],
+  telemetry: 'unavailable',
+  truncated: false,
+  monitors: []
+};
+const history = {
+  ...empty,
+  state: 'ready',
+  entityId: '18',
+  identity,
+  events: [latest, failed, deployed, baseline]
+};
+const observations = [
+  { version: '2.0', time: minute(3), requests: 20, errors: 2, latencyP95Ms: 100 },
+  { version: '2.1', time: minute(7), requests: 10, errors: 2, latencyP95Ms: 225 },
+  { version: '2.2', time: minute(17), requests: 12, errors: 0, latencyP95Ms: 95 }
+];
+type RuntimeRevision = { repositoryUrl: string; commitSha: string; signals: string[] };
+const ready = {
+  ...history,
+  telemetry: 'ready',
+  versions: observations
+    .map(({ version, time }) => ({
+      version,
+      firstSeen: time,
+      lastSeen: time + 1000,
+      signals: ['traces'],
+      revisions: [] as RuntimeRevision[]
+    }))
+    .reverse(),
+  trend: observations.map(({ time, requests, errors, latencyP95Ms }) => ({ time, requests, errors, latencyP95Ms }))
+};
+const sample = { traceId: 'a'.repeat(32), spanId: 'b'.repeat(16) };
+
+function comparison(params: URLSearchParams) {
+  const pair = [params.get('baselineVersion'), params.get('comparisonVersion')];
+  const rows = observations.filter(row => pair.includes(row.version));
+  const totals = rows.map(({ version, requests, errors, latencyP95Ms }) => ({
+    version,
+    requests,
+    errors,
+    latencyP95Ms
+  }));
+  const errorTypes = pair.includes('2.1')
+    ? [{ ...sample, version: '2.1', name: 'Timeout', requests: 2, seenAt: minute(7) }]
+    : [];
+  return {
+    totals,
+    traffic: rows.map(({ version, time, requests, errors }) => ({ version, start: time, requests, errors })),
+    endpoints: totals.map(row => ({ ...row, name: 'POST /checkout/payments/confirm' })),
+    endpointTotal: 1,
+    errorTypeTotal: errorTypes.length,
+    errorTypes
+  };
+}
+
+async function installChanges(page: Page, context: typeof ready | typeof history = ready) {
+  await installBackendContract(page, { setupComplete: true, authenticated: true });
+  await page.route('**/observations/context/comparison?*', route => {
+    const data = comparison(new URL(route.request().url()).searchParams);
+    return route.fulfill({ json: { code: 0, data, msg: null } });
+  });
+  const insights = { start, end, totalFindings: 0, findings: [] };
+  const noData = { ...insights, status: 'NO_DATA' };
+  const requests = context.trend.reduce((total, row) => total + row.requests, 0);
+  const responses = new Map<string, unknown>([
+    ['/api/entities/18/code-locations', settings],
+    [base + 'context/changes', context],
+    [base + 'context/insights', { ...insights, comparableGroups: 0, requests }],
+    [base + 'context/log-insights', { ...noData, comparableGroups: 0, logs: 0, classifiedLogs: 0, errors: null }],
+    [base + 'context/infrastructure-insights', { ...noData, observedContainers: 0, observations: 0 }],
+    [
+      base + 'directory',
+      {
+        state: 'ready',
+        window: { start, end },
+        candidateLimit: null,
+        totalElements: 0,
+        pageIndex: 0,
+        pageSize: 10,
+        sort: 'errorCount',
+        order: 'desc',
+        population: 'observed_server_spans',
+        source: 'greptime_native_otlp',
+        resolutionSeconds: 0,
+        content: []
+      }
+    ]
+  ]);
+  await page.route(
+    endpoint => responses.has(endpoint.pathname),
+    route =>
+      route.fulfill({ json: { code: 0, data: responses.get(new URL(route.request().url()).pathname), msg: null } })
+  );
+}
+
+const details = (page: Page) => page.getByRole('region', { name: 'Deployment details' });
+const timeline = (page: Page) => page.getByRole('region', { name: 'Change timeline' });
+const deployments = (page: Page) => page.getByRole('region', { name: 'Deployment history' });
+const compare = (page: Page) => page.getByRole('button', { name: 'Compare versions' });
+const drawer = (page: Page) => page.getByRole('dialog', { name: /Compare versions/u });
+
+test('keyboard tab navigation retains the deployment, alert anchor and exact investigation window', async ({
+  page
+}) => {
+  await installChanges(page);
+  const changes = page.getByRole('tab', { name: 'Releases & changes' });
+  const overview = page.getByRole('tab', { name: 'Service overview' });
+  const initial = page.waitForRequest('**/context/changes?*');
+  await page.goto(url);
+  expect(Object.fromEntries(new URL((await initial).url()).searchParams)).toEqual(scope);
+  await expect(changes).toHaveAttribute('aria-selected', 'true');
+  await expect(deployments(page).getByRole('button', { pressed: true })).toHaveText('2.1');
+  await changes.press('ArrowLeft');
+  await expect(overview).toBeFocused();
+  const directory = page.waitForRequest('**/observations/directory?*');
+  await page.keyboard.press('Enter');
+  expect(Object.fromEntries(new URL((await directory).url()).searchParams)).toEqual(scope);
+  await expect(overview).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByText('This page has no services')).toBeVisible();
+  await overview.press('ArrowRight');
+  await expect(changes).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(details(page)).toContainText('Version observed in this window');
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({ ...identity, ...investigation });
+});
+
+test('a timeline selection updates history and compares observations without a diff for unconfirmed code', async ({
+  page
+}) => {
+  await installChanges(page);
+  await page.goto(url);
+  const summary = details(page);
+  await expect(summary.getByRole('link', { name: /#6/u })).toHaveAttribute('href', repositoryUrl + '/pull/6');
+  await timeline(page)
+    .getByRole('button', { name: /^2\.2 ·/u })
+    .press('Space');
+  await expect(deployments(page).getByRole('button', { pressed: true })).toHaveText('2.2');
+  await expect(summary).toContainText('Link not confirmed');
+  await compare(page).press('Enter');
+  const dialog = drawer(page);
+  const totals = dialog.getByRole('region', { name: 'Version totals' });
+  await expect(totals.getByRole('columnheader')).toHaveText(['Measure', '2.1', '2.2', 'Change']);
+  await expect(totals.getByRole('row', { name: /Error rate/u }).getByRole('cell')).toHaveText(['20%', '0%', '-20 pp']);
+  await expect(dialog.getByRole('link', { name: 'View Git diff' })).toHaveCount(0);
+});
+
+test('a history selection scopes the comparison, Git diff and trace sample return path', async ({ page }) => {
+  await installChanges(page);
+  await page.goto(url + '&deploymentEvent=' + encodeURIComponent(JSON.stringify([latest.source, latest.eventId])));
+  await expect(deployments(page).getByRole('button', { pressed: true })).toHaveText('2.2');
+  await deployments(page)
+    .getByRole('button', { name: /^Inspect 2\.1 deployed/u })
+    .press('Enter');
+  await expect(timeline(page).getByRole('button', { pressed: true })).toHaveAccessibleName(/^2\.1 ·/u);
+  const selection = {
+    ...investigation,
+    ...identity,
+    deploymentEvent: JSON.stringify([deployed.source, deployed.eventId])
+  };
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject(selection);
+  const request = page.waitForRequest('**/context/comparison?*');
+  await compare(page).press('Enter');
+  expect(Object.fromEntries(new URL((await request).url()).searchParams)).toEqual({
+    ...scope,
+    baselineVersion: '2.0',
+    comparisonVersion: '2.1'
+  });
+  const dialog = drawer(page);
+  const totals = dialog.getByRole('region', { name: 'Version totals' });
+  await expect(totals.getByRole('columnheader')).toHaveText(['Measure', '2.0', '2.1', 'Change']);
+  await expect(totals.getByRole('row', { name: /Error rate/u }).getByRole('cell')).toHaveText(['10%', '20%', '+10 pp']);
+  await expect(dialog.getByRole('link', { name: 'View Git diff' })).toHaveAttribute(
+    'href',
+    repositoryUrl + '/compare/' + baseline.commitSha + '...' + deployed.commitSha
+  );
+  const sampleLink = dialog.getByRole('link', { name: 'Open trace' });
+  const target = new URL((await sampleLink.getAttribute('href'))!, page.url());
+  expect(target.pathname).toBe('/explore');
+  expect(Object.fromEntries(target.searchParams)).toMatchObject({
+    ...sample,
+    ...range,
+    timeZone: investigation.timeZone
+  });
+  const back = new URL(target.searchParams.get('servicesReturnTo')!, page.url());
+  expect(back.pathname).toBe('/observability/services');
+  expect(Object.fromEntries(back.searchParams)).toMatchObject(selection);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(deployments(page).getByRole('button', { pressed: true })).toHaveText('2.1');
+});
+
+test('a version observed at two commits lists the runtime evidence without choosing a Git diff', async ({ page }) => {
+  const commits = [deployed.commitSha, 'e'.repeat(64)];
+  const revisions = commits.map(commitSha => ({ repositoryUrl, commitSha, signals: ['traces'] }));
+  const versions = ready.versions.map(item => (item.version === deployed.version ? { ...item, revisions } : item));
+  await installChanges(page, { ...ready, versions });
+  await page.goto(url);
+  await expect(deployments(page).getByRole('link', { name: /aaaaaaaa/u })).toHaveAttribute(
+    'href',
+    repositoryUrl + '/commit/' + baseline.commitSha
+  );
+  for (const sha of commits) await expect(details(page)).toContainText(sha.slice(0, 8), { useInnerText: true });
+  await compare(page).press('Enter');
+  const dialog = drawer(page);
+  const totals = dialog.getByRole('region', { name: 'Version totals' });
+  await expect(totals.getByRole('columnheader')).toHaveText(['Measure', '2.0', '2.1', 'Change']);
+  await expect(dialog.getByRole('link', { name: 'View Git diff' })).toHaveCount(0);
+});
+
+test('deployment history remains usable without telemetry and only confirmed destinations become links', async ({
+  page
+}) => {
+  await installChanges(page, history);
+  await page.goto(url);
+  const summary = details(page);
+  await expect(summary).toContainText('Runtime observations unavailable');
+  await expect(timeline(page)).toContainText('No samples for this measure');
+  await expect(compare(page)).toBeDisabled();
+  await expect(summary.getByRole('link', { name: /release/u })).toHaveAttribute('href', deployed.runUrl);
+  await expect(summary.getByRole('link', { name: /bbbbbbbb/u })).toHaveAttribute(
+    'href',
+    repositoryUrl + '/commit/' + deployed.commitSha
+  );
+  // A suggested repository and a sibling path on the confirmed CI host are both untrusted.
+  const row = deployments(page).getByRole('row').filter({ hasText: '2.2' });
+  await row.getByRole('button').press('Enter');
+  await expect(row).toHaveAttribute('aria-selected', 'true');
+  await expect(summary).toContainText('dddddddd');
+  await expect(summary).toContainText('Link not confirmed');
+  await expect(summary.getByRole('link')).toHaveCount(0);
+  await expect(row.getByRole('link')).toHaveCount(0);
+  await expect(summary).not.toContainText('No runtime observation for this version');
+  await expect(compare(page)).toBeDisabled();
+});
+
+test('offers registration only for an unassigned, observed deployment without a catalog conflict', async ({ page }) => {
+  await installChanges(page);
+  const data = { ...ready, entityId: null };
+  await page.route('**/context/changes?*', route => route.fulfill({ json: { code: 0, data } }));
+  let conflict = false;
+  await page.route('**/observations/directory?*', route => {
+    const row = {
+      entity: null,
+      identity: {
+        workspaceId: 'default',
+        entityId: null,
+        entityType: 'service',
+        serviceName: identity.serviceName,
+        serviceNamespace: identity.serviceNamespace,
+        deploymentEnvironment: identity.environment
+      },
+      signals: ['logs'],
+      summary: null,
+      state: 'empty',
+      registrationConflict: conflict
+    };
+    const directory = {
+      state: 'ready',
+      window: { start, end },
+      candidateLimit: null,
+      totalElements: 1,
+      pageIndex: 0,
+      pageSize: 10,
+      sort: 'name',
+      order: 'asc',
+      population: 'observed_server_spans',
+      source: 'greptime_native_otlp',
+      resolutionSeconds: 0,
+      content: [row]
+    };
+    return route.fulfill({ json: { code: 0, data: directory } });
+  });
+  await page.goto(url);
+  const register = page.getByRole('button', { name: 'Register observed services' });
+  await expect(register).toBeVisible();
+  await expect(details(page).getByRole('link')).toHaveCount(0);
+  conflict = true;
+  await page.reload();
+  await expect(page.getByText(/Multiple registered resources match/u)).toBeVisible();
+  await expect(register).toHaveCount(0);
+  await expect(deployments(page).getByRole('button', { pressed: true })).toHaveText('2.1');
+});
+
+async function installAlert(page: Page) {
+  const endpoint = '/api/alerts/7/investigation';
+  const snapshot = signalBody(endpoint, new URLSearchParams(range), 'alert-investigation');
+  if (!snapshot || !('alertId' in snapshot)) throw new Error('Missing alert investigation fixture');
+  const service = {
+    ...snapshot.identity.identity,
+    serviceNamespace: null,
+    deploymentEnvironment: null,
+    entityId: null,
+    entityType: null,
+    monitorId: null
+  };
+  const data = { ...snapshot, window: { start, end, anchor }, identity: { ...snapshot.identity, identity: service } };
+  await page.route('**' + endpoint + '?*', route => route.fulfill({ json: { code: 0, data, msg: null } }));
+}
+
+test('an ambiguous service requires a choice and returns to the original alert investigation', async ({ page }) => {
+  await installChanges(page);
+  await installAlert(page);
+  const candidates = [identity, { ...identity, environment: 'staging' }];
+  const partial = { serviceName: identity.serviceName, resolve: 'true' };
+  await page.route(
+    endpoint => endpoint.pathname === base + 'context/changes' && endpoint.searchParams.has('resolve'),
+    route => route.fulfill({ json: { code: 0, data: { ...empty, state: 'ambiguous', candidates }, msg: null } })
+  );
+  const alert = { ...range, timeZone: investigation.timeZone, returnTo: '/alerts?status=firing&pageIndex=3' };
+  await page.goto('/alerts/7/investigate?' + new URLSearchParams(alert).toString());
+  const initial = page.waitForRequest('**/context/changes?*');
+  await page.getByRole('button', { name: 'View service changes' }).press('Enter');
+  expect(Object.fromEntries(new URL((await initial).url()).searchParams)).toEqual({ ...range, ...partial });
+  expect(new URL(page.url()).searchParams.has('returnTo')).toBe(false);
+  const canary = page.getByRole('button', { name: 'checkout / commerce / canary' });
+  await expect(canary).toBeVisible();
+  await expect(page.getByRole('button', { name: 'checkout / commerce / staging' })).toBeVisible();
+  await expect(deployments(page)).toHaveCount(0);
+  await expect(compare(page)).toHaveCount(0);
+  const exact = page.waitForRequest('**/context/changes?*');
+  await canary.press('Enter');
+  expect(Object.fromEntries(new URL((await exact).url()).searchParams)).toEqual(scope);
+  await expect(deployments(page).getByRole('button', { pressed: true })).toHaveText('2.1');
+  const query = new URL(page.url()).searchParams;
+  expect(Object.fromEntries(query)).toMatchObject({ ...identity, ...investigation });
+  expect(query.has('resolve')).toBe(false);
+  await deployments(page)
+    .getByRole('button', { name: /^Inspect 2\.2 deployed/u })
+    .press('Enter');
+  await expect(deployments(page).getByRole('button', { pressed: true })).toHaveText('2.2');
+  await page.getByRole('link', { name: /Alert investigation/u }).press('Enter');
+  await expect(page.getByRole('heading', { name: 'Checkout latency' })).toBeVisible();
+  const returned = new URL(page.url());
+  expect(returned.pathname).toEqual('/alerts/7/investigate');
+  expect(Object.fromEntries(returned.searchParams)).toEqual(alert);
+});
+
+async function expectFitsHorizontally(target: Locator) {
+  await expect(target).toBeVisible();
+  await expect
+    .poll(() =>
+      target.evaluate(element => {
+        const rect = element.getBoundingClientRect();
+        return rect.left >= -1 && rect.right <= innerWidth + 1 && element.scrollWidth <= element.clientWidth + 1;
+      })
+    )
+    .toBe(true);
+}
+
+for (const width of [390, 900, 1331]) {
+  test('keeps release controls and four comparison columns readable at ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 901 });
+    await installChanges(page);
+    await page.goto(url);
+    const chart = timeline(page);
+    const evidence = page.getByRole('region', { name: 'Related evidence' });
+    await expect(details(page).getByRole('link', { name: /#6/u })).toBeVisible();
+    await expect(compare(page)).toBeEnabled();
+    for (const target of [details(page), chart, deployments(page).getByRole('table'), evidence, compare(page)]) {
+      await expectFitsHorizontally(target);
+    }
+    await expect(chart.getByRole('img', { name: / · 20%$/u })).toBeVisible();
+    await chart.getByRole('radio', { name: 'P95 latency' }).press('Space');
+    await expect(chart.getByRole('img', { name: / · 225 ms$/u })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
+    await compare(page).press('Enter');
+    const dialog = drawer(page);
+    const totals = dialog.getByRole('region', { name: 'Version totals' });
+    await expectFitsHorizontally(totals);
+    await expectFitsHorizontally(dialog.getByRole('region', { name: 'Endpoint comparison' }));
+    await expectFitsHorizontally(dialog.getByRole('region', { name: 'Observed error types' }));
+    await expect(totals.getByRole('columnheader')).toHaveCount(4);
+    await expect
+      .poll(() =>
+        totals.getByRole('columnheader').evaluateAll(headers => {
+          const cells = headers.map(header => header.getBoundingClientRect());
+          const row = headers[0].parentElement!.getBoundingClientRect();
+          return cells.every(
+            (cell, index) => cell.width >= row.width * 0.2 && (index === 0 || cells[index - 1].right <= cell.left + 1)
+          );
+        })
+      )
+      .toBe(true);
+    const sampleLink = dialog.getByRole('link', { name: 'Open trace' });
+    await dialog.getByRole('combobox', { name: 'Comparison version' }).press('Tab');
+    await expect(sampleLink).toBeFocused();
+    await expect(sampleLink).toBeInViewport();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(compare(page)).toBeFocused();
+    await expect(deployments(page).getByRole('button', { pressed: true })).toHaveText('2.1');
+  });
+}
