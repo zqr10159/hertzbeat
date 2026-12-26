@@ -237,6 +237,9 @@ public class EntityDefinitionDocumentRendererService {
             return Collections.emptyMap();
         }
         Map<String, Object> result = new LinkedHashMap<>();
+        if (!CollectionUtils.isEmpty(hertzbeat.getConfirmedDelivery())) {
+            result.put("confirmedDelivery", hertzbeat.getConfirmedDelivery());
+        }
         if (!CollectionUtils.isEmpty(hertzbeat.getCodeLocations())) {
             result.put("codeLocations", hertzbeat.getCodeLocations().stream().map(codeLocation -> {
                 Map<String, Object> item = new LinkedHashMap<>();
@@ -281,6 +284,7 @@ public class EntityDefinitionDocumentRendererService {
             return false;
         }
         return !CollectionUtils.isEmpty(hertzbeat.getCodeLocations())
+                || !CollectionUtils.isEmpty(hertzbeat.getConfirmedDelivery())
                 || !CollectionUtils.isEmpty(hertzbeat.getEvents())
                 || !CollectionUtils.isEmpty(hertzbeat.getLogs())
                 || (hertzbeat.getPerformanceData() != null && !CollectionUtils.isEmpty(hertzbeat.getPerformanceData().getTags()))

@@ -20,6 +20,7 @@ package org.apache.hertzbeat.startup.migration;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.io.InputStream;
@@ -40,7 +41,10 @@ import java.util.Properties;
 import java.util.Set;
 import javax.sql.DataSource;
 import org.apache.hertzbeat.common.entity.ai.SopSchedule;
+import org.apache.hertzbeat.common.observability.gateway.AuthTokenRequestContext;
 import org.apache.hertzbeat.manager.config.H2LegacyHistoryIndexCallback;
+import org.apache.hertzbeat.manager.service.delivery.DeploymentEvent;
+import org.apache.hertzbeat.manager.service.delivery.DeploymentHistory;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationInfo;
 import org.flywaydb.core.api.MigrationVersion;
@@ -49,12 +53,16 @@ import org.flywaydb.core.api.output.MigrateResult;
 import org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.hibernate.SpringImplicitNamingStrategy;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.persistenceunit.PersistenceManagedTypes;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
+import org.springframework.web.server.ResponseStatusException;
 import org.yaml.snakeyaml.Yaml;
 
 /**
@@ -264,6 +272,41 @@ abstract class AbstractMigrationUpgradeTest {
         assertEquals(0, upgrade.migrate().migrationsExecuted);
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void preservesCaseSensitiveDeliveryHistoryAcrossRestart(boolean upgrade) throws SQLException {
+        if (upgrade) {
+            startFromLastReleasedState();
+            createReleasedTokenTable();
+        }
+        assertEquals(1, flyway().migrate().migrationsExecuted);
+        assertEquals(List.of("workspace_id", "service_name", "service_namespace", "environment", "event_time"),
+                indexColumns("hzb_deployment_event").get("idx_deployment_event_scope"));
+        var history = new DeploymentHistory(new JdbcTemplate(dataSource()));
+        var first = new DeploymentEvent("id", "ci", 1, "Cart", null, "prod", "v1", "SUCCESS", false,
+                null, null, null, null, null, null, null, null);
+        var second = new DeploymentEvent("id", "CI", 2, "Cart", null, "prod", "v2", "FAILED", true,
+                "https://git.example/org/cart", "1234567", "14", "build", "https://ci.example/runs/2",
+                "https://ci.example/jobs/2", "https://ci.example/deploy/2", "pkg:oci/cart@v2");
+        AuthTokenRequestContext.bindAuthenticatedWorkspaceId("Team");
+        try {
+            assertFalse(history.record(first).duplicate());
+            assertFalse(history.record(second).duplicate());
+            assertEquals(0, flyway().migrate().migrationsExecuted);
+            assertTrue(history.record(second).duplicate());
+            assertEquals(List.of(second, first), history.between("Team", "Cart", null, "prod", 1, 2));
+            assertEquals(first, history.preceding("Team", "Cart", null, "prod", 3).orElseThrow());
+            assertEquals(List.of(second), history.candidates("Team", "Cart", 2));
+            assertTrue(history.candidates("Team", "cart", 2).isEmpty());
+            assertThrows(ResponseStatusException.class, () -> history.candidates("team", "Cart", 2));
+            AuthTokenRequestContext.bindAuthenticatedWorkspaceId("team");
+            assertTrue(history.candidates("team", "Cart", 2).isEmpty());
+            assertFalse(history.record(first).duplicate());
+        } finally {
+            AuthTokenRequestContext.clear();
+        }
+    }
+
     // Hibernate created this table in 1.9.1 outside the released SQL migrations.
     private void createReleasedTokenTable() throws SQLException {
         execute("""
@@ -312,6 +355,7 @@ abstract class AbstractMigrationUpgradeTest {
             while (tables.next()) {
                 String table = tables.getString("TABLE_NAME");
                 assertFalse("hzb_service_map_binding".equalsIgnoreCase(table)
+                                || "hzb_deployment_event".equalsIgnoreCase(table)
                                 || "hzb_service_dependency_decision".equalsIgnoreCase(table),
                         "released-schema fixture must not pre-create 2.0 service tables");
             }

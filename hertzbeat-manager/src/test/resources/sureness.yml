@@ -53,6 +53,7 @@ resourceRole:
   - /api/entities/services/observations/register/preview===post===[admin]
   - /api/entities/services/observations/register/apply===post===[admin]
   - /api/entities/**===delete===[admin]
+  - /api/delivery/events===post===[admin]
   - /api/monitor===get===[admin]
   - /api/monitor/**===get===[admin]
   - /api/monitor===post===[admin]

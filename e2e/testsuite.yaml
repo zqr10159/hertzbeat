@@ -31,6 +31,7 @@ param:
   monitorFTP: "{{randAlpha 6}}"
   apiTokenName: "e2e-token-{{randAlpha 6}}"
   labelName: "{{randAlpha 3}}"
+  deliveryService: "e2e-delivery-{{randAlpha 12 | lower}}"
 items:
 - name: login
   request:
@@ -76,6 +77,345 @@ items:
       Accept: application/json
   expect:
     statusCode: 401
+
+## Service delivery
+# Reuse only IDs returned by this run. Catalog metadata starts out unconfirmed.
+- name: deliveryCreateService
+  request:
+    api: /api/entities
+    method: POST
+    header: &deliveryJson
+      Authorization: Bearer {{.login.data.token}}
+      Content-type: application/json
+    bodyFromFile: data/delivery-service.json
+  expect:
+    bodyFieldsExpect:
+      code: "0"
+    verify:
+      - data.data > 0
+- name: deliveryReadSuggestions
+  request:
+    api: &deliveryLocations /api/entities/{{.deliveryCreateService.data | int64}}/code-locations
+    header: &deliveryAuth
+      Authorization: Bearer {{.login.data.token}}
+  expect:
+    bodyFieldsExpect:
+      code: "0"
+      data.locations.#: "0"
+      data.pipelines.#: "0"
+      data.suggestions.0.repositoryUrl: https://git.example.org/shop/cart
+      data.suggestions.0.paths.0: services/cart/**
+      data.fingerprints.0: release
+    verify:
+      - &deliveryRevision 'data.data.revision matches "^[a-f0-9]{64}$"'
+- name: deliveryConfirmLinks
+  request:
+    api: *deliveryLocations
+    method: PUT
+    header: &deliveryInitialMatch
+      <<: *deliveryJson
+      If-Match: &deliveryInitialRevision '"{{.deliveryReadSuggestions.data.revision}}"'
+    body: &deliveryLinkSettings |
+      {
+        "locations": [{
+          "provider": "gitlab",
+          "repositoryUrl": "https://Git.example.org/shop/cart.git/",
+          "paths": ["services/cart/**"]
+        }],
+        "pipelines": [{"id": "release", "url": "https://CI.example.org/shop/cart/"}]
+      }
+  expect: &deliverySavedLinks
+    bodyFieldsExpect:
+      code: "0"
+      data.locations.#: "1"
+      data.pipelines.#: "1"
+    verify:
+      - *deliveryRevision
+      - len(data.data.locations[0].id) > 0
+- name: deliveryRejectStaleUpdate
+  request:
+    api: *deliveryLocations
+    method: PUT
+    header: *deliveryInitialMatch
+    body: &deliveryClearLinks |
+      {"locations": [], "pipelines": []}
+  expect: &deliveryStaleSettings
+    statusCode: 412
+    bodyFieldsExpect:
+      code: "15"
+- name: deliveryRejectUnquotedRevision
+  request:
+    api: *deliveryLocations
+    method: PUT
+    header:
+      <<: *deliveryJson
+      If-Match: "{{.deliveryConfirmLinks.data.revision}}"
+    body: *deliveryClearLinks
+  expect: &deliveryInvalidSettings
+    statusCode: 400
+    bodyFieldsExpect:
+      code: "1"
+- name: deliveryRejectPartialUpdate
+  request:
+    api: *deliveryLocations
+    method: PUT
+    header: *deliveryJson
+    body: |
+      {"locations": []}
+  expect: *deliveryInvalidSettings
+- name: deliveryUpdateService
+  request:
+    api: /api/entities/{{.deliveryCreateService.data | int64}}/management
+    method: PUT
+    header: *deliveryJson
+    body: |
+      {"owner": "delivery-e2e"}
+  expect:
+    bodyFieldsExpect:
+      code: "0"
+- name: deliveryReadLinks
+  request:
+    api: *deliveryLocations
+    header: *deliveryAuth
+  expect:
+    bodyFieldsExpect:
+      code: "0"
+      data.revision: "{{.deliveryConfirmLinks.data.revision}}"
+      data.locations.0.id: "{{(index .deliveryConfirmLinks.data.locations 0).id}}"
+      data.locations.0.provider: gitlab
+      data.locations.0.repositoryUrl: https://git.example.org/shop/cart
+      data.locations.0.paths.0: services/cart/**
+      data.pipelines.0.id: release
+      data.pipelines.0.url: https://ci.example.org/shop/cart
+
+# Staging and the native production event share a timestamp, one minute after the CDEvent.
+- name: deliveryPreviousSuccess
+  request:
+    api: /api/delivery/events
+    method: POST
+    header: *deliveryJson
+    body: |
+      {
+        "context": {
+          "specversion": "0.5.0", "type": "dev.cdevents.service.deployed.0.3.0",
+          "id": "{{.param.deliveryService}}-previous", "source": "/e2e/release",
+          "timestamp": "2025-01-01T00:00:00Z"
+        },
+        "subject": {
+          "id": "{{.param.deliveryService}}", "type": "service",
+          "content": {"environment": {"id": "prod"}, "artifactId": "pkg:oci/cart@41"}
+        },
+        "customData": {"serviceNamespace": "shop", "version": "build-41"}
+      }
+  expect:
+    bodyFieldsExpect:
+      code: "0"
+      data.eventId: "{{.param.deliveryService}}-previous"
+      data.duplicate: false
+- name: deliveryOtherEnvironment
+  request:
+    api: /api/delivery/events
+    method: POST
+    header:
+      Authorization: Bearer {{.login.data.token}}
+      Content-type: application/cloudevents+json
+    body: |
+      {
+        "specversion": "1.0", "type": "org.example.deployment",
+        "id": "{{.param.deliveryService}}-stage", "source": "/e2e/release",
+        "time": "2025-01-01T00:01:00Z",
+        "data": {
+          "serviceName": "{{.param.deliveryService}}", "serviceNamespace": "shop",
+          "environment": "stage", "version": "stage-42", "status": "SUCCESS"
+        }
+      }
+  expect:
+    bodyFieldsExpect:
+      code: "0"
+      data.eventId: "{{.param.deliveryService}}-stage"
+      data.duplicate: false
+- name: deliveryPostEvent
+  request: &deliveryEvent
+    api: /api/delivery/events
+    method: POST
+    header: *deliveryJson
+    bodyFromFile: data/delivery-event.json
+  expect:
+    bodyFieldsExpect:
+      code: "0"
+      data.eventId: "{{.param.deliveryService}}-current"
+      data.duplicate: false
+- name: deliveryReplayEvent
+  request: *deliveryEvent
+  expect:
+    bodyFieldsExpect:
+      code: "0"
+      data.eventId: "{{.param.deliveryService}}-current"
+      data.duplicate: true
+- name: deliveryConflict
+  request:
+    api: /api/delivery/events
+    method: POST
+    header: *deliveryJson
+    body: |
+      {
+        "eventId": "{{.deliveryPostEvent.data.eventId}}", "source": "/e2e/release",
+        "time": 1735689660000, "serviceName": "{{.param.deliveryService}}",
+        "serviceNamespace": "shop", "environment": "prod", "version": "build-43", "status": "SUCCESS"
+      }
+  expect:
+    statusCode: 409
+    bodyFieldsExpect:
+      code: "15"
+
+- name: deliveryExactChanges
+  request:
+    api: /api/entities/services/observations/context/changes?serviceName={{.param.deliveryService}}
+    query:
+      serviceNamespace: "shop"
+      environment: "prod"
+      start: "1735689660000"
+      end: "1735689720000"
+    header: *deliveryAuth
+  expect:
+    bodyFieldsExpect:
+      code: "0"
+      data.state: ready
+      data.entityId: "{{.deliveryCreateService.data | int64}}"
+      data.identity.serviceName: "{{.param.deliveryService}}"
+      data.identity.serviceNamespace: shop
+      data.identity.environment: prod
+      data.events.#: "1"
+      data.events.0.eventId: "{{.deliveryPostEvent.data.eventId}}"
+      data.events.0.source: /e2e/release
+      data.events.0.version: build-42
+      data.events.0.status: SUCCESS
+      data.events.0.repositoryUrl: "{{(index .deliveryReadLinks.data.locations 0).repositoryUrl}}"
+      data.events.0.commitSha: abcdef0123456789abcdef0123456789abcdef01
+      data.events.0.pipelineId: "{{(index .deliveryReadLinks.data.pipelines 0).id}}"
+      data.events.0.runUrl: https://ci.example.org/shop/cart/42
+      data.previous.eventId: "{{.deliveryPreviousSuccess.data.eventId}}"
+      data.previous.artifact: pkg:oci/cart@41
+      data.previous.version: build-41
+      data.deployments.#: "0"
+      data.truncated: false
+    verify:
+      - data.data.events[0].time == data.data.start
+      - data.data.previous.time < data.data.start
+      - data.data.telemetry in ["ready", "unavailable"]
+- name: deliveryEntityChanges
+  request:
+    api: /api/entities/services/observations/context/changes?entityId={{.deliveryCreateService.data | int64}}
+    query:
+      start: "1735689600000"
+      end: "1735689660000"
+    header: *deliveryAuth
+  expect:
+    bodyFieldsExpect:
+      code: "0"
+      data.state: ready
+      data.entityId: "{{.deliveryCreateService.data | int64}}"
+      data.identity.serviceName: "{{.param.deliveryService}}"
+      data.identity.serviceNamespace: shop
+      data.identity.environment: prod
+      data.events.#: "2"
+      data.events.0.eventId: "{{.deliveryPostEvent.data.eventId}}"
+      data.events.1.eventId: "{{.deliveryPreviousSuccess.data.eventId}}"
+    verify:
+      - data.data.events[0].time == data.data.end
+      - data.data.events[1].time == data.data.start
+- name: deliveryAmbiguousChanges
+  request:
+    api: /api/entities/services/observations/context/changes?serviceName={{.param.deliveryService}}
+    query:
+      resolve: "true"
+      start: "1735689600000"
+      end: "1735689660000"
+    header: *deliveryAuth
+  expect:
+    bodyFieldsExpect:
+      code: "0"
+      data.state: ambiguous
+      data.candidates.#: "2"
+      data.events.#: "0"
+
+- name: deliveryRejectStaleRemoval
+  request:
+    api: &deliveryLocation "/api/entities/{{.deliveryCreateService.data | int64}}/code-locations/\
+                            {{(index .deliveryReadLinks.data.locations 0).id}}"
+    method: DELETE
+    header:
+      <<: *deliveryAuth
+      If-Match: *deliveryInitialRevision
+  expect: *deliveryStaleSettings
+- name: deliveryRemoveLocation
+  request:
+    api: *deliveryLocation
+    method: DELETE
+    header:
+      <<: *deliveryAuth
+      If-Match: '"{{.deliveryReadLinks.data.revision}}"'
+  expect: &deliveryAfterRemoval
+    verify:
+      - *deliveryRevision
+    bodyFieldsExpect: &deliveryRemainingLinks
+      code: "0"
+      data.locations.#: "0"
+      data.pipelines.#: "1"
+      data.pipelines.0.id: release
+      data.pipelines.0.url: https://ci.example.org/shop/cart
+      data.suggestions.0.repositoryUrl: https://git.example.org/shop/cart
+      data.fingerprints.0: release
+- name: deliveryReadAfterRemoval
+  request:
+    api: *deliveryLocations
+    header: *deliveryAuth
+  expect:
+    bodyFieldsExpect:
+      <<: *deliveryRemainingLinks
+      data.revision: "{{.deliveryRemoveLocation.data.revision}}"
+
+# API clients can also write without If-Match. Use the newly issued location ID.
+- name: deliveryRestoreWithoutCondition
+  request:
+    api: *deliveryLocations
+    method: PUT
+    header: *deliveryJson
+    body: *deliveryLinkSettings
+  expect: *deliverySavedLinks
+- name: deliveryRemoveWithoutCondition
+  request:
+    api: "/api/entities/{{.deliveryCreateService.data | int64}}/code-locations/\
+          {{(index .deliveryRestoreWithoutCondition.data.locations 0).id}}"
+    method: DELETE
+    header: *deliveryAuth
+  expect: *deliveryAfterRemoval
+- name: deliveryReadService
+  request:
+    api: /api/entities/{{.deliveryCreateService.data | int64}}
+    header: *deliveryAuth
+  expect:
+    bodyFieldsExpect:
+      code: "0"
+      data.entity.name: "{{.param.deliveryService}}"
+      data.entity.owner: delivery-e2e
+- name: deliveryDeleteService
+  request:
+    api: /api/entities/{{.deliveryCreateService.data | int64}}
+    method: DELETE
+    header: *deliveryAuth
+  expect:
+    bodyFieldsExpect:
+      code: "0"
+- name: deliveryDeletedServiceLinks
+  request:
+    api: *deliveryLocations
+    header: *deliveryAuth
+  expect:
+    statusCode: 404
+    bodyFieldsExpect:
+      code: "15"
+
 - name: createSitemapMonitor
   request:
     api: /api/monitor

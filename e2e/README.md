@@ -37,6 +37,31 @@ Please follow these steps if you want to run the E2E tests locally.
 * If your environment uses the standalone Compose binary, use `docker-compose` instead of `docker compose`
 * After the run, check `e2e/report/report.md` and `e2e/logs/` for the test result and runtime logs
 
+## Run the service delivery cases
+
+Use an isolated local manager with disposable data and the suite's existing login
+enabled. From the repository root, run the following with Bash 4+ and
+[`atest` v0.0.19](https://github.com/LinuxSuRen/api-testing/releases/tag/v0.0.19)
+on your path. Set `SERVER` to the isolated manager's address.
+
+```bash
+mapfile -t cases < <(awk '/^- name: delivery[A-Z]/ {print $3}' e2e/testsuite.yaml)
+((${#cases[@]})) && SERVER=http://127.0.0.1:1157 atest run \
+  -p e2e/testsuite.yaml --thread 1 --level error login "${cases[@]}"
+```
+
+This selects `login` and all `delivery*` cases in suite order. They create a
+unique service, confirm code locations and a pipeline, check event replay and
+conflicts, and read changes by service identity and entity ID. They also verify
+that resolving a name shared by two environments returns an ambiguous result.
+
+The code location cases use the quoted `revision` from a settings response as
+`If-Match` on PUT and DELETE. They check that stale writes return HTTP 412,
+unquoted revisions return HTTP 400, and clients can still omit the header.
+
+The final cases remove the repository and delete the service. Deployment events
+remain in append-only history. If a run stops early, the service may remain too.
+
 ## Trace operation queries
 
 From the repository root, use JDK 25, Python 3 and the standard web app dependencies.

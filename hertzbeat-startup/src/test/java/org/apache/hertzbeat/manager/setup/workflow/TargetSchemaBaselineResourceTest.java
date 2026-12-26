@@ -182,6 +182,7 @@ class TargetSchemaBaselineResourceTest {
     static Set<String> currentTables() {
         Set<String> tables = new HashSet<>(MAPPED_TABLES);
         tables.addAll(Set.of(
+                "hzb_deployment_event",
                 "hzb_derived_metric",
                 "hzb_log_archive",
                 "hzb_log_archive_delivery",

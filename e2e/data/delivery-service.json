@@ -1,0 +1,23 @@
+{
+  "entity": {
+    "type": "service",
+    "name": "{{.param.deliveryService}}",
+    "namespace": "shop",
+    "environment": "prod",
+    "hertzbeat": {
+      "codeLocations": [
+        {
+          "repositoryURL": "https://git.example.org/shop/cart.git",
+          "paths": [
+            "services/cart/**"
+          ]
+        }
+      ],
+      "pipelines": {
+        "fingerprints": [
+          "release"
+        ]
+      }
+    }
+  }
+}

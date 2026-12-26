@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.usthe.sureness.matcher.DefaultPathRoleMatcher;
 import com.usthe.sureness.processor.exception.UnauthorizedException;
@@ -38,8 +39,12 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.mock.web.MockHttpServletRequest;
 
 /**
  * Release-readiness contracts for shipped entity route authorization templates.
@@ -117,6 +122,19 @@ class EntityRouteAuthorizationConfigTest {
                 () -> assertRoleAllowed("admin", PUT_DEFINITION),
                 () -> assertRoleAllowed("admin", PUT_MANAGEMENT),
                 () -> assertRoleAllowed("admin", DELETE_ENTITY));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"GET,/api/entities/42/code-locations", "PUT,/api/entities/42/code-locations",
+            "DELETE,/api/entities/42/code-locations/main"})
+    void onlyAdministratorsCanReadAndManageCodeLocations(String method, String path) {
+        String resource = path + "===" + method.toLowerCase(Locale.ROOT);
+        assertAll(
+                () -> assertTrue(ManagementRoutes.requiresAdministrator(new MockHttpServletRequest(method, path))),
+                () -> assertAnonymousDenied(resource),
+                () -> assertRoleForbidden("guest", resource),
+                () -> assertRoleForbidden("user", resource),
+                () -> assertRoleAllowed("admin", resource));
     }
 
     @Test

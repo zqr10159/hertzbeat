@@ -1,0 +1,14 @@
+{
+  "eventId": "{{.param.deliveryService}}-current",
+  "source": "/e2e/release",
+  "time": 1735689660000,
+  "serviceName": "{{.param.deliveryService}}",
+  "serviceNamespace": "shop",
+  "environment": "prod",
+  "version": "build-42",
+  "status": "SUCCESS",
+  "repositoryUrl": "https://git.example.org/shop/cart",
+  "commitSha": "abcdef0123456789abcdef0123456789abcdef01",
+  "pipelineId": "release",
+  "runUrl": "https://ci.example.org/shop/cart/42"
+}

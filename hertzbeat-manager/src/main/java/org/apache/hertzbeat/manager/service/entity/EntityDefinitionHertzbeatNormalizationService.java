@@ -55,6 +55,13 @@ public class EntityDefinitionHertzbeatNormalizationService {
             hertzbeat.setLogs(extractDefinitionSavedQueries(hertzbeatMap.get("logs")));
             hertzbeat.setPerformanceData(extractDefinitionPerformanceData(hertzbeatMap.get("performanceData")));
             hertzbeat.setPipelines(extractDefinitionPipelines(hertzbeatMap.get("pipelines")));
+            if (hertzbeatMap.get("confirmedDelivery") != null) {
+                var confirmed = EntityDefinitionMaps.toObjectMap(hertzbeatMap.get("confirmedDelivery"));
+                if (confirmed.isEmpty()) {
+                    throw new IllegalArgumentException("Invalid confirmed delivery settings");
+                }
+                hertzbeat.setConfirmedDelivery(confirmed);
+            }
         }
         if (hertzbeat.getPipelines() == null
                 || CollectionUtils.isEmpty(hertzbeat.getPipelines().getFingerprints())) {
@@ -152,6 +159,7 @@ public class EntityDefinitionHertzbeatNormalizationService {
             return false;
         }
         return !CollectionUtils.isEmpty(hertzbeat.getCodeLocations())
+                || !CollectionUtils.isEmpty(hertzbeat.getConfirmedDelivery())
                 || !CollectionUtils.isEmpty(hertzbeat.getEvents())
                 || !CollectionUtils.isEmpty(hertzbeat.getLogs())
                 || (hertzbeat.getPerformanceData() != null && !CollectionUtils.isEmpty(hertzbeat.getPerformanceData().getTags()))

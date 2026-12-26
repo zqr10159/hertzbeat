@@ -17,16 +17,25 @@
 
 package org.apache.hertzbeat.manager.service.entity;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Tuple;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.apache.hertzbeat.common.entity.manager.ObserveEntity;
 import org.apache.hertzbeat.common.util.SnowFlakeIdGenerator;
 import org.apache.hertzbeat.manager.dao.ObserveEntityDao;
 import org.apache.hertzbeat.manager.pojo.dto.EntityManagementPatch;
+import org.apache.hertzbeat.manager.service.delivery.CodeLocationSettings;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Owns core catalog field application for entity writes.
@@ -39,6 +48,8 @@ public class EntityCoreWriteModelService {
 
     private final EntityWorkspaceAccessService entityWorkspaceAccessService;
     private final ObserveEntityDao observeEntityDao;
+    @PersistenceContext
+    private EntityManager entities;
 
     public EntityCoreWriteModelService(EntityWorkspaceAccessService entityWorkspaceAccessService,
                                        ObserveEntityDao observeEntityDao) {
@@ -49,7 +60,8 @@ public class EntityCoreWriteModelService {
     public ObserveEntity createEntity(ObserveEntity input, String fallbackSource) {
         ObserveEntity entity = new ObserveEntity();
         entity.setId(SnowFlakeIdGenerator.generateId());
-        return saveEntityCore(entity, input, fallbackSource);
+        applyEntityCore(entity, input, fallbackSource);
+        return observeEntityDao.save(entity);
     }
 
     public List<ObserveEntity> createEntities(List<ObserveEntity> inputs, String fallbackSource) {
@@ -67,7 +79,9 @@ public class EntityCoreWriteModelService {
         return observeEntityDao.saveAll(entities);
     }
 
+    @Transactional
     public ObserveEntity saveEntityCore(ObserveEntity target, ObserveEntity source, String fallbackSource) {
+        lockCurrentMetadata(target);
         applyEntityCore(target, source, fallbackSource);
         return observeEntityDao.save(target);
     }
@@ -76,12 +90,34 @@ public class EntityCoreWriteModelService {
         observeEntityDao.deleteById(entityId);
     }
 
+    @Transactional
     public ObserveEntity persistStatus(ObserveEntity entity, String status) {
+        lockCurrentMetadata(entity);
         entity.setStatus(status);
         return observeEntityDao.save(entity);
     }
 
+    private void lockCurrentMetadata(ObserveEntity target) {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()
+                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
+            return;
+        }
+        // Even status and management saves rewrite the JSON column. A projection bypasses the managed entity's
+        // earlier snapshot and shares the row lock with code-location writes until this transaction commits.
+        var row = entities.createQuery("""
+                select e.workspaceId as workspace, e.hertzbeat as metadata from ObserveEntity e
+                where e.id = :id and e.workspaceId is not distinct from :workspace
+                """, Tuple.class)
+                .setParameter("id", target.getId()).setParameter("workspace", target.getWorkspaceId())
+                .setLockMode(LockModeType.PESSIMISTIC_WRITE).getSingleResultOrNull();
+        if (row == null || !Objects.equals(target.getWorkspaceId(), row.get("workspace", String.class))) {
+            throw new IllegalArgumentException("Entity not found");
+        }
+        target.setHertzbeat(row.get("metadata", JsonNode.class));
+    }
+
     public void applyEntityCore(ObserveEntity target, ObserveEntity source, String fallbackSource) {
+        var hertzbeat = CodeLocationSettings.forEntityWrite(target.getHertzbeat(), source.getHertzbeat());
         target.setType(source.getType());
         target.setName(source.getName());
         target.setDisplayName(source.getDisplayName());
@@ -106,7 +142,7 @@ public class EntityCoreWriteModelService {
         target.setContacts(source.getContacts());
         target.setIntegrations(source.getIntegrations());
         target.setExtensions(source.getExtensions());
-        target.setHertzbeat(source.getHertzbeat());
+        target.setHertzbeat(hertzbeat);
         target.setSource(defaultText(source.getSource(), fallbackSource, SOURCE_MANUAL));
         target.setDescription(source.getDescription());
         target.setLabels(source.getLabels());
@@ -115,7 +151,9 @@ public class EntityCoreWriteModelService {
                 source.getWorkspaceId(), target.getWorkspaceId()));
     }
 
+    @Transactional
     public void saveEntityManagement(ObserveEntity target, EntityManagementPatch patch) {
+        lockCurrentMetadata(target);
         // The full write path derives tags and defaults. A sparse edit must leave omitted values intact.
         applyEntityManagement(target, patch);
         observeEntityDao.save(target);

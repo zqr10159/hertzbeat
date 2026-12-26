@@ -968,3 +968,28 @@ CREATE INDEX idx_service_dependency_decision_environment
     ON hzb_service_dependency_decision(workspace_id, source_environment);
 CREATE INDEX idx_service_dependency_decision_edge
     ON hzb_service_dependency_decision(edge_id);
+
+-- Immutable deployment evidence. A producer may reuse its ids in a different workspace.
+CREATE TABLE hzb_deployment_event (
+    workspace_id VARCHAR(128) NOT NULL,
+    event_source VARCHAR(256) NOT NULL,
+    event_id VARCHAR(192) NOT NULL,
+    event_time BIGINT NOT NULL,
+    service_name VARCHAR(128) NOT NULL,
+    service_namespace VARCHAR(128),
+    environment VARCHAR(128),
+    service_version VARCHAR(512) NOT NULL,
+    event_status VARCHAR(16) NOT NULL,
+    is_rollback BOOLEAN NOT NULL,
+    repository_url VARCHAR(2048),
+    commit_sha VARCHAR(64),
+    pull_request VARCHAR(20),
+    pipeline_id VARCHAR(128),
+    run_url VARCHAR(2048),
+    job_url VARCHAR(2048),
+    deployment_url VARCHAR(2048),
+    artifact VARCHAR(512),
+    PRIMARY KEY (workspace_id, event_source, event_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
+CREATE INDEX idx_deployment_event_scope
+    ON hzb_deployment_event(workspace_id, service_name, service_namespace, environment, event_time);

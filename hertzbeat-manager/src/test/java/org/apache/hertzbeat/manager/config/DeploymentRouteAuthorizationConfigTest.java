@@ -18,6 +18,7 @@
 package org.apache.hertzbeat.manager.config;
 
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -29,6 +30,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
+import org.springframework.mock.web.MockHttpServletRequest;
 
 /** Shipped deployment routes require an authenticated administrator. */
 class DeploymentRouteAuthorizationConfigTest {
@@ -52,6 +54,19 @@ class DeploymentRouteAuthorizationConfigTest {
             "script/docker-compose/hertzbeat-postgresql-victoria-metrics/conf/sureness.yml");
 
     @Test
+    void eventWritersRequireAdministratorEvenWithOldPolicy() {
+        assertTrue(ManagementRoutes.requiresAdministrator(new MockHttpServletRequest("POST", "/api/delivery/events")));
+    }
+
+    @Test
+    void eventWritesRequireAdministratorInEachShippedRoleTree() throws Exception {
+        for (String config : SURENESS_CONFIGS) {
+            SurenessPolicyTestSupport.assertPolicy(SurenessPolicyTestSupport.matcher(config),
+                    config, "/api/delivery/events", "post", "[admin]");
+        }
+    }
+
+    @Test
     void everyShippedConfigUsesExactAdminRulesAndNoPublicBypass() {
         List<Executable> checks = new ArrayList<>();
         for (String config : SURENESS_CONFIGS) {
@@ -62,6 +77,8 @@ class DeploymentRouteAuthorizationConfigTest {
 
     private static void assertRules(String config) throws IOException {
         List<String> lines = Files.readAllLines(repoRoot().resolve(config));
+        assertEquals(List.of("  - /api/delivery/events===post===[admin]"),
+                lines.stream().filter(line -> line.contains("/api/delivery")).toList(), config);
         for (String rule : ADMIN_RULES) {
             assertTrue(lines.contains(rule), () -> config + " must contain " + rule.trim());
         }

@@ -17,6 +17,7 @@
 
 package org.apache.hertzbeat.manager.pojo.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.util.List;
 import java.util.Map;
 import lombok.Data;
@@ -109,6 +110,10 @@ public class EntityDefinition {
         private List<SavedQuery> logs;
         private PerformanceData performanceData;
         private Pipelines pipelines;
+
+        /** Read-only snapshot. Only the owning entity's code location API can change confirmations. */
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        private Map<String, Object> confirmedDelivery;
     }
 
     /**
