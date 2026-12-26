@@ -16,8 +16,7 @@
  */
 
 import { RightOutlined } from '@ant-design/icons';
-import { Table } from 'antd';
-import type { ColumnsType } from 'antd/es/table';
+import { Grid, Table, type TableProps } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -27,17 +26,10 @@ import { pageSelectionLabels } from '@/shared/table-selection';
 
 import styles from '../shared/alert-center.module.css';
 import type { AlertCenterActionPolicy } from '../model/alert-capability-model';
-import {
-  alertPageSizes,
-  alertSeverities,
-  alertGroupName,
-  type AlertGroup,
-  type AlertSeverity,
-  type AlertStatus
-} from '../model/alert-model';
-import { alertScopeValues } from '../model/alert-service-labels';
+import { alertPageSizes, type AlertGroup } from '../model/alert-model';
 import type { AlertListState } from '../model/alert-center-view-model';
-import { alertCenterActionColumn, type AlertCenterRowActionHandlers } from './alert-center-action-column';
+import { alertCenterColumns } from './alert-center-columns';
+import type { AlertGroupExpansion } from './alert-center-identity';
 import { AlertCenterGroupDetails } from './alert-center-group-details';
 import { alertCenterRowSelection } from './alert-center-row-selection';
 import { AlertCenterRetryButton } from './alert-center-retry-button';
@@ -61,32 +53,12 @@ type AlertCenterResultsProps = {
   retry: () => unknown;
 };
 
-type AlertCenterColumnsOptions = {
-  t: Translator;
-  actionPolicy: AlertCenterActionPolicy;
-  busy: boolean;
-  actions: AlertCenterRowActionHandlers;
-};
-
-export function AlertCenterResults({
-  actionPolicy,
-  onAcknowledge,
-  busy,
-  state,
-  pageIndex,
-  pageSize,
-  selectedIds,
-  onPageChange,
-  onRemove,
-  onReopen,
-  onResolve,
-  onUnacknowledge,
-  onSelectIds,
-  retry
-}: AlertCenterResultsProps) {
+export function AlertCenterResults(props: AlertCenterResultsProps) {
+  const { actionPolicy, busy, state, pageSize } = props;
   const { t } = useTranslation();
+  const compact = Grid.useBreakpoint().lg === false;
   const [expandedIds, setExpandedIds] = useState<number[]>([]);
-  const fallback = renderResultFallback(state, t, retry);
+  const fallback = renderResultFallback(state, t, props.retry);
   if (fallback) return fallback;
 
   const records = state.kind === 'ready' ? state.records : [];
@@ -94,67 +66,81 @@ export function AlertCenterResults({
     actionPolicy,
     busy,
     records,
-    selectedIds,
-    onSelectIds,
+    props.selectedIds,
+    props.onSelectIds,
     pageSelectionLabels(t)
   );
+  const expansion: AlertGroupExpansion = {
+    expandedIds,
+    onExpand: (expanded, group) => {
+      setExpandedIds(ids => {
+        if (!expanded) return ids.filter(id => id !== group.id);
+        return ids.includes(group.id) ? ids : [...ids, group.id];
+      });
+    }
+  };
   const actions = {
-    acknowledge: onAcknowledge,
-    remove: onRemove,
-    resolve: onResolve,
-    reopen: onReopen,
-    unacknowledge: onUnacknowledge
+    acknowledge: props.onAcknowledge,
+    remove: props.onRemove,
+    resolve: props.onResolve,
+    reopen: props.onReopen,
+    unacknowledge: props.onUnacknowledge
   };
   return (
-    <div className={styles.resultSurface} data-alert-workbench>
+    <div className={styles.resultSurface} data-alert-workbench data-compact={compact}>
       <Table<AlertGroup>
         className={styles.alertTable ?? ''}
         rowKey="id"
         size="small"
         loading={state.kind === 'loading'}
         dataSource={records}
-        columns={buildColumns({ t, actionPolicy, busy, actions })}
+        tableLayout={compact ? 'fixed' : 'auto'}
+        columns={alertCenterColumns({ t, actionPolicy, busy, actions, expansion, compact })}
         {...(rowSelection ? { rowSelection } : {})}
-        expandable={{
-          expandedRowKeys: expandedIds,
-          expandIcon: ({ expanded, expandable, onExpand, record }) =>
-            expandable ? (
-              <button
-                type="button"
-                className={styles.expandButton}
-                aria-label={t(expanded ? 'alert.collapseDetails' : 'alert.expandDetails')}
-                aria-expanded={expanded}
-                onClick={event => {
-                  event.stopPropagation();
-                  onExpand(record, event);
-                }}
-              >
-                <RightOutlined className={styles.expandIcon} aria-hidden="true" />
-              </button>
-            ) : (
-              <span className={styles.expandPlaceholder} aria-hidden="true" />
-            ),
-          expandedRowRender: group => <AlertCenterGroupDetails alerts={group.alerts} />,
-          onExpand: (expanded, group) => {
-            setExpandedIds(ids => {
-              if (!expanded) return ids.filter(id => id !== group.id);
-              return ids.includes(group.id) ? ids : [...ids, group.id];
-            });
-          },
-          rowExpandable: group => group.alerts.length > 0
-        }}
+        expandable={tableExpansion(expansion, t)}
         pagination={{
-          current: pageIndex + 1,
+          current: props.pageIndex + 1,
           disabled: busy,
           pageSize,
           pageSizeOptions: [...alertPageSizes],
           showSizeChanger: true,
           total: state.kind === 'ready' ? state.total : 0,
-          onChange: onPageChange
+          onChange: props.onPageChange
         }}
       />
     </div>
   );
+}
+
+function tableExpansion(
+  expansion: AlertGroupExpansion,
+  t: Translator
+): NonNullable<TableProps<AlertGroup>['expandable']> {
+  return {
+    columnTitle: <span className={styles.srOnly}>{t('alert.expandDetails')}</span>,
+    columnWidth: 36,
+    expandedRowKeys: expansion.expandedIds,
+    expandIcon: ({ expanded, expandable, onExpand, record }) =>
+      expandable ? (
+        <button
+          type="button"
+          className={styles.expandButton}
+          aria-label={t(expanded ? 'alert.collapseDetails' : 'alert.expandDetails')}
+          aria-expanded={expanded}
+          onClick={event => {
+            event.stopPropagation();
+            onExpand(record, event);
+          }}
+        >
+          <RightOutlined className={styles.expandIcon} aria-hidden="true" />
+        </button>
+      ) : (
+        <span className={styles.expandPlaceholder} aria-hidden="true" />
+      ),
+    expandedRowRender: group => <AlertCenterGroupDetails alerts={group.alerts} />,
+    onExpand: expansion.onExpand,
+    rowExpandable: group => group.alerts.length > 0
+  };
 }
 
 function renderResultFallback(state: AlertListState, t: Translator, retry: () => unknown): ReactNode {
@@ -173,72 +159,4 @@ function alertListFailureMessageKey(kind: 'permission' | 'unavailable' | 'error'
   if (kind === 'permission') return 'common.permission.roleRequiredDescription';
   if (kind === 'unavailable') return 'alert.listUnavailable';
   return 'alert.listLoadFailed';
-}
-
-function buildColumns({ t, actionPolicy, busy, actions }: AlertCenterColumnsOptions): ColumnsType<AlertGroup> {
-  const columns: ColumnsType<AlertGroup> = [
-    {
-      title: t('alert.name'),
-      width: 380,
-      render: (_value, row) => <AlertIdentityCell group={row} />
-    },
-    {
-      title: t('alert.status.label'),
-      dataIndex: 'status',
-      width: 126,
-      render: (value: AlertStatus) => <AlertStatusBadge status={value} label={t(`alert.status.${value}`)} />
-    },
-    {
-      title: t('alert.severity.label'),
-      width: 112,
-      render: (_value, row) => <AlertSeverityBadge severity={row.commonLabels?.severity} t={t} />
-    },
-    {
-      title: t('alert.updated'),
-      dataIndex: 'gmtUpdate',
-      width: 168,
-      render: (value: AlertGroup['gmtUpdate']) => <span className={styles.updatedCell}>{value ?? '—'}</span>
-    }
-  ];
-  const actionColumn = alertCenterActionColumn({ t, actionPolicy, busy, actions });
-  return [...columns, actionColumn];
-}
-
-function AlertIdentityCell({ group }: { group: AlertGroup }) {
-  const summary = group.commonAnnotations?.summary || group.commonAnnotations?.description;
-  const scope = alertScopeValues(group);
-  return (
-    <div className={styles.alertIdentity}>
-      <strong className={styles.alertName}>{alertGroupName(group)}</strong>
-      {summary ? <span className={styles.alertSummary}>{summary}</span> : null}
-      {scope.length > 0 ? (
-        <div className={styles.alertScope}>
-          {scope.map(value => (
-            <span className={styles.alertScopeValue} key={value}>
-              {value}
-            </span>
-          ))}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function AlertStatusBadge({ status, label }: { status: AlertStatus; label: string }) {
-  return (
-    <span className={styles.statusBadge} data-alert-status={status}>
-      {label}
-    </span>
-  );
-}
-
-function AlertSeverityBadge({ t, severity }: { t: Translator; severity: string | undefined }) {
-  const normalized =
-    severity && alertSeverities.includes(severity as Exclude<AlertSeverity, ''>) ? severity : 'unknown';
-  const label = normalized === 'unknown' ? t('alert.status.unknown') : t(`alert.severity.${normalized}`);
-  return (
-    <span className={styles.severityBadge} data-alert-severity={normalized}>
-      {label}
-    </span>
-  );
 }

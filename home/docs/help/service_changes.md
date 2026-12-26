@@ -268,7 +268,9 @@ For a structured CloudEvent wrapper, put this entire object in `data`. Match the
 
 ## Follow an alert to a revision
 
-1. Open the alert investigation. Check the service, namespace, environment, time zone and alert time. For a unique match the summary shows the last successful deployment at or before the alert. If several deployments match, use **View service changes** and select the right one.
+In **Alert Center**, choose **Investigate** beside the alert name. For a group, choose the matching record by instance, time and ID. The investigation opens 15 minutes on either side of that record’s alert time. A record without a usable alert time remains available under details.
+
+1. Check the service, namespace, environment, time zone and alert time. For a unique match the summary shows the last successful deployment at or before the alert. If several deployments match, use **View service changes** and select the right one.
 2. When a version stands out, check the failed request count and total. **Other requests** means the remaining requests in the same service scope and time window. A rollback can put a healthy version back in service while the window still contains failures from a different version.
 3. Choose **Open trace for failed request** when available. Check the failed span's version, repository and commit against the deployment. The span can link to a commit when the same version and revision pair is confirmed by trace observations and the repository is trusted. Choose **Back to releases & changes** to continue with the same window.
 4. Check the linked monitor's last collection at or before the alert and compare the metrics, traces and logs. A check measures the service's availability. Use the telemetry and the delivery record to identify the running code. If you switch to a different deployment, choose **Back to deployment at alert time** to restore the original selection.

@@ -32,6 +32,7 @@ import { AlertCenterToolbar } from '../components/alert-center-toolbar';
 import { useAlertCenterDeleteScope } from '../controller/use-alert-center-delete-scope';
 import { useAlertCenterController } from '../controller/use-alert-center-controller';
 import { useAlertCenterExport } from '../controller/use-alert-center-export';
+import styles from '../shared/alert-center.module.css';
 import { canRetryAlertCenterRecovery } from '../model/alert-capability-model';
 
 export function AlertCenterPage() {
@@ -136,8 +137,9 @@ function AlertCenterHeading({
   const exportController = useAlertCenterExport({ query, selectedGroups });
   return (
     <OperationalPageHeader
+      level={1}
       title={t('alert.title')}
-      description={t('alert.description')}
+      description={<span className={styles.description}>{t('alert.description')}</span>}
       actions={
         <Space size="small">
           <AlertCenterExportMenu

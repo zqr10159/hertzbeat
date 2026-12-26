@@ -206,6 +206,64 @@ describe('AlertCenterPage', () => {
     expect(document.querySelector('.ant-empty-image')).not.toBeInTheDocument();
   });
 
+  it('opens an individual firing directly from the group row using its id, time and a safe return', () => {
+    window.history.replaceState({}, '', '/alerts?password=secret&status=firing');
+    render(<AlertCenterPage />);
+
+    const direct = screen.getByRole('link', { name: 'Latency · alert.investigate' });
+    const target = new URL(direct.getAttribute('href')!, window.location.href);
+    expect(target.pathname).toBe('/alerts/11/investigate');
+    expect(target.searchParams.get('start')).toBe('1784249160000');
+    expect(target.searchParams.get('end')).toBe('1784250960000');
+    expect(target.searchParams.get('returnTo')).toBe('/alerts?status=firing');
+    expect(target.searchParams.get('timeZone')).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    expect(screen.getByRole('button', { name: 'alert.expandDetails' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('lets operators pick a firing without opening its evidence or guessing between identical names', () => {
+    const first = record.alerts[0]!;
+    const second = {
+      ...first,
+      id: 12,
+      labels: {
+        ...first.labels,
+        'service.name': 'checkout',
+        'service.namespace': 'store',
+        'deployment.environment.name': 'prod',
+        instance: 'checkout-2'
+      },
+      activeAt: null
+    };
+    const unanchored = { ...first, id: 13, activeAt: null, startAt: null };
+    const group = { ...record, alerts: [first, second, unanchored] };
+    controller.state = buildState({ list: { kind: 'ready', records: [group], total: 1 } });
+    render(<AlertCenterPage />);
+
+    expect(screen.queryByRole('link', { name: /alert.investigate/ })).not.toBeInTheDocument();
+    const choose = screen.getByRole('button', { name: 'Latency · alert.investigate (3)' });
+    fireEvent.click(choose);
+    expect(choose).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('checkout-2')).toBeVisible();
+    const links = screen.getAllByRole('link', { name: /alert.investigate/ });
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAccessibleName('alert.investigate: Latency #11');
+    expect(links[1]).toHaveAccessibleName('alert.investigate: Latency #12');
+    expect(links[0]).toHaveAttribute('href', expect.stringContaining('/alerts/11/investigate?start=1784249160000'));
+    expect(links[1]).toHaveAttribute('href', expect.stringContaining('/alerts/12/investigate?start=1784249100000'));
+    expect(links[0]!.closest('[role="button"]')).toBeNull();
+    expect(screen.queryByText('alert.details.triggerTimes')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'alert.collapseDetails' }));
+    expect(choose).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('withholds a direct investigation for alerts without a usable timestamp', () => {
+    const group = { ...record, alerts: [{ ...record.alerts[0]!, startAt: null, activeAt: null }] };
+    controller.state = buildState({ list: { kind: 'ready', records: [group], total: 1 } });
+    render(<AlertCenterPage />);
+    expect(screen.queryByRole('link', { name: /alert.investigate/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'alert.expandDetails' })).toBeVisible();
+  });
+
   it('expands a group into the operator-facing child alert evidence from Angular', async () => {
     window.history.replaceState({}, '', '/alerts?password=secret&status=firing');
     render(<AlertCenterPage />);

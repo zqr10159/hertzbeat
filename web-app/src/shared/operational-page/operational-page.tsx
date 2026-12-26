@@ -75,11 +75,13 @@ export function OperationalPageHeading({
 
 export function OperationalPageHeader({
   title,
+  level = 2,
   titleId,
   description,
   actions
 }: {
   title: ReactNode;
+  level?: 1 | 2;
   titleId?: string | undefined;
   description?: ReactNode | undefined;
   actions?: ReactNode | undefined;
@@ -91,7 +93,7 @@ export function OperationalPageHeader({
       data-hb-operational-page-header=""
     >
       <div className={styles.copy}>
-        <Typography.Title {...(titleId === undefined ? {} : { id: titleId })} level={2}>
+        <Typography.Title {...(titleId === undefined ? {} : { id: titleId })} level={level}>
           {title}
         </Typography.Title>
         {description != null ? <Typography.Text type="secondary">{description}</Typography.Text> : null}

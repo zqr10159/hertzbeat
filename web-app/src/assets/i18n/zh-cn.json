@@ -4985,7 +4985,7 @@
     "empty": "当前条件下没有告警。",
     "name": "告警",
     "labels": "标签",
-    "updated": "更新时间",
+    "updated": "更新时间（服务器）",
     "viewDetails": "查看详情",
     "delete": "删除",
     "moreActions": "更多告警操作",

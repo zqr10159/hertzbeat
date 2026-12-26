@@ -31,9 +31,9 @@ export function buildAlertInvestigationPath(
   timeZone: string,
   returnTo?: string
 ) {
-  const anchor = validTimestamp(alert.activeAt) ? alert.activeAt : validTimestamp(alert.startAt) ? alert.startAt : null;
+  const anchor = alert.activeAt ?? alert.startAt;
   const normalizedTimeZone = normalizeInvestigationTimeZone(timeZone);
-  if (!validAlertId(alert.id) || anchor == null || !normalizedTimeZone) return undefined;
+  if (!validAlertId(alert.id) || !validTimestamp(anchor) || !normalizedTimeZone) return undefined;
   const window = { from: anchor - halfWindowMilliseconds, to: anchor + halfWindowMilliseconds };
   if (!validWindow(window.from, window.to)) return undefined;
   const params = new URLSearchParams({

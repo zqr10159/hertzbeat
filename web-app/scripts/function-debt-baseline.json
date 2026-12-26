@@ -9,12 +9,6 @@
     },
     {
       "rule": "function-size",
-      "path": "features/alert/components/alert-center-results.tsx",
-      "identity": "function:AlertCenterResults",
-      "allowedMax": 87
-    },
-    {
-      "rule": "function-size",
       "path": "features/alert/components/alert-center-toolbar.tsx",
       "identity": "function:AlertPrimaryFilters",
       "allowedMax": 63

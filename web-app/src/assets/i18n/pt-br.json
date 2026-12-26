@@ -4770,7 +4770,7 @@
     "empty": "Nenhum alerta corresponde à consulta.",
     "name": "Alerta",
     "labels": "Rótulos",
-    "updated": "Atualizado",
+    "updated": "Atualizado (hora do servidor)",
     "viewDetails": "Ver detalhes",
     "delete": "Excluir",
     "moreActions": "Mais ações do alerta",

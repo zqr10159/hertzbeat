@@ -39,6 +39,10 @@ describe('Alert investigation route', () => {
     expect(buildAlertInvestigationPath({ id: 11, activeAt: null, startAt: null }, 'UTC', '/alerts')).toBeUndefined();
   });
 
+  it('does not substitute startAt when the server would require an invalid activeAt', () => {
+    expect(buildAlertInvestigationPath({ id: 11, activeAt: 0, startAt: 1_784_250_000_000 }, 'UTC')).toBeUndefined();
+  });
+
   it('restores a valid exact route and normalizes an unsafe return target', () => {
     const route = readAlertInvestigationRoute(
       '11',

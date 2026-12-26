@@ -22,7 +22,7 @@ import {
   FileTextOutlined,
   LineChartOutlined,
   RobotOutlined,
-  SearchOutlined
+  RightOutlined
 } from '@ant-design/icons';
 import { Button, Collapse, Descriptions, Divider, Space, Tag, Typography } from 'antd';
 import type { CollapseProps } from 'antd';
@@ -33,7 +33,8 @@ import { buildAgentWorkspacePath } from '@/features/ai-workspace';
 import styles from '../shared/alert-center.module.css';
 import { alertResourceHandoffs, type AlertResourceHandoff } from '../model/alert-resource-handoff';
 import { alertTelemetryHandoffs, type AlertTelemetryHandoff } from '../model/alert-telemetry-handoff';
-import { buildAlertInvestigationPath } from '../model/alert-investigation-route';
+import { alertScopeValues } from '../model/alert-service-labels';
+import { AlertInvestigationLink, AlertStatusBadge } from './alert-center-identity';
 import type { AlertRecord } from '../model/alert-model';
 
 type AlertCenterGroupDetailsProps = {
@@ -42,28 +43,60 @@ type AlertCenterGroupDetailsProps = {
 
 export function AlertCenterGroupDetails({ alerts }: AlertCenterGroupDetailsProps) {
   const { t } = useTranslation();
-  return <Collapse ghost size="small" items={alerts.map(alert => buildAlertItem(alert, t))} />;
+  return <Collapse ghost size="small" items={alerts.map(alert => buildAlertItem(alert, t, alerts.length > 1))} />;
 }
 
-function buildAlertItem(alert: AlertRecord, t: (key: string) => string): NonNullable<CollapseProps['items']>[number] {
+function buildAlertItem(
+  alert: AlertRecord,
+  t: Translate,
+  multiple: boolean
+): NonNullable<CollapseProps['items']>[number] {
   return {
     key: alert.id,
+    ...(multiple ? { collapsible: 'header' as const, showArrow: false } : {}),
     label: (
       <div className={styles.alertRecordHeader}>
+        {multiple && <RightOutlined className={styles.expandIcon} aria-hidden />}
         <Typography.Text strong>{alert.labels?.alertname ?? `#${alert.id}`}</Typography.Text>
+        {multiple && <FiringIdentity alert={alert} />}
         <Typography.Text type="secondary">{alert.content ?? '—'}</Typography.Text>
       </div>
     ),
-    extra: <Tag color={alert.status === 'firing' ? 'error' : 'success'}>{t(`alert.status.${alert.status}`)}</Tag>,
-    children: <AlertRecordEvidence alert={alert} t={t} />
+    extra: (
+      <Space>
+        {multiple && (
+          <AlertInvestigationLink
+            alert={alert}
+            label={`${t('alert.investigate')}: ${alert.labels?.alertname ?? ''} #${alert.id}`}
+          />
+        )}
+        <AlertStatusBadge status={alert.status} />
+      </Space>
+    ),
+    children: <AlertRecordEvidence alert={alert} t={t} multiple={multiple} />
   };
 }
 
-function AlertRecordEvidence({ alert, t }: { alert: AlertRecord; t: (key: string) => string }) {
+function FiringIdentity({ alert }: { alert: AlertRecord }) {
+  const scope = alertScopeValues({ commonLabels: alert.labels, groupLabels: null });
+  return (
+    <span className={styles.firingIdentity}>
+      <span>#{alert.id}</span>
+      {scope.map(value => (
+        <span key={value}>{value}</span>
+      ))}
+      <span>{formatTimestamp(alert.activeAt ?? alert.startAt)}</span>
+    </span>
+  );
+}
+
+type EvidenceProps = { alert: AlertRecord; t: Translate; multiple: boolean };
+
+function AlertRecordEvidence({ alert, t, multiple }: EvidenceProps) {
   const returnTo = `${window.location.pathname}${window.location.search}${window.location.hash}`;
   return (
     <div className={styles.alertRecordEvidence}>
-      <AlertDiagnosticActions alert={alert} returnTo={returnTo} t={t} />
+      <AlertDiagnosticActions alert={alert} returnTo={returnTo} t={t} multiple={multiple} />
       <Descriptions size="small" column={{ xs: 1, sm: 2, lg: 3 }}>
         <Descriptions.Item label={t('alert.details.triggerTimes')}>{alert.triggerTimes ?? '—'}</Descriptions.Item>
         <Descriptions.Item label={t('alert.details.startAt')}>{formatTimestamp(alert.startAt)}</Descriptions.Item>
@@ -76,28 +109,17 @@ function AlertRecordEvidence({ alert, t }: { alert: AlertRecord; t: (key: string
   );
 }
 
-function AlertDiagnosticActions({ alert, returnTo, t }: { alert: AlertRecord; returnTo: string; t: Translate }) {
+function AlertDiagnosticActions({ alert, returnTo, t, multiple }: EvidenceProps & { returnTo: string }) {
   const resourceHandoffs = alertResourceHandoffs(alert, returnTo);
   const telemetryHandoffs = alertTelemetryHandoffs(alert);
-  const investigationPath = buildAlertInvestigationPath(
-    alert,
-    Intl.DateTimeFormat().resolvedOptions().timeZone,
-    returnTo
-  );
   return (
     <div className={styles.diagnosticActions} role="group" aria-label={t('alert.diagnosticActions')}>
-      {investigationPath ? (
-        <Button
-          aria-label={`${t('alert.investigate')}: ${alert.labels?.alertname ?? `#${alert.id}`}`}
-          className={styles.diagnosticPrimary ?? ''}
-          href={investigationPath}
-          icon={<SearchOutlined aria-hidden="true" />}
-          size="small"
-          type="text"
-        >
-          {t('alert.investigate')}
-        </Button>
-      ) : null}
+      {!multiple && (
+        <AlertInvestigationLink
+          alert={alert}
+          label={`${t('alert.investigate')}: ${alert.labels?.alertname ?? `#${alert.id}`}`}
+        />
+      )}
       <Button
         className={styles.diagnosticSecondary ?? ''}
         href={buildAgentWorkspacePath({ alertId: alert.id, alertType: 'single' }, returnTo)}

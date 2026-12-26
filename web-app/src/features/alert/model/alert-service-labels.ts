@@ -75,9 +75,7 @@ export function alertScopeValues({ commonLabels, groupLabels }: Pick<AlertGroup,
     firstValue('serviceNamespace', 'serviceNamespace', 'namespace'),
     firstValue('environment', 'environment', 'env'),
     commonLabels?.instance
-  ]
-    .filter((value, index, values): value is string => Boolean(value) && values.indexOf(value) === index)
-    .slice(0, 3);
+  ].filter((value, index, values): value is string => Boolean(value) && values.indexOf(value) === index);
 }
 
 function hasControlCharacter(value: string) {

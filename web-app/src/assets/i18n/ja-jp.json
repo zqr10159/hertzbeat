@@ -4770,7 +4770,7 @@
     "empty": "条件に一致するアラートはありません。",
     "name": "アラート",
     "labels": "ラベル",
-    "updated": "更新日時",
+    "updated": "更新日時（サーバー時刻）",
     "viewDetails": "詳細を表示",
     "delete": "削除",
     "moreActions": "その他のアラート操作",

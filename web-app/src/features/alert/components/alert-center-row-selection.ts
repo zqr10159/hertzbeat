@@ -20,7 +20,7 @@ import type { TableRowSelection } from 'antd/es/table/interface';
 import { pageSelectionTitleCheckboxProps, type PageSelectionLabels } from '@/shared/table-selection';
 
 import type { AlertCenterActionPolicy } from '../model/alert-capability-model';
-import type { AlertGroup } from '../model/alert-model';
+import { alertGroupIdentity, type AlertGroup } from '../model/alert-model';
 
 export function alertCenterRowSelection(
   actionPolicy: AlertCenterActionPolicy,
@@ -39,7 +39,8 @@ export function alertCenterRowSelection(
         records.map(record => record.id),
         selectionLabels
       ),
-    getCheckboxProps: () => ({ disabled: busy }),
+    columnWidth: 32,
+    getCheckboxProps: group => ({ disabled: busy, 'aria-label': alertGroupIdentity(group) }),
     onChange: keys => onSelectIds(keys.flatMap(key => (typeof key === 'number' ? [key] : [])))
   };
 }

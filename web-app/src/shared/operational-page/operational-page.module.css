@@ -67,6 +67,7 @@
   margin: 0;
 }
 
+.copy :global(h1.ant-typography),
 .copy :global(h2.ant-typography) {
   font-size: var(--hb-page-title-size);
   line-height: var(--hb-page-title-line-height);

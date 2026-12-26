@@ -4985,7 +4985,7 @@
     "empty": "No alerts match the current query.",
     "name": "Alert",
     "labels": "Labels",
-    "updated": "Updated",
+    "updated": "Updated (server time)",
     "viewDetails": "View details",
     "delete": "Delete",
     "moreActions": "More alert actions",

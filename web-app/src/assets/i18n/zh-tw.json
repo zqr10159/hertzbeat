@@ -4770,7 +4770,7 @@
     "empty": "目前條件下沒有警報。",
     "name": "警報",
     "labels": "標籤",
-    "updated": "更新時間",
+    "updated": "更新時間（伺服器）",
     "viewDetails": "查看詳情",
     "delete": "刪除",
     "moreActions": "更多警報操作",
