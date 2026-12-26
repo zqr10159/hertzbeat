@@ -122,6 +122,27 @@ class DeploymentHistoryTest {
     }
 
     @Test
+    void pairsOnlyAdjacentSuccessesInScopeWhenNeitherTimestampIsTied() {
+        var baseline = event("a", "ci", 5, "shop", "prod", "SUCCESS");
+        var current = event("b", "gitops", 8, "shop", "prod", "SUCCESS");
+        for (var row : List.of(baseline, current,
+                event("c", "ci", 6, "shop", "prod", "FAILED"),
+                event("d", "ci", 7, null, "prod", "SUCCESS"),
+                event("e", "ci", 7, "shop", "stage", "SUCCESS"),
+                event("f", "ci", 9, "shop", "prod", "SUCCESS"))) {
+            history.record(row);
+        }
+        assertThrows(ResponseStatusException.class, () -> history.successfulPair("other", "Cart", "shop", "prod", 8));
+        assertThat(history.successfulPair("team", "Cart", "shop", "prod", 7)).isEmpty();
+        assertThat(history.successfulPair("team", "Cart", "shop", "prod", 8))
+                .contains(new DeploymentHistory.SuccessfulPair(current, baseline));
+        history.record(event("g", "other", 5, "shop", "prod", "SUCCESS"));
+        assertThat(history.successfulPair("team", "Cart", "shop", "prod", 8)).isEmpty();
+        history.record(event("h", "other", 8, "shop", "prod", "SUCCESS"));
+        assertThat(history.successfulPair("team", "Cart", "shop", "prod", 8)).isEmpty();
+    }
+
+    @Test
     void selectsOneLatestEventPerIdentityBeforeApplyingTheOverflowLimit() {
         for (int i = 1; i <= 104; i++) {
             history.record(event("prod-" + i, "ci", i + 200, null, "prod", "SUCCESS"));

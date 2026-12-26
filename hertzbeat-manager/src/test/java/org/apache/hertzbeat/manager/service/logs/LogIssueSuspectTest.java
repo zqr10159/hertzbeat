@@ -23,6 +23,8 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -31,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LogIssueSuspectTest {
     private final LogIssueSourceRepositories.Binding app =
-            new LogIssueSourceRepositories.Binding("w", null, null, "svc", Path.of("/git"), "/deployed", null);
+            new LogIssueSourceRepositories.Binding("w", null, null, "svc", Path.of("/git"), "/deployed", null, null, null);
 
     @Test
     void bindsRepositoryToWorkspaceSourceNamespaceAndService() {
@@ -41,6 +43,19 @@ class LogIssueSuspectTest {
         assertTrue(app.matchesService(null, "svc"));
         assertFalse(app.matchesService("other", "svc"));
         assertFalse(app.matchesService(null, "other"));
+    }
+
+    @Test
+    void bindsOptionalRepositoryAndEnvironmentWithoutChangingBareBindings() {
+        var properties = new MapConfigurationPropertySource(Map.of(
+                "app.repositories[0].service", "svc", "app.repositories[0].environment", "prod",
+                "app.repositories[0].repository-url", "https://git.example/org/svc",
+                "app.repositories[1].service", "svc"));
+        var bindings = new Binder(properties).bind("app", LogIssueSourceRepositories.class).get().repositories();
+        assertEquals("prod", bindings.getFirst().environment());
+        assertEquals("https://git.example/org/svc", bindings.getFirst().repositoryUrl());
+        assertNull(bindings.getLast().environment());
+        assertNull(bindings.getLast().repositoryUrl());
     }
 
     @Test

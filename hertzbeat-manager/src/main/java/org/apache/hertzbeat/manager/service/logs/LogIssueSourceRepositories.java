@@ -30,7 +30,8 @@ public record LogIssueSourceRepositories(List<Binding> repositories) {
     }
 
     /** Binds one telemetry source and service to a server-configured local repository. */
-    public record Binding(String workspace, String source, String namespace, String service, Path path, String runtimeRoot, String sourceDirectory) {
+    public record Binding(String workspace, String source, String namespace, String service, Path path,
+                          String runtimeRoot, String sourceDirectory, String repositoryUrl, String environment) {
         public Binding {
             source = source == null ? "external" : source;
         }

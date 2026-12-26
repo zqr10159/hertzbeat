@@ -94,6 +94,35 @@ public class DeploymentHistory {
         return events.stream().findFirst();
     }
 
+    /** Both releases must refer to the same operator-configured repository as the original log. */
+    public record SuccessfulPair(DeploymentEvent current, DeploymentEvent baseline) {
+        public String confirmedRepository(String configured, String reported) {
+            if (configured == null || reported == null || current.repositoryUrl() == null || baseline.repositoryUrl() == null) {
+                return null;
+            }
+            try {
+                String repository = CodeLocationLinks.repository(configured, null);
+                return repository.equals(CodeLocationLinks.repository(reported, null))
+                        && repository.equals(CodeLocationLinks.repository(current.repositoryUrl(), null))
+                        && repository.equals(CodeLocationLinks.repository(baseline.repositoryUrl(), null)) ? repository : null;
+            } catch (IllegalArgumentException invalid) {
+                return null;
+            }
+        }
+    }
+
+    /** Read adjacent successes in one snapshot. Filtering on version or repository here could skip a rollout. */
+    public Optional<SuccessfulPair> successfulPair(String workspace, String serviceName, String serviceNamespace,
+                                                    String environment, long at) {
+        var events = scoped(workspace, serviceName, serviceNamespace, environment,
+                " AND event_status = 'SUCCESS' AND event_time <= ?" + ORDER + " LIMIT 3", at);
+        if (events.size() < 2 || events.getFirst().time() == events.get(1).time()
+                || events.size() == 3 && events.get(1).time() == events.get(2).time()) {
+            return Optional.empty();
+        }
+        return Optional.of(new SuccessfulPair(events.getFirst(), events.get(1)));
+    }
+
     private List<DeploymentEvent> scoped(String workspace, String name, String namespace, String environment,
                                           String window, Long... bounds) {
         requireWorkspace(workspace);
