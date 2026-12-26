@@ -18,11 +18,6 @@
 import { ExploreSourceControl } from './explore-source-control';
 import type { SpanFilterControls } from '../model/explore-span-filter';
 import { buildTraceLogsPath } from '../model/explore-trace-log-return';
-/* Licensed to the Apache Software Foundation (ASF) under one or more
- * contributor license agreements. See the NOTICE file distributed with
- * this work for additional information regarding copyright ownership.
- * The ASF licenses this file to You under the Apache License, Version 2.0.
- */
 
 import type { TFunction } from 'i18next';
 import type { ReactNode } from 'react';
@@ -114,45 +109,42 @@ export function ExploreFocusedLogPage({
   savedQueries,
   ...common
 }: CommonProps & { query: LogExploreQuery; savedQueries?: SavedQueriesViewModel }) {
-  const investigation = useLogInvestigationController(query);
-  const state = investigation.state;
+  const { state, evidenceCurrent, refetch } = useLogInvestigationController(query);
   const metricsPath = state.kind === 'ready' ? buildLogInvestigationMetricsPath(query, state.snapshot) : undefined;
   const topologyPath =
     state.kind === 'ready' && query.source !== 'self'
       ? buildLogInvestigationTopologyPath(state.snapshot, query.timeZone)
       : undefined;
   return (
-    <>
-      <div className={logWorkspaceStyles.workspace} data-explore-workspace="true">
-        <ExploreWorkbench
-          {...common}
-          query={query}
-          sourceControl={<ExploreSourceControl query={query} updateQuery={common.updateQuery} />}
-          actions={savedQueries ? <ExploreLogsViewTrigger model={savedQueries} /> : common.actions}
-        />
-        <div className={logWorkspaceStyles.workArea}>
-          {savedQueries && <ExploreLogsViewsRail model={savedQueries} />}
-          <div className={logWorkspaceStyles.panel}>
-            <OperationalResultRegion>
-              {state.kind === 'ready' ? (
-                <ExploreLogInvestigationView
-                  backToAlert={Boolean(focusedAlertReturn(query))}
-                  state={state}
-                  evidenceCurrent={investigation.evidenceCurrent}
-                  onBack={() => common.openPath(backToResultsPath(query))}
-                  onRefresh={() => void investigation.refetch()}
-                  onFocusTrace={target => common.openPath(logTracePath(query, state.snapshot.selectedLog.log, target))}
-                  {...(metricsPath ? { onOpenMetrics: () => common.openPath(metricsPath) } : {})}
-                  {...(topologyPath ? { onOpenTopology: () => common.openPath(topologyPath) } : {})}
-                />
-              ) : (
-                <InvestigationRequestState state={state.kind} retry={investigation.refetch} t={common.t} />
-              )}
-            </OperationalResultRegion>
-          </div>
+    <div className={logWorkspaceStyles.workspace} data-explore-workspace="true">
+      <ExploreWorkbench
+        {...common}
+        query={query}
+        sourceControl={<ExploreSourceControl query={query} updateQuery={common.updateQuery} />}
+        actions={savedQueries ? <ExploreLogsViewTrigger model={savedQueries} /> : common.actions}
+      />
+      <div className={logWorkspaceStyles.workArea}>
+        {savedQueries && <ExploreLogsViewsRail model={savedQueries} />}
+        <div className={logWorkspaceStyles.panel}>
+          <OperationalResultRegion>
+            {state.kind === 'ready' ? (
+              <ExploreLogInvestigationView
+                backToAlert={Boolean(focusedAlertReturn(query))}
+                state={state}
+                evidenceCurrent={evidenceCurrent}
+                onBack={() => common.openPath(backToResultsPath(query))}
+                onRefresh={() => void refetch()}
+                onFocusTrace={target => common.openPath(logTracePath(query, state.snapshot.selectedLog.log, target))}
+                {...(metricsPath ? { onOpenMetrics: () => common.openPath(metricsPath) } : {})}
+                {...(topologyPath ? { onOpenTopology: () => common.openPath(topologyPath) } : {})}
+              />
+            ) : (
+              <InvestigationRequestState state={state.kind} retry={refetch} t={common.t} />
+            )}
+          </OperationalResultRegion>
         </div>
       </div>
-    </>
+    </div>
   );
 }
 

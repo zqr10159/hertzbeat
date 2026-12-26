@@ -661,6 +661,9 @@ test('switching from a suspect commit to metrics returns to that signal on the s
   await page.getByRole('link', { name: /Alert investigation/u }).click();
   await page.getByRole('link', { name: 'Service metrics by version' }).click();
   await expect(evidence).toBeFocused();
+  await expect
+    .poll(async () => (await evidence.boundingBox())?.y ?? Infinity)
+    .toBeLessThan(page.viewportSize()!.height / 3);
   await expect(toMetrics).toBeInViewport();
   await expect(panel).toBeHidden();
   expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual(Object.fromEntries(chosen));

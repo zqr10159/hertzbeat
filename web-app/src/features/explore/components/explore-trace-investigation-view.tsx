@@ -57,10 +57,8 @@ export function ExploreTraceInvestigationView(props: Props) {
   const { state, evidenceCurrent } = props;
   const { t } = useTranslation();
   const { snapshot, perses } = state;
-  const messages = investigationPrimitiveMessages(t);
   const ganttState = persesState(snapshot.gantt, perses.gantt);
   const logsState = persesState(snapshot.sameTraceLogs, perses.logs);
-  const metricsState = combinedMetricsState(state, props.supportingEvidence);
   return (
     <section
       className={`${styles.workspace} ${workspaceStyles.workspace}`}
@@ -76,7 +74,7 @@ export function ExploreTraceInvestigationView(props: Props) {
         onRefresh={props.onRefresh}
         gantt={ganttState}
         logs={logsState}
-        metrics={metricsState}
+        metrics={combinedMetricsState(state, props.supportingEvidence)}
       />
       <span role="status" className={workspaceStyles.selectionStatus}>
         {!evidenceCurrent ? t('exploreInvestigation.trace.updatingSelection') : ''}
@@ -99,7 +97,7 @@ export function ExploreTraceInvestigationView(props: Props) {
         inspectorInitiallyOpen={state.route.spanId != null}
         evidenceIdentity={props.evidenceIdentity}
         evidenceCurrent={evidenceCurrent}
-        messages={messages}
+        messages={investigationPrimitiveMessages(t)}
         onSelectSpan={props.onSelectSpan}
         onOpenLogs={props.onOpenLogs}
         onOpenSpanLogs={props.onOpenSpanLogs}

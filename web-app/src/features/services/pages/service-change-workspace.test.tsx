@@ -103,7 +103,7 @@ it('opens the version-filtered issue list directly and resets that filter for an
 });
 it('focuses the selected metric evidence when entering a deployment from an alert', () => {
   const source = { ...query, deploymentEvent: '["ci","1"]', insightSource: 'infrastructure' } as const;
-  render(
+  const { rerender } = render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
         <ServiceChangeWorkspace
@@ -117,8 +117,11 @@ it('focuses the selected metric evidence when entering a deployment from an aler
   );
   const evidence = screen.getByRole('region', { name: 'services.changes.evidence' });
   expect(evidence).toHaveFocus();
+  expect(evidence).toHaveAttribute('data-inspect', 'true');
   expect(evidence).toHaveTextContent(source.deploymentEvent);
   expect(screen.getByRole('link', { name: 'services.openMetrics' })).toBeVisible();
+  rerender(view(vi.fn(), source.deploymentEvent));
+  expect(screen.getByRole('link', { name: 'services.openTraces' })).toBeVisible();
 });
 it('focuses the exact incident release from a commit link and clears inspection after changing the event', () => {
   const select = vi.fn();

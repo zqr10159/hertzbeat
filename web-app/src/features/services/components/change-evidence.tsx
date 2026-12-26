@@ -62,14 +62,15 @@ export function ChangeEvidence(props: Props) {
   const { t } = useTranslation();
   const { data, query, insights, inspectCommit } = props;
   const target = useRef<HTMLElement>(null);
+  const focusSource = inspectCommit ? 'logs' : query.insightSource;
   useEffect(() => {
-    if (!inspectCommit && !query.insightSource) return;
+    if (!focusSource) return;
     target.current?.focus({ preventScroll: true });
     target.current?.scrollIntoView?.({ block: 'start' });
-  }, [inspectCommit, query.insightSource]);
+  }, [focusSource]);
   const [source, select] = useState<Source>(() => {
-    if (inspectCommit || query.insightSource === 'logs') return 'logs';
-    if (query.insightSource === 'infrastructure') return 'metrics';
+    if (focusSource === 'logs') return 'logs';
+    if (focusSource === 'infrastructure') return 'metrics';
     return data.telemetry === 'unavailable' && data.monitors.length ? 'monitors' : 'traces';
   });
   const results = { traces: insights.result, logs: insights.logs, metrics: insights.infrastructure };
@@ -85,7 +86,7 @@ export function ChangeEvidence(props: Props) {
     <section
       ref={target}
       tabIndex={-1}
-      data-inspect={inspectCommit && source === 'logs'}
+      data-inspect={Boolean(focusSource)}
       className={styles.evidence}
       aria-label={t('services.changes.evidence')}
     >
