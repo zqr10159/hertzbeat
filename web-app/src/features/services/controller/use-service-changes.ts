@@ -67,7 +67,7 @@ export function useServiceChanges(query: ServicesQuery) {
   return {
     ...useServiceChangeRead(query),
     open,
-    select: (deploymentEvent: string) => open({ ...query, deploymentEvent }, true)
+    select: (deploymentEvent: string) => open({ ...query, deploymentEvent, inspect: undefined }, true)
   };
 }
 
@@ -100,7 +100,7 @@ export function useServiceDetailHeader(query: ServicesQuery) {
     changeRange: (range: GlobalTimeRange) => {
       const now = Date.now();
       const { from, to } = globalTimeWindow(updateGlobalRange(createGlobalTimeState(now), range, now));
-      open({ ...query, start: from, end: to, anchor: undefined, deploymentEvent: undefined });
+      open({ ...query, start: from, end: to, anchor: undefined, deploymentEvent: undefined, inspect: undefined });
     }
   };
 }

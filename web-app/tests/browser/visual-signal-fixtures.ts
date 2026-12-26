@@ -125,6 +125,8 @@ function alertInvestigation(start: number, end: number) {
     alert: {
       name: 'Checkout latency',
       status: 'firing',
+      startAt: null,
+      endAt: null,
       severity: 'critical',
       summary: 'Latency exceeded',
       content: 'Checkout p95 is high.',
@@ -156,7 +158,7 @@ function alertInvestigation(start: number, end: number) {
     logs: { ...empty, source: 'greptime_logs', records: [] },
     traces: { ...empty, source: 'greptime_traces', traces: [] },
     topology: { ...empty, source: 'greptime_semantic_graph', edges: [] },
-    collection: { state: 'empty', reason: 'no_data', source: 'greptime_collection_events', event: null }
+    collection: { state: 'empty', reason: 'no_data', source: 'greptime_collection_events', event: null, atAlert: null }
   };
 }
 

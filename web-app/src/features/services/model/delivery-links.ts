@@ -17,6 +17,7 @@
 
 import { normalizeDeliveryUrl } from '@/shared/service-catalog/delivery-url';
 import type { DeliverySettings } from './delivery-settings';
+import { repositoryLinks } from './repository-links';
 import { candidateRevisions, type DeploymentEvent, type ObservedRelease, type Release } from './service-changes';
 
 function safeBase(value?: string | null) {
@@ -31,8 +32,7 @@ function gitLocation(event: Pick<DeploymentEvent, 'repositoryUrl'>, settings: De
   );
   const first = locations[0];
   if (!first || locations.some(location => location.provider !== first.provider)) return;
-  const gitlab = first.provider === 'gitlab';
-  return { url, gitlab, base: url + (gitlab ? '/-' : '') };
+  return repositoryLinks(url, first.provider);
 }
 
 function runLink(base: string | undefined, value?: string | null) {
@@ -46,30 +46,46 @@ export function deliveryLinks(event: Partial<DeploymentEvent> | undefined, setti
   const pipeline = settings.pipelines.find(item => item.id === event.pipelineId);
   const base = safeBase(pipeline?.url);
   return {
-    repository: git?.url,
-    commit:
-      git && event.commitSha && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/iu.test(event.commitSha)
-        ? git.base + '/commit/' + event.commitSha
-        : undefined,
-    request:
-      git && event.pullRequest && /^[1-9][0-9]*$/u.test(event.pullRequest)
-        ? git.base + (git.gitlab ? '/merge_requests/' : '/pull/') + event.pullRequest
-        : undefined,
+    repository: git?.repository,
+    commit: git?.commit(event.commitSha),
+    request: git?.request(event.pullRequest),
     run: runLink(base, event.runUrl),
     job: runLink(base, event.jobUrl),
     deployment: runLink(base, event.deploymentUrl)
   };
 }
 
+export function unconfirmedPipeline(event: DeploymentEvent | undefined, links: ReturnType<typeof deliveryLinks>) {
+  return (event?.runUrl && !links.run) || (event?.jobUrl && !links.job) || (event?.deploymentUrl && !links.deployment);
+}
+
+type LineAttribution = {
+  baselineVersion: string;
+  baselineRevision: string;
+  state: 'changed' | 'existing' | 'unchanged';
+};
 type IssueLocation = { release: string; revision: string; commit: string; path: string; line: number };
 export type IssueSourceLinks = {
-  repository: string;
-  deployment: string;
-  candidate: string;
-  line: string;
+  repository?: string;
+  deployment?: string;
+  candidate?: string;
+  line?: string;
+  attribution?: LineAttribution | undefined;
   comparison?: { baseline: string; href: string };
 };
-export type IssueSourceResolver = (location: IssueLocation) => IssueSourceLinks | undefined;
+export type IssueOccurrence = IssueLocation & {
+  firstNs: string;
+  comparison?:
+    | (LineAttribution & {
+        repositoryUrl: string;
+        source: string;
+        eventId: string;
+        baselineSource: string;
+        baselineEventId: string;
+      })
+    | undefined;
+};
+export type IssueSourceResolver = (location: IssueOccurrence) => IssueSourceLinks | undefined;
 
 export function sourceLinks(
   location: IssueLocation,
@@ -77,16 +93,14 @@ export function sourceLinks(
   settings: DeliverySettings
 ): IssueSourceLinks | undefined {
   const { path, line, revision, commit } = location;
-  if (!Number.isSafeInteger(line) || line < 1 || path.length > 1024 || /[\\\p{Cc}\p{Cs}]/u.test(path)) return;
-  const parts = path.split('/');
-  if (parts.some(part => !part || part === '.' || part === '..' || part === '.git')) return;
   const git = gitLocation({ repositoryUrl }, settings);
-  const deployment = deliveryLinks({ repositoryUrl, commitSha: revision }, settings).commit;
-  const candidate = deliveryLinks({ repositoryUrl, commitSha: commit }, settings).commit;
-  if (!git || !deployment || !candidate) return;
-  // The stack names a location in the deployed tree. Blame can follow renames to an older path.
-  const file = git.base + '/blob/' + revision + '/' + parts.map(encodeURIComponent).join('/');
-  return { repository: git.url, deployment, candidate, line: file + '#L' + line };
+  if (git?.rootOnly) return { repository: git.repository };
+  const deployment = git?.commit(revision);
+  const candidate = git?.commit(commit);
+  // Blame can cross renames. The stack always describes the deployed tree.
+  const target = git?.file(revision, path, line);
+  if (git && deployment && candidate && target)
+    return { repository: git.repository, deployment, candidate, line: target };
 }
 
 export function versionDiff(
@@ -101,10 +115,9 @@ export function versionDiff(
   const right = candidateRevisions(rows, comparison, observations);
   const before = left[0],
     after = right[0];
-  if (left.length !== 1 || right.length !== 1 || !before || !after || before.commitSha === after.commitSha) return;
-  const from = deliveryLinks(before, settings),
-    to = deliveryLinks(after, settings);
-  if (!from.commit || !to.commit || from.repository !== to.repository) return;
-  // Compare the deployed trees directly. A merge-base diff can be empty after a rollback.
-  return gitLocation(before, settings)!.base + '/compare/' + before.commitSha + '..' + after.commitSha;
+  if (left.length !== 1 || right.length !== 1 || !before || !after) return;
+  const from = gitLocation(before, settings);
+  const to = gitLocation(after, settings);
+  if (!from || from.repository !== to?.repository || !before.commitSha || !after.commitSha) return;
+  return from.compare(before.commitSha, after.commitSha);
 }

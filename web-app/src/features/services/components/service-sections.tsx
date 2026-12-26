@@ -45,7 +45,7 @@ export function ServiceSections({ query, open, actions }: Props) {
         open(
           key === 'changes'
             ? { ...query, section: 'changes' }
-            : { ...query, section: undefined, resolve: undefined, deploymentEvent: undefined }
+            : { ...query, section: undefined, resolve: undefined, deploymentEvent: undefined, inspect: undefined }
         )
       }
     />

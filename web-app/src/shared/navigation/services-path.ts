@@ -44,6 +44,7 @@ export type ServicesQuery = QueryContext & {
   anchor?: number | undefined;
   resolve?: boolean | undefined;
   deploymentEvent?: string | undefined;
+  inspect?: 'commit' | undefined;
   runtimeMetric?: string | undefined;
   frontendActivity?: ServiceFrontendActivity | undefined;
   insightSource?: ServiceInsightSignal | undefined;
@@ -159,6 +160,20 @@ function readChangeSelection(params: URLSearchParams, query: ServicesQuery) {
   if (params.get('resolve') === 'true') query.resolve = true;
   const [event, ...others] = params.getAll('deploymentEvent');
   if (!others.length && validDeploymentEvent(event)) query.deploymentEvent = event;
+  const [inspect, ...extra] = params.getAll('inspect');
+  if (!extra.length && inspect === 'commit' && canInspect(query)) query.inspect = inspect;
+}
+
+function canInspect(query: ServicesQuery) {
+  return (
+    query.observed &&
+    !query.resolve &&
+    !query.entityId &&
+    !query.monitorId &&
+    !!query.serviceName &&
+    validDeploymentEvent(query.deploymentEvent) &&
+    !!servicesExactWindow(query)
+  );
 }
 
 const dimensions = ['serviceName', 'serviceNamespace', 'environment'] as const;
@@ -215,6 +230,7 @@ function writeChangeSelection(params: URLSearchParams, query: ServicesQuery) {
     if (!params.has('observed')) writeServiceEvidence(params, query);
     if (query.resolve) params.set('resolve', 'true');
     if (validDeploymentEvent(query.deploymentEvent)) params.set('deploymentEvent', query.deploymentEvent);
+    if (query.inspect === 'commit' && canInspect(query)) params.set('inspect', query.inspect);
   }
   if (query.anchor != null && inServiceWindow(query, query.anchor)) params.set('anchor', String(query.anchor));
 }

@@ -5939,7 +5939,10 @@
     "title": "告警調查",
     "unnamedAlert": "未命名告警",
     "exactWindow": "精確時間視窗",
-    "anchor": "告警錨點",
+    "startedAt": "首次異常",
+    "anchor": "觸發時間",
+    "resolvedAt": "恢復時間",
+    "timeToResolve": "觸發至恢復",
     "availability": "證據可用性",
     "notRecorded": "未記錄",
     "sections": {
@@ -6015,6 +6018,18 @@
       "failureClass": "失敗類型",
       "phase": "階段",
       "notRecorded": "未記錄"
+    },
+    "focus": {
+      "title": "警報觸發時的證據",
+      "nearest": "樣本中最接近警報的錯誤",
+      "version": "執行版本 {{version}}",
+      "log": "開啟錯誤日誌",
+      "trace": "開啟對應追蹤",
+      "monitor": "主動監控採集",
+      "atAlert": "截至觸發時",
+      "last": "期間內最新",
+      "failure": "採集失敗",
+      "success": "採集成功"
     }
   },
   "aiSchedules": {
@@ -6144,7 +6159,26 @@
       "latencySample": "檢視延遲樣本",
       "windowFailure": "時段內錯誤率偏高 · {{version}}",
       "investigateVersion": "查看 {{version}} 發布",
-      "failedRequests": "錯誤請求"
+      "failedRequests": "錯誤請求",
+      "phase": {
+        "baseline": "基準發佈",
+        "before": "回滾前",
+        "after": "回滾後",
+        "outside": "請擴大時間範圍以包含請求",
+        "loading": "正在核對追蹤…",
+        "noRequests": "未觀測到請求",
+        "mixed": "追蹤中有多個版本或提交",
+        "unverified": "無法核對執行版本或提交",
+        "unavailable": "證據不完整，請重新整理後核對"
+      },
+      "rollbackReview": "回滾核對",
+      "phaseMeasure": "依發佈時間分段的服務錯誤請求 / 總請求，以追蹤核對執行版本和提交",
+      "sameArtifact": "回滾產物摘要與基準一致",
+      "viewStage": "查看{{stage}}的發佈 {{version}}",
+      "rolledBackTo": "已回滾至 {{version}}",
+      "afterErrors": "回滾後服務錯誤請求 / 總請求",
+      "rollbackErrors": "回滾後仍有錯誤",
+      "reviewNumber": "程式碼審查 #{{number}}"
     },
     "noHealthEvidence": "尚無可用的健康評估。已關聯的監控、作用中的警報或服務事件可提供依據。",
     "deliverySettings": {
@@ -6178,7 +6212,7 @@
       "baseUrl": "信任的基底 URL",
       "pipelineHelp": "ID 須與事件的 pipelineId 相符。請使用可涵蓋該管線執行記錄和作業的最小 HTTPS 路徑。",
       "suggestions": "待確認的建議",
-      "untrusted": "建議來自目錄中繼資料，檢查並儲存後才會啟用連結。",
+      "untrusted": "位址來自部署記錄或服務目錄。請核對平台、專案和可信路徑，儲存後即可開啟連結。",
       "review": "檢查儲存庫",
       "reviewPipeline": "檢查管線",
       "remove": "移除",
@@ -6200,10 +6234,12 @@
       "duplicatePipeline": "此管線 ID 已關聯。",
       "limit": "每個實體最多可關聯 32 個儲存庫和 32 條管線。",
       "example": "回報交付事件",
-      "exampleHelp": "設定 HERTZBEAT_URL，將 api-admin 權杖存入 CI 密鑰 HERTZBEAT_TOKEN。使用環境變數提供唯一事件 ID、來源、Unix 毫秒時間戳記、版本及狀態（STARTED、SUCCESS、FAILED 或 CANCELLED）。Git 和管線欄位為選填。需安裝 jq 和 curl。",
+      "exampleHelp": "部署完成後執行通用指令碼。透過 CI 設定部署變數與 HERTZBEAT_URL，僅在 send 步驟注入 HERTZBEAT_TOKEN。重試時沿用已儲存的檔案。",
       "copy": "複製範例",
       "copied": "範例已複製",
-      "copyFailed": "請手動複製已選取的範例。"
+      "copyFailed": "請手動複製已選取的範例。",
+      "otherGit": "其他 Git 平台",
+      "otherGitHelp": "僅開啟儲存庫首頁。可複製提交 SHA 和檔案位置，在對應平台查看程式碼。"
     },
     "viewRegistration": "查看服務登記",
     "showAllColumns": "全部欄位",

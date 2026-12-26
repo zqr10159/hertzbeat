@@ -18,12 +18,20 @@
 import type { ServiceInsight } from './service-insights';
 import {
   candidateRevisions,
+  matchesRevision,
+  selectRelease,
   type ChangeContext,
   type DeploymentEvent,
   type ObservedRelease,
   type Release
 } from './service-changes';
-import { deliveryLinks, sourceLinks, versionDiff, type IssueSourceResolver } from './delivery-links';
+import {
+  deliveryLinks,
+  sourceLinks,
+  versionDiff,
+  type IssueOccurrence,
+  type IssueSourceResolver
+} from './delivery-links';
 import type { DeliverySettings } from './delivery-settings';
 
 type Code = Pick<DeploymentEvent, 'repositoryUrl' | 'commitSha'>;
@@ -76,6 +84,61 @@ function priorVersion(rows: Release[], selected: Release | undefined) {
   return prior.version ?? undefined;
 }
 
+function confirmedLine(evidence: IssueOccurrence, rows: Release[], selected: Release, first: number) {
+  const pair = evidence.comparison;
+  if (!pair) return;
+  const current = selectRelease(rows, first);
+  if (current?.key !== selected.key || !current.event || current.event.rollback) return;
+  const before = selectRelease(rows, current.time - 1)?.event;
+  if (!before || before.rollback) return;
+  const { source, eventId, repositoryUrl, baselineSource, baselineEventId, baselineRevision, baselineVersion, state } =
+    pair;
+  if (
+    !matchesRevision(current.event, {
+      source,
+      eventId,
+      repositoryUrl,
+      version: evidence.release,
+      commitSha: evidence.revision
+    })
+  )
+    return;
+  if (
+    baselineRevision === evidence.revision ||
+    !matchesRevision(before, {
+      source: baselineSource,
+      eventId: baselineEventId,
+      repositoryUrl,
+      version: baselineVersion,
+      commitSha: baselineRevision
+    })
+  )
+    return;
+  return { state, baselineVersion, baselineRevision };
+}
+
+function observedCode(data: ChangeContext, rows: Release[], version: string) {
+  if (incomplete(data)) return;
+  const candidates = candidateRevisions(rows, version, data.versions);
+  const code = candidates[0];
+  if (candidates.length !== 1 || !code?.commitSha || conflicts(rows, version, code)) return;
+  return code;
+}
+
+function occurrenceTime(selected: Release, data: ChangeContext, evidence: IssueOccurrence) {
+  if (selected.status !== 'SUCCESS' || selected.version !== evidence.release) return;
+  const first = Number(BigInt(evidence.firstNs) / 1_000_000n);
+  if (first >= Math.max(selected.time, data.start) && first <= data.end) return first;
+}
+
+function issueRepository(data: ChangeContext, rows: Release[], evidence: IssueOccurrence) {
+  const code = observedCode(data, rows, evidence.release);
+  if (!code?.repositoryUrl || code.commitSha !== evidence.revision) return;
+  const runtime = data.versions.find(item => item.version === evidence.release);
+  if (runtime?.revisions.some(item => item.commitSha === evidence.revision && item.signals.includes('logs')))
+    return code.repositoryUrl;
+}
+
 export function compareReleases(
   data: ChangeContext,
   rows: Release[],
@@ -83,10 +146,8 @@ export function compareReleases(
   settings: DeliverySettings | undefined
 ) {
   function revisionFor(version: string) {
-    if (incomplete(data)) return;
-    const candidates = candidateRevisions(rows, version, data.versions);
-    const code = candidates[0];
-    if (candidates.length !== 1 || !code?.commitSha || conflicts(rows, version, code)) return;
+    const code = observedCode(data, rows, version);
+    if (!code?.commitSha) return;
     const { commit, repository } = deliveryLinks(code, settings);
     if (repository && commit) return { repository, commit, sha: code.commitSha };
   }
@@ -95,16 +156,19 @@ export function compareReleases(
   }
   const baselineVersion = data.truncated ? undefined : priorVersion(rows, selected);
   const sourceFor: IssueSourceResolver = evidence => {
-    if (!settings || !selected || selected.status !== 'SUCCESS' || selected.version !== evidence.release) return;
-    const release = revisionFor(evidence.release);
-    if (!release || release.sha !== evidence.revision) return;
-    const runtime = data.versions.find(item => item.version === evidence.release);
-    if (!runtime?.revisions.some(item => item.commitSha === evidence.revision && item.signals.includes('logs'))) return;
-    const links = sourceLinks(evidence, release.repository, settings);
-    if (!links || !baselineVersion) return links;
-    // The last edit to the line may predate both releases. Compare the two deployments.
+    if (!selected) return;
+    const first = occurrenceTime(selected, data, evidence);
+    if (first === undefined) return;
+    const repository = issueRepository(data, rows, evidence);
+    if (!repository) return;
+    const links = settings && sourceLinks(evidence, repository, settings);
+    const attribution = confirmedLine(evidence, rows, selected, first);
+    if (!attribution && (!links || evidence.comparison)) return links;
+    const result = { ...links, attribution };
+    // The last edit can predate both releases. Compare the deployed trees, never the line owner.
+    if (!links?.line || !baselineVersion) return result;
     const href = diff(baselineVersion, evidence.release);
-    return href ? { ...links, comparison: { baseline: baselineVersion, href } } : links;
+    return href ? { ...result, comparison: { baseline: baselineVersion, href } } : result;
   };
   return { revisionFor, diff, sourceFor, baselineVersion };
 }

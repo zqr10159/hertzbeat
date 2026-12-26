@@ -19,7 +19,20 @@ import { z } from 'zod';
 import { apiMessageGet } from '@/core/http/api-message';
 import { isLogRecordUid } from '@/shared/query-context/log-record-uid';
 
+import { normalizeDeliveryUrl } from '@/shared/service-catalog/delivery-url';
+
 const hash = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/);
+const text = z.string().min(1);
+const comparison = z.object({
+  repositoryUrl: text.refine(url => normalizeDeliveryUrl(url, 'suggestion') === url),
+  source: text,
+  eventId: text,
+  baselineVersion: text,
+  baselineRevision: hash,
+  baselineSource: text,
+  baselineEventId: text,
+  state: z.enum(['changed', 'existing', 'unchanged'])
+});
 const result = z.discriminatedUnion('state', [
   z.object({
     state: z.literal('matched'),
@@ -34,7 +47,8 @@ const result = z.discriminatedUnion('state', [
       .regex(/^[1-9]\d{0,18}$/u)
       .refine(value => BigInt(value) <= 9223372036854775807n),
     authored: z.iso.datetime({ offset: true }),
-    nearby: z.array(hash).max(6)
+    nearby: z.array(hash).max(6),
+    comparison: comparison.optional()
   }),
   z.object({
     state: z.enum([

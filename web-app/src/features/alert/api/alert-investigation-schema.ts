@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import isEqual from 'lodash/isEqual';
 import { z } from 'zod';
 
 import type { ExactTimeWindow } from '@/shared/query-context';
@@ -31,6 +32,8 @@ import {
 } from './alert-investigation-block-schemas';
 import { boundedMap, nullableText, positiveTimestamp, safeInteger } from './alert-investigation-schema-primitives';
 
+const lifecycleTimestamp = positiveTimestamp.max(8_640_000_000_000_000).nullable();
+
 const alertInvestigationSchema = z
   .object({
     alertId: safeInteger.positive(),
@@ -42,6 +45,8 @@ const alertInvestigationSchema = z
         severity: nullableText(64),
         summary: nullableText(1_024),
         content: nullableText(4_096),
+        startAt: lifecycleTimestamp,
+        endAt: lifecycleTimestamp,
         labels: boundedMap(64, 1_024),
         annotations: boundedMap(64, 4_096)
       })
@@ -118,8 +123,17 @@ function validateOperationalTimestamps(value: z.infer<typeof alertInvestigationS
   for (const edge of value.topology.edges) {
     if (!inside(edge.observedAt, value.window)) addIssue(context, 'Topology edge is outside window');
   }
-  if (value.collection.event && !inside(value.collection.event.observedAt, value.window)) {
-    addIssue(context, 'Collection event is outside window');
+  const { event, atAlert } = value.collection;
+  if (!event) return;
+  if (!value.identity.identity?.monitorId || !inside(event.observedAt, value.window)) {
+    addIssue(context, 'Collection event has no monitor or is outside the window');
+  }
+  if (!atAlert) return;
+  if (atAlert.observedAt < value.window.start || atAlert.observedAt > value.window.anchor) {
+    addIssue(context, 'Collection event is outside the anchor interval');
+  }
+  if (event.observedAt <= value.window.anchor && !isEqual(event, atAlert)) {
+    addIssue(context, 'Latest observation up to the anchor is inconsistent');
   }
 }
 

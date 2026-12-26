@@ -33,7 +33,8 @@ export function useReleaseInspection(
   const version = selected?.status === 'SUCCESS' ? (selected.version ?? undefined) : undefined;
   const diffUrl = compared.baselineVersion && version ? compared.diff(compared.baselineVersion, version) : undefined;
   const selectedKey = selected?.key;
-  const shortcut = useIssueShortcut(data, selectedKey, version);
+  const target = query.inspect === 'commit' && selectedKey === query.deploymentEvent;
+  const shortcut = useIssueShortcut(data, selectedKey, version, target);
   return {
     rows,
     selected,
@@ -45,9 +46,10 @@ export function useReleaseInspection(
   };
 }
 
-function useIssueShortcut(data: ChangeContext, key: string | undefined, version: string | undefined) {
-  const [inspection, setInspection] = useState({ key, open: false, sequence: 0 });
-  if (inspection.key !== key) setInspection({ key, open: false, sequence: inspection.sequence });
+function useIssueShortcut(data: ChangeContext, key: string | undefined, version: string | undefined, target: boolean) {
+  const [inspection, setInspection] = useState({ key, target, open: target, sequence: 0 });
+  if (inspection.key !== key || inspection.target !== target)
+    setInspection({ key, target, open: target, sequence: inspection.sequence + 1 });
   const hasLogs =
     !!version &&
     version.length <= 256 &&
@@ -55,6 +57,8 @@ function useIssueShortcut(data: ChangeContext, key: string | undefined, version:
   return {
     inspectCommit: hasLogs && inspection.open && inspection.key === key,
     inspectionId: inspection.sequence,
-    inspect: hasLogs ? () => setInspection(current => ({ key, open: true, sequence: current.sequence + 1 })) : undefined
+    inspect: hasLogs
+      ? () => setInspection(current => ({ key, target, open: true, sequence: current.sequence + 1 }))
+      : undefined
   };
 }

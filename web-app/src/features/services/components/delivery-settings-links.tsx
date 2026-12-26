@@ -17,23 +17,36 @@
 
 import { Button } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { deliveryLimit, type DeliveryEdit, type DeliverySettings } from '../model/delivery-settings';
+import { suggestedProvider } from '@/shared/service-catalog/delivery-url';
+import {
+  deliveryLimit,
+  providerLabels,
+  type DeliveryEdit,
+  type DeliveryReview,
+  type DeliverySettings
+} from '../model/delivery-settings';
+import { deliverySuggestions } from '../model/delivery-review';
 import styles from './delivery-settings.module.css';
 
-type LinksProps = { settings: DeliverySettings; start: (edit: DeliveryEdit) => void };
+type LinksProps = {
+  settings: DeliverySettings;
+  start: (edit: DeliveryEdit) => void;
+  selectedEvent?: DeliveryReview | undefined;
+};
 
 export function DeliverySettingsLinks(props: LinksProps) {
   const { t } = useTranslation();
   const { settings, start } = props;
   return (
     <>
+      <Suggestions {...props} />
       <section className={styles.section}>
         <div className={styles.heading}>
           <h3>{t('services.deliverySettings.repositories')}</h3>
           <Button
             size="small"
             disabled={settings.locations.length >= deliveryLimit}
-            onClick={() => start({ kind: 'repository', provider: 'github', repositoryUrl: '', paths: '' })}
+            onClick={() => start({ kind: 'repository', provider: 'git', repositoryUrl: '', paths: '' })}
           >
             {t('services.deliverySettings.addRepository')}
           </Button>
@@ -53,7 +66,6 @@ export function DeliverySettingsLinks(props: LinksProps) {
         </div>
         <PipelineList {...props} />
       </section>
-      <Suggestions {...props} />
     </>
   );
 }
@@ -66,7 +78,9 @@ function RepositoryList({ settings, start }: LinksProps) {
       {settings.locations.map(row => (
         <li key={row.id}>
           <div className={styles.value}>
-            <strong>{row.provider === 'github' ? 'GitHub' : 'GitLab'}</strong>
+            <strong>
+              {row.provider === 'git' ? t('services.deliverySettings.otherGit') : providerLabels[row.provider]}
+            </strong>
             <span>{row.repositoryUrl}</span>
             <span className={styles.hint}>
               {row.paths.join(' · ') || t('services.deliverySettings.wholeRepository')}
@@ -117,16 +131,21 @@ function RowActions({ edit, remove }: { edit: () => void; remove: () => void }) 
   );
 }
 
-function Suggestions({ settings, start }: LinksProps) {
+function Suggestions({ settings, start, selectedEvent }: LinksProps) {
   const { t } = useTranslation();
-  const suggestions = settings.suggestions.filter(
-    item => !settings.locations.some(row => row.repositoryUrl === item.repositoryUrl)
-  );
-  const ids = settings.fingerprints.filter(id => !settings.pipelines.some(row => row.id === id));
-  if (!suggestions.length && !ids.length) return null;
+  const { suggestions, pipelines, version } = deliverySuggestions(settings, selectedEvent);
+  if (!suggestions.length && !pipelines.length) return null;
   return (
     <section className={styles.section}>
-      <h3>{t('services.deliverySettings.suggestions')}</h3>
+      <h3>
+        {t('services.deliverySettings.suggestions')}
+        {version && (
+          <span>
+            {' '}
+            · <bdi>{version}</bdi>
+          </span>
+        )}
+      </h3>
       <p className={styles.hint}>{t('services.deliverySettings.untrusted')}</p>
       <ul className={styles.list}>
         {suggestions.map(row => (
@@ -141,7 +160,7 @@ function Suggestions({ settings, start }: LinksProps) {
               onClick={() =>
                 start({
                   kind: 'repository',
-                  provider: row.repositoryUrl.startsWith('https://gitlab.com/') ? 'gitlab' : 'github',
+                  provider: suggestedProvider(row.repositoryUrl),
                   repositoryUrl: row.repositoryUrl,
                   paths: row.paths.join('\n')
                 })
@@ -151,16 +170,17 @@ function Suggestions({ settings, start }: LinksProps) {
             </Button>
           </li>
         ))}
-        {ids.map(id => (
+        {pipelines.map(({ id, observed, url, originalId }) => (
           <li key={id}>
             <div className={styles.value}>
               <span className={styles.hint}>{t('services.deliverySettings.pipelineId')}</span>
               <span>{id}</span>
+              {observed && <span className={styles.hint}>{observed}</span>}
             </div>
             <Button
               size="small"
-              disabled={settings.pipelines.length >= deliveryLimit}
-              onClick={() => start({ kind: 'pipeline', id, url: '' })}
+              disabled={!originalId && settings.pipelines.length >= deliveryLimit}
+              onClick={() => start({ kind: 'pipeline', id, url, ...(originalId && { originalId }) })}
             >
               {t('services.deliverySettings.reviewPipeline')}
             </Button>

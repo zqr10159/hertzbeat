@@ -30,18 +30,6 @@
   color: color-mix(in srgb, var(--hb-status-available) 45%, var(--hb-text-primary));
 }
 
-.contextBand {
-  display: flex;
-  min-width: 0;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--hb-space-3);
-  padding: var(--hb-space-3) var(--hb-space-4);
-  border: 1px solid var(--hb-border-subtle);
-  border-radius: var(--hb-radius-md);
-  background: var(--hb-surface-container);
-}
-
 .changes {
   display: flex;
   min-width: 0;
@@ -53,32 +41,7 @@
   border: 1px solid var(--hb-border-subtle);
   border-inline-start: 3px solid var(--hb-brand-accent);
 }
-.headerCopy {
-  display: grid;
-  min-width: 0;
-  gap: var(--hb-space-2);
-}
 
-.headerCopy h1,
-.headerCopy p {
-  margin: 0;
-}
-
-.headerCopy h1 {
-  font-size: 20px;
-  overflow-wrap: anywhere;
-}
-
-.headerMeta {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: var(--hb-space-2);
-  color: var(--hb-text-secondary);
-  flex-wrap: wrap;
-}
-
-.headerMeta time,
 .identifier {
   font-variant-numeric: tabular-nums;
 }
@@ -205,11 +168,6 @@
 
   :global(body:has([data-alert-investigation='true']) [data-testid='shell-time-policy']) {
     display: none;
-  }
-
-  .contextBand {
-    align-items: stretch;
-    flex-direction: column;
   }
 
   .metricGrid,

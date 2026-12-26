@@ -17,8 +17,8 @@
 
 import { Alert, Button, Input, Radio } from 'antd';
 import { useTranslation } from 'react-i18next';
-import { deliveryUrlLength } from '@/shared/service-catalog/delivery-url';
-import type { DeliveryEdit, DeliverySettings } from '../model/delivery-settings';
+import { deliveryUrlLength, repositoryProviders } from '@/shared/service-catalog/delivery-url';
+import { providerLabels, type DeliveryEdit, type DeliverySettings } from '../model/delivery-settings';
 import styles from './delivery-settings.module.css';
 
 type EditorProps = {
@@ -128,15 +128,14 @@ function RepositoryFields({
   return (
     <>
       <h3>{t(edit.id ? 'services.deliverySettings.editRepository' : 'services.deliverySettings.addRepository')}</h3>
-      <Radio.Group
-        aria-label={t('services.deliverySettings.provider')}
-        value={edit.provider}
-        disabled={disabled}
-        onChange={event => change({ ...edit, provider: event.target.value === 'gitlab' ? 'gitlab' : 'github' })}
-      >
-        <Radio value="github">GitHub</Radio>
-        <Radio value="gitlab">GitLab</Radio>
+      <Radio.Group aria-label={t('services.deliverySettings.provider')} value={edit.provider} disabled={disabled}>
+        {repositoryProviders.map(provider => (
+          <Radio key={provider} value={provider} onChange={() => change({ ...edit, provider })}>
+            {provider === 'git' ? t('services.deliverySettings.otherGit') : providerLabels[provider]}
+          </Radio>
+        ))}
       </Radio.Group>
+      {edit.provider === 'git' && <p className={styles.hint}>{t('services.deliverySettings.otherGitHelp')}</p>}
       <label className={styles.field}>
         <span>{t('services.deliverySettings.repositoryUrl')}</span>
         <Input
@@ -144,7 +143,7 @@ function RepositoryFields({
           disabled={disabled}
           autoComplete="off"
           maxLength={deliveryUrlLength}
-          placeholder={edit.provider === 'github' ? 'https://github.com/team/app' : 'https://gitlab.com/team/app'}
+          placeholder="https://code.example.org/team/app"
           onChange={event => change({ ...edit, repositoryUrl: event.target.value })}
         />
       </label>

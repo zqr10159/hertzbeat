@@ -47,7 +47,9 @@ export function SourceLinks({ selected, settings, source, diffUrl, loadingSettin
       <RepositoryNames event={code} {...{ links, locations, loadingSettings }} />
       <div className={styles.values}>
         {code?.commitSha && <CommitLink sha={code.commitSha} url={links.commit} />}
-        {event?.pullRequest && <Outbound url={request}>#{event.pullRequest}</Outbound>}
+        {event?.pullRequest && (
+          <Outbound url={request}>{t('services.changes.reviewNumber', { number: event.pullRequest })}</Outbound>
+        )}
         {selected?.status === 'SUCCESS' && diffUrl && (
           <Outbound url={diffUrl}>{t('serviceMap.context.viewGitDiff')}</Outbound>
         )}

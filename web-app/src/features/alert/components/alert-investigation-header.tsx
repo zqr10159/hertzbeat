@@ -21,8 +21,9 @@ import { useTranslation } from 'react-i18next';
 import { formatShortLocalTime, formatZonedTimeRange } from '@/shared/time';
 
 import type { AlertInvestigationSnapshot } from '../model/alert-investigation-contract';
+import { alertDescription, alertLifecycle, formatResolutionDuration } from '../model/alert-investigation-header';
 import type { AlertInvestigationRoute } from '../model/alert-investigation-route';
-import styles from './alert-investigation-view.module.css';
+import styles from './alert-investigation-header.module.css';
 
 type ReadyRoute = Extract<AlertInvestigationRoute, { kind: 'ready' }>;
 
@@ -40,31 +41,65 @@ export function AlertInvestigationHeader({
   const known = status && ['resolved', 'firing', 'acknowledged', 'pending', 'unknown'].includes(status);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
-  const { from, to, timeZone } = route.window;
-  const { anchor } = snapshot.window;
+  const description = alertDescription(snapshot.alert);
   return (
     <header className={styles.contextBand}>
-      <div className={styles.headerCopy}>
+      <div className={styles.title}>
         <h1 ref={heading} tabIndex={-1}>
           {snapshot.alert.name ?? t('alertInvestigation.unnamedAlert')}
         </h1>
-        <div className={styles.headerMeta}>
-          <Tag color={status === 'firing' ? 'error' : status === 'resolved' ? 'success' : 'default'}>
-            {known ? t('alert.status.' + status) : (status ?? t('alertInvestigation.notRecorded'))}
-          </Tag>
-          <Tag>{snapshot.alert.severity?.toUpperCase() ?? t('alertInvestigation.notRecorded')}</Tag>
-          <span>
-            {t('alertInvestigation.exactWindow')}{' '}
-            <time>{formatZonedTimeRange(from, to, { timeZone, date: true })}</time>
-          </span>
-          <span>
-            {t('alertInvestigation.anchor')}{' '}
-            <time>{formatShortLocalTime(anchor, { timeZone, date: true, milliseconds: anchor % 1000 !== 0 })}</time>
-          </span>
-        </div>
-        {snapshot.alert.summary ? <p>{snapshot.alert.summary}</p> : null}
+        <Tag color={status === 'firing' ? 'error' : status === 'resolved' ? 'success' : 'default'}>
+          {known ? t('alert.status.' + status) : (status ?? t('alertInvestigation.notRecorded'))}
+        </Tag>
+        <Tag>{snapshot.alert.severity?.toUpperCase() ?? t('alertInvestigation.notRecorded')}</Tag>
+        {description && <p>{description}</p>}
       </div>
       <Button onClick={onBack}>{t('alertInvestigation.actions.back')}</Button>
+      <AlertTimes snapshot={snapshot} window={route.window} />
     </header>
+  );
+}
+
+function AlertTimes({ snapshot, window }: { snapshot: AlertInvestigationSnapshot; window: ReadyRoute['window'] }) {
+  const { t, i18n } = useTranslation();
+  const { from, to, timeZone } = window;
+  const { startedAt, anchor, resolvedAt } = alertLifecycle(snapshot);
+  return (
+    <dl className={styles.times}>
+      {startedAt !== null && (
+        <AlertTime label={t('alertInvestigation.startedAt')} timestamp={startedAt} timeZone={timeZone} />
+      )}
+      <AlertTime label={t('alertInvestigation.anchor')} timestamp={anchor} timeZone={timeZone} />
+      {resolvedAt !== null && (
+        <>
+          <AlertTime label={t('alertInvestigation.resolvedAt')} timestamp={resolvedAt} timeZone={timeZone} />
+          <div>
+            <dt>{t('alertInvestigation.timeToResolve')}</dt>
+            <dd>
+              <time dateTime={`PT${(resolvedAt - anchor) / 1000}S`}>
+                {formatResolutionDuration(resolvedAt - anchor, i18n.language)}
+              </time>
+            </dd>
+          </div>
+        </>
+      )}
+      <div className={styles.window}>
+        <dt>{t('alertInvestigation.exactWindow')}</dt>
+        <dd>{formatZonedTimeRange(from, to, { timeZone, date: true })}</dd>
+      </div>
+    </dl>
+  );
+}
+
+function AlertTime({ label, timestamp, timeZone }: { label: string; timestamp: number; timeZone: string }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>
+        <time dateTime={new Date(timestamp).toISOString()}>
+          {formatShortLocalTime(timestamp, { timeZone, date: true, milliseconds: timestamp % 1000 !== 0 })}
+        </time>
+      </dd>
+    </div>
   );
 }

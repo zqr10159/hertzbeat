@@ -19,7 +19,8 @@ import { useTranslation } from 'react-i18next';
 import { formatShortLocalTime } from '@/shared/time';
 import { LogIssueSampleLink } from './log-issue-sample-link';
 import type { IssueSourceResolver, IssueSourceLinks } from '@/features/services';
-import { AttributionNotice, CodeLink, CommitSha, NearbyCommits } from '../components/log-issue-suspect';
+import { LineComparison, SourceDetails } from '../components/log-issue-source';
+import { AttributionNotice, CodeLink, NearbyCommits } from '../components/log-issue-suspect';
 import type { useLogIssueSuspect, MatchedCommit } from '../controller/use-log-issue-suspect';
 import type { LogExploreQuery } from '../model/explore-query';
 import type { IssueSample } from '../model/log-error-issues';
@@ -84,7 +85,9 @@ function CommitEvidence({
   return (
     <>
       {!links && <p className={styles.hint}>{t('explore.logIssues.suspect.scope')}</p>}
+      {links?.attribution && <LineComparison current={evidence} attribution={links.attribution} />}
       <dl className={styles.evidence}>
+        <SourceDetails evidence={evidence} links={links} timeZone={query.timeZone} />
         <dt>{t('explore.logIssues.suspect.occurrence')}</dt>
         <dd className={styles.sample}>
           <time dateTime={new Date(first).toISOString()}>
@@ -97,69 +100,14 @@ function CommitEvidence({
             label={t('explore.logIssues.suspect.viewSample')}
           />
         </dd>
-        <dt>{t('explore.logIssues.suspect.release')}</dt>
-        <dd>
-          <bdi>{evidence.release}</bdi>
-        </dd>
-        <SourceDetails evidence={evidence} links={links} timeZone={query.timeZone} />
       </dl>
-      <p className={styles.hint}>{t('explore.logIssues.suspect.candidateHint')}</p>
+      {!links?.attribution && <p className={styles.hint}>{t('explore.logIssues.suspect.candidateHint')}</p>}
       {links?.comparison && (
         <CodeLink href={links.comparison.href}>
           {t('serviceMap.context.viewGitDiff')} · <bdi>{links.comparison.baseline}</bdi> → <bdi>{evidence.release}</bdi>
         </CodeLink>
       )}
       <NearbyCommits commits={evidence.nearby} />
-    </>
-  );
-}
-
-function SourceDetails({
-  evidence,
-  links,
-  timeZone
-}: {
-  evidence: MatchedCommit;
-  links: IssueSourceLinks | undefined;
-  timeZone: string | undefined;
-}) {
-  const { t } = useTranslation();
-  const options = { date: true, year: true, timeZone };
-  const filenameStart = evidence.path.lastIndexOf('/') + 1;
-  return (
-    <>
-      {links && (
-        <>
-          <dt>{t('services.changes.repository')}</dt>
-          <dd>
-            <CodeLink href={links.repository}>{links.repository.replace(/^https:\/\//u, '')}</CodeLink>
-          </dd>
-        </>
-      )}
-      <dt>{t('explore.logIssues.suspect.deployment')}</dt>
-      <dd>
-        <CommitSha
-          href={links?.deployment}
-          sha={evidence.revision}
-          label={t('explore.logIssues.suspect.copyDeployment')}
-        />
-      </dd>
-      <dt>{t('explore.logIssues.suspect.location')}</dt>
-      <dd>
-        <CodeLink href={links?.line} label={`${evidence.path}:${evidence.line}`}>
-          <code dir="ltr" className={styles.location}>
-            {evidence.path.slice(0, filenameStart)}
-            <strong>
-              {evidence.path.slice(filenameStart)}:{evidence.line}
-            </strong>
-          </code>
-        </CodeLink>
-      </dd>
-      <dt>{t('explore.logIssues.suspect.lineOwner')}</dt>
-      <dd>
-        <CommitSha href={links?.candidate} sha={evidence.commit} label={t('explore.logIssues.suspect.copyCandidate')} />
-        <time dateTime={evidence.authored}>{formatShortLocalTime(Date.parse(evidence.authored), options)}</time>
-      </dd>
     </>
   );
 }

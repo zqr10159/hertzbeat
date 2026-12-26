@@ -1,0 +1,95 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+.review {
+  container-type: inline-size;
+  color: var(--hb-text-secondary);
+  font-size: var(--hb-font-size-secondary);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.heading,
+.line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--hb-space-1) var(--hb-space-3);
+}
+.heading strong,
+.line strong {
+  color: var(--hb-text-primary);
+  font-weight: var(--hb-font-weight-strong);
+  font-size: var(--hb-font-size-body);
+}
+.heading span:last-child:not(:first-of-type) {
+  margin-inline-start: auto;
+}
+.stages {
+  display: flex;
+  padding: 0;
+  list-style: none;
+  margin: var(--hb-space-2) 0 0;
+  background: var(--hb-bg-raised);
+  border-block: 1px solid var(--hb-border-subtle);
+}
+.stages li {
+  flex: 1;
+  min-width: 0;
+  padding: var(--hb-space-2) var(--hb-space-3);
+}
+.stages li + li {
+  border-inline-start: 1px solid var(--hb-border-subtle);
+}
+.stages li[aria-current] {
+  box-shadow: inset 0 2px var(--hb-brand-accent);
+}
+.line {
+  min-height: var(--hb-space-6);
+}
+.review .line button:global(.ant-btn-link) {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  padding-inline: 0;
+  color: color-mix(in srgb, var(--hb-brand-accent) 55%, var(--hb-text-primary));
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.line > :last-child {
+  margin-inline-start: auto;
+}
+strong.errors {
+  color: color-mix(in srgb, var(--hb-status-unavailable) 65%, var(--hb-text-primary));
+}
+strong.clean {
+  color: color-mix(in srgb, var(--hb-status-available) 63%, var(--hb-text-primary));
+}
+@container (max-width: 53rem) {
+  .stages {
+    flex-direction: column;
+  }
+  .stages li + li {
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--hb-border-subtle);
+  }
+  .stages li[aria-current] {
+    box-shadow: inset 2px 0 var(--hb-brand-accent);
+  }
+  .line button {
+    min-height: var(--hb-control-height-touch);
+  }
+}

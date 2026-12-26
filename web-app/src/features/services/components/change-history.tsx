@@ -114,7 +114,7 @@ function ChangeRow({ query, selected, select, row, settings }: Props & { row: Re
         {log ? (
           <Link to={log}>{t('serviceMap.context.viewEvent')}</Link>
         ) : (
-          <Outbound url={links.run}>{pipelineLabel(row)}</Outbound>
+          <Outbound url={links.run}>{pipelineLabel(row, links.run)}</Outbound>
         )}
       </td>
       <td>

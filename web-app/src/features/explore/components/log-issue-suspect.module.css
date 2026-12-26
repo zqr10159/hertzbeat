@@ -43,6 +43,34 @@
 .suspect p {
   margin: 0;
 }
+.verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hb-space-1) var(--hb-space-3);
+  padding: var(--hb-space-2) var(--hb-space-3);
+  border-inline-start: 2px solid var(--hb-brand-accent);
+  background: var(--hb-bg-raised);
+  color: var(--hb-text-primary);
+}
+.verdict > p {
+  flex-basis: 100%;
+}
+.verdict > button {
+  padding-inline: 0;
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+}
+.verdict > [role='status']:empty {
+  display: none;
+}
+.verdict p,
+.verdict [role='status'],
+.verdict > span {
+  color: var(--hb-text-secondary);
+  font-size: var(--hb-font-size-secondary);
+}
 .notice {
   display: grid;
   gap: var(--hb-space-1);
@@ -130,6 +158,7 @@
   .sha code {
     letter-spacing: -0.02em;
   }
+  .verdict button,
   .sha button {
     min-width: var(--hb-control-height-touch);
     min-height: var(--hb-control-height-touch);

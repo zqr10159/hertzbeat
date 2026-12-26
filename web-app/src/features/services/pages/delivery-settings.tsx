@@ -21,14 +21,25 @@ import { useTranslation } from 'react-i18next';
 import { DeliveryEventExample, DeliverySettingsContext } from '../components/delivery-settings-context';
 import { DeliverySettingsEditor } from '../components/delivery-settings-editor';
 import { DeliverySettingsLinks } from '../components/delivery-settings-links';
+import type { DeliveryReview } from '../model/delivery-settings';
 import { useDeliverySettingsDrawer } from '../controller/use-delivery-settings';
 import styles from '../components/delivery-settings.module.css';
 
-type SettingsProps = ComponentProps<typeof DeliverySettingsContext> & { workspaceId: string };
+type SettingsProps = ComponentProps<typeof DeliverySettingsContext> & {
+  workspaceId: string;
+  selectedEvent?: DeliveryReview | undefined;
+};
 
 export function DeliverySettingsAction(props: SettingsProps) {
   const { workspaceId, entityId, serviceName, serviceNamespace, environment } = props;
-  const scope = JSON.stringify([workspaceId, entityId, serviceName, serviceNamespace, environment]);
+  const scope = JSON.stringify([
+    workspaceId,
+    entityId,
+    serviceName,
+    serviceNamespace,
+    environment,
+    props.selectedEvent
+  ]);
   return <ScopedSettings key={scope} {...props} />;
 }
 
@@ -65,7 +76,7 @@ function SettingsDrawer({ close, ...scope }: SettingsProps & { close: () => void
     >
       <div className={styles.body}>
         <DeliverySettingsContext {...scope} />
-        <SettingsBody state={state} />
+        <SettingsBody state={state} selectedEvent={scope.selectedEvent} />
         <DeliveryEventExample example={state.example} />
       </div>
     </Drawer>
@@ -76,7 +87,13 @@ function focusSaved(result: HTMLSpanElement | null) {
   if (document.activeElement === document.body) result?.focus({ preventScroll: true });
 }
 
-function SettingsBody({ state }: { state: ReturnType<typeof useDeliverySettingsDrawer> }) {
+function SettingsBody({
+  state,
+  selectedEvent
+}: {
+  state: ReturnType<typeof useDeliverySettingsDrawer>;
+  selectedEvent: DeliveryReview | undefined;
+}) {
   const { t } = useTranslation();
   const { read, editor, start, retry, saved } = state;
   if (read.isError && !read.isFetching) {
@@ -110,7 +127,7 @@ function SettingsBody({ state }: { state: ReturnType<typeof useDeliverySettingsD
           }
         />
       )}
-      <DeliverySettingsLinks settings={read.data} start={start} />
+      <DeliverySettingsLinks settings={read.data} start={start} selectedEvent={selectedEvent} />
     </>
   );
 }

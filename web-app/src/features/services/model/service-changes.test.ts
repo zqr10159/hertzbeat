@@ -17,7 +17,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { releases, selectRelease, versionEvidence, type ChangeContext, type DeploymentEvent } from './service-changes';
-import { deliveryLinks, versionDiff } from './delivery-links';
+import { deliveryLinks, sourceLinks, versionDiff } from './delivery-links';
 import { compareReleases, releaseSource, versionFindings } from './release-investigation';
 import type { DeliverySettings } from './delivery-settings';
 
@@ -148,6 +148,37 @@ describe('release investigation', () => {
     }
     expect(deliveryLinks({ ...deployed, commitSha: 'abc1234' }, settings).commit).toBeUndefined();
   });
+  it('allows repository-only navigation without guessing a provider or borrowing a CI address', () => {
+    const other: DeliverySettings = { ...settings, locations: [{ ...settings.locations[0]!, provider: 'git' }] };
+    const links = deliveryLinks(deployed, other);
+    expect(links.repository).toBe(repo);
+    expect(links.commit).toBeUndefined();
+    expect(links.request).toBeUndefined();
+    expect(links.run).toBe(deployed.runUrl);
+    expect(versionDiff(releases(context), other, '1.0', '2.0', context.versions)).toBeUndefined();
+  });
+
+  it('adapts source paths independently of the CI host and anchors a Gitea line to the deployed revision', () => {
+    const tea: DeliverySettings = { ...settings, locations: [{ ...settings.locations[0]!, provider: 'gitea' }] };
+    expect(deliveryLinks(deployed, tea)).toMatchObject({
+      commit: repo + '/commit/' + deployed.commitSha,
+      request: repo + '/pulls/25',
+      run: deployed.runUrl
+    });
+    const location = {
+      release: '2.0',
+      revision: deployed.commitSha!,
+      commit: previous.commitSha,
+      path: 'lib/A B.java',
+      line: 10
+    };
+    expect(sourceLinks(location, repo, tea)?.line).toBe(
+      repo + '/src/commit/' + deployed.commitSha + '/lib/A%20B.java#L10'
+    );
+    // A host that compares only incoming commits reports no differences in the rollback direction.
+    expect(versionDiff(releases(context), tea, '2.0', '1.0', context.versions)).toBeUndefined();
+  });
+
   it('builds provider-specific Git links and compares only unambiguous deploys of the same repository', () => {
     const rows = releases(context);
     expect(deliveryLinks(deployed, settings)).toMatchObject({
@@ -244,8 +275,70 @@ describe('code evidence for incident response', () => {
     const tied = { ...live, events: [deployed, { ...previous, eventId: 'one', time: 230 }, { ...later, time: 230 }] };
     expect(compareReleases(tied, releases(tied), selected, settings).baselineVersion).toBeUndefined();
   });
+  it('requires the exact pair of deployments for line-level evidence, including repeat deployments', () => {
+    const comparison = {
+      state: 'changed' as const,
+      source: deployed.source,
+      eventId: deployed.eventId,
+      repositoryUrl: repo,
+      baselineVersion: previous.version,
+      baselineRevision: previous.commitSha,
+      baselineSource: previous.source,
+      baselineEventId: previous.eventId
+    };
+    const row = {
+      release: '2.0',
+      revision: revision.commitSha,
+      commit: 'c'.repeat(40),
+      path: 'quote.java',
+      line: 10,
+      firstNs: '260000000',
+      comparison
+    };
+    const resolve = (data = live) => compareReleases(data, releases(data), selected, settings).sourceFor;
+    expect(resolve()(row)?.attribution).toEqual({
+      state: 'changed',
+      baselineVersion: '1.0',
+      baselineRevision: previous.commitSha
+    });
+    expect(compareReleases(live, releases(live), selected, undefined).sourceFor(row)?.attribution?.state).toBe(
+      'changed'
+    );
+    expect(resolve()({ ...row, firstNs: '249999999' })).toBeUndefined();
+    for (const mismatch of [
+      { eventId: 'other' },
+      { source: 'other' },
+      { repositoryUrl: repo + '-fork' },
+      { baselineRevision: 'd'.repeat(40) },
+      { baselineSource: 'other' },
+      { baselineEventId: 'retry' },
+      { baselineVersion: 'unrelated' }
+    ]) {
+      expect(resolve()({ ...row, comparison: { ...comparison, ...mismatch } })?.attribution).toBeUndefined();
+    }
+    for (const extra of [
+      { ...previous, time: 235, eventId: 'repeated' },
+      { ...previous, eventId: 'tied' },
+      { ...deployed, time: 255, eventId: 'later' }
+    ]) {
+      expect(resolve({ ...live, events: [deployed, extra] })(row)?.attribution).toBeUndefined();
+    }
+    const basic: DeliverySettings = { ...settings, locations: [{ ...settings.locations[0]!, provider: 'git' }] };
+    const local = compareReleases(live, releases(live), selected, basic).sourceFor(row);
+    expect(local?.repository).toBe(repo);
+    expect(local?.candidate).toBeUndefined();
+    expect(local?.attribution?.state).toBe('changed');
+  });
+
   it('links the deployed line and its last edit only for the selected, confirmed log revision', () => {
-    const row = { release: '2.0', revision: revision.commitSha, commit: 'c'.repeat(40), path: 'src/a b.ts', line: 31 };
+    const row = {
+      firstNs: '260000000',
+      release: '2.0',
+      revision: revision.commitSha,
+      commit: 'c'.repeat(40),
+      path: 'src/a b.ts',
+      line: 31
+    };
     const resolve = (data = live) => compareReleases(data, releases(data), selected, settings).sourceFor;
     const source = resolve();
     expect(source(row)).toEqual({

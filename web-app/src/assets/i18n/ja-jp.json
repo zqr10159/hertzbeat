@@ -5939,7 +5939,10 @@
     "title": "アラート調査",
     "unnamedAlert": "名前のないアラート",
     "exactWindow": "正確な時間範囲",
-    "anchor": "アラート基準時刻",
+    "startedAt": "発生時刻",
+    "anchor": "発報時刻",
+    "resolvedAt": "復旧時刻",
+    "timeToResolve": "発報から復旧まで",
     "availability": "エビデンスの可用性",
     "notRecorded": "記録なし",
     "sections": {
@@ -6015,6 +6018,18 @@
       "failureClass": "障害クラス",
       "phase": "フェーズ",
       "notRecorded": "記録なし"
+    },
+    "focus": {
+      "title": "アラート時の証拠",
+      "nearest": "サンプル中でアラートに最も近いエラー",
+      "version": "稼働バージョン {{version}}",
+      "log": "エラーログを開く",
+      "trace": "対応するトレースを開く",
+      "monitor": "アクティブ監視の収集",
+      "atAlert": "発生時点での直近",
+      "last": "期間内の最新",
+      "failure": "収集失敗",
+      "success": "収集成功"
     }
   },
   "aiSchedules": {
@@ -6144,7 +6159,26 @@
       "latencySample": "レイテンシのサンプルを表示",
       "windowFailure": "この期間にエラー率が高いバージョン · {{version}}",
       "investigateVersion": "{{version}} のデプロイを確認",
-      "failedRequests": "失敗したリクエスト"
+      "failedRequests": "失敗したリクエスト",
+      "phase": {
+        "baseline": "基準リリース",
+        "before": "ロールバック前",
+        "after": "ロールバック後",
+        "outside": "リクエストを含むように期間を広げてください",
+        "loading": "トレースを確認中…",
+        "noRequests": "リクエストの観測なし",
+        "mixed": "トレースに複数のバージョンまたはコミットがあります",
+        "unverified": "実行バージョンまたはコミットは未確認です",
+        "unavailable": "証拠が不十分です。更新して再確認してください"
+      },
+      "rollbackReview": "ロールバックの確認",
+      "phaseMeasure": "デプロイ区間ごとのサービスの失敗件数 / リクエスト総数。バージョンとコミットはトレースで確認",
+      "sameArtifact": "基準と同じ成果物ダイジェスト",
+      "viewStage": "{{stage}}のリリース {{version}} を確認",
+      "rolledBackTo": "{{version}} にロールバック済み",
+      "afterErrors": "復旧操作後のサービスの失敗件数 / リクエスト総数",
+      "rollbackErrors": "ロールバック後もエラーを検出",
+      "reviewNumber": "コードレビュー #{{number}}"
     },
     "noHealthEvidence": "ヘルス評価はまだありません。関連付けた監視、発生中のアラート、またはサービスのインシデントが評価の根拠になります。",
     "deliverySettings": {
@@ -6178,7 +6212,7 @@
       "baseUrl": "信頼するベース URL",
       "pipelineHelp": "イベントの pipelineId と同じ ID を指定します。実行とジョブを含む最も限定的な HTTPS パスを使用してください。",
       "suggestions": "未確認の候補",
-      "untrusted": "カタログのメタデータに基づく候補です。内容を確認して保存するとリンクが有効になります。",
+      "untrusted": "デプロイ記録やカタログから取得した候補です。ホスト、プロジェクトと信頼するパスを確認して保存してください。",
       "review": "リポジトリを確認",
       "reviewPipeline": "パイプラインを確認",
       "remove": "解除",
@@ -6200,10 +6234,12 @@
       "duplicatePipeline": "このパイプライン ID は登録済みです。",
       "limit": "1 つのエンティティにつき、リポジトリとパイプラインをそれぞれ 32 件まで登録できます。",
       "example": "デリバリーイベントを送信",
-      "exampleHelp": "HERTZBEAT_URL を設定し、api-admin トークンを CI シークレット HERTZBEAT_TOKEN に保存します。環境変数に一意のイベント ID、送信元、UNIX 時刻（ミリ秒）、バージョン、状態（STARTED、SUCCESS、FAILED、CANCELLED）を指定します。Git とパイプラインの項目は任意です。jq と curl が必要です。",
+      "exampleHelp": "デプロイ完了後に共通スクリプトを実行します。CI でリリース変数と HERTZBEAT_URL を設定し、send のみで HERTZBEAT_TOKEN を渡してください。再試行時には保存したファイルを再送します。",
       "copy": "例をコピー",
       "copied": "例をコピーしました",
-      "copyFailed": "選択された例を手動でコピーしてください。"
+      "copyFailed": "選択された例を手動でコピーしてください。",
+      "otherGit": "その他の Git ホスト",
+      "otherGitHelp": "リポジトリのトップを開きます。コミット SHA とファイルの位置をコピーし、利用中のホストでコードを確認してください。"
     },
     "viewRegistration": "サービスの登録状況",
     "showAllColumns": "すべての列",

@@ -15,7 +15,10 @@
  * limitations under the License.
  */
 
-import { normalizeDeliveryUrl } from '@/shared/service-catalog/delivery-url';
+import { normalizeDeliveryUrl, type RepositoryProvider } from '@/shared/service-catalog/delivery-url';
+import type { DeploymentEvent } from './service-changes';
+
+export const providerLabels = { github: 'GitHub', gitlab: 'GitLab', gitea: 'Gitea' };
 
 export type DeliveryIdentity = {
   serviceName: string;
@@ -25,12 +28,17 @@ export type DeliveryIdentity = {
 
 type CodeLocation = {
   id: string;
-  provider: 'github' | 'gitlab';
+  provider: RepositoryProvider;
   repositoryUrl: string;
   paths: string[];
 };
 
 type Pipeline = { id: string; url: string };
+
+export type DeliveryReview = Pick<
+  DeploymentEvent,
+  'version' | 'repositoryUrl' | 'pipelineId' | 'runUrl' | 'jobUrl' | 'deploymentUrl'
+>;
 
 export type DeliverySettings = {
   locations: CodeLocation[];
@@ -122,25 +130,21 @@ function planPipeline(
   return { update: { locations, pipelines: pipelines.map(row => (row.id === edit.originalId ? { id, url } : row)) } };
 }
 
-export function deliveryEventExample(
-  endpoint: string,
-  { serviceName, serviceNamespace, environment }: DeliveryIdentity
-) {
-  const identity = JSON.stringify({ serviceName, serviceNamespace, environment }).replaceAll("'", "'\\''");
+function ciVariable(key: string, value?: string) {
+  if (!value) return 'unset ' + key;
+  return 'export ' + key + "='" + value.replaceAll("'", "'\\''") + "'";
+}
+
+export function deliveryEventExample({ serviceName, serviceNamespace, environment }: DeliveryIdentity) {
   return [
-    "payload=$(jq -n --argjson service '" + identity + "' '",
-    '  $service + {',
-    '    eventId: env.HB_EVENT_ID, source: env.HB_SOURCE,',
-    '    time: (env.HB_TIME_MS | tonumber),',
-    '    version: env.HB_VERSION, status: env.HB_STATUS,',
-    '    repositoryUrl: env.HB_REPOSITORY_URL, commitSha: env.HB_COMMIT_SHA,',
-    '    pipelineId: env.HB_PIPELINE_ID, runUrl: env.HB_RUN_URL',
-    '  } | with_entries(select(.value != null))',
-    "') &&",
-    'curl --fail-with-body --request POST \\',
-    '  "${HERTZBEAT_URL}' + endpoint + '" \\',
-    '  --header "Authorization: Bearer ${HERTZBEAT_TOKEN}" \\',
-    "  --header 'Content-Type: application/json' \\",
-    '  --data-binary "$payload"'
+    'set +x',
+    'set -eu',
+    ciVariable('HB_SERVICE_NAME', serviceName),
+    ciVariable('HB_SERVICE_NAMESPACE', serviceNamespace),
+    ciVariable('HB_ENVIRONMENT', environment),
+    ': "${HB_SOURCE:?}" "${HB_PIPELINE_ID:?}" "${HB_ATTEMPT:?}" "${HB_STATUS:?}"',
+    ': "${HB_VERSION:?}" "${HB_REPOSITORY_URL:?}" "${HB_COMMIT_SHA:?}"',
+    'bash script/ci/hertzbeat-delivery.sh prepare delivery.json',
+    'bash script/ci/hertzbeat-delivery.sh send delivery.json'
   ].join('\n');
 }

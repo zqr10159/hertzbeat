@@ -31,6 +31,8 @@ export function alertInvestigationSnapshot(): AlertInvestigationSnapshot {
       status: 'firing',
       severity: 'critical',
       summary: 'Latency exceeded',
+      startAt: 1_500,
+      endAt: null,
       content: 'Checkout p95 is high.',
       labels: {},
       annotations: {}
@@ -146,8 +148,9 @@ function readyOperationalEvidence(): Pick<AlertInvestigationSnapshot, 'topology'
       state: 'ready',
       reason: 'observed',
       source: 'greptime_collection_events',
+      atAlert: null,
       event: {
-        observedAt: 1_000,
+        observedAt: 1_600,
         durationMillis: -1,
         outcome: 'FAILURE',
         collectorId: null,

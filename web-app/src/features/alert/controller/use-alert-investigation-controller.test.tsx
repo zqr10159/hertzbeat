@@ -23,6 +23,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadAlertInvestigation } from '../api/alert-investigation-api';
 import { AlertInvestigationContractError } from '../api/alert-investigation-schema';
 import type { AlertInvestigationRoute } from '../model/alert-investigation-route';
+import { alertInvestigationSnapshot } from '../model/alert-investigation-test-fixtures';
 import { useAlertInvestigationController } from './use-alert-investigation-controller';
 
 vi.mock('../api/alert-investigation-api', () => ({ loadAlertInvestigation: vi.fn() }));
@@ -55,6 +56,31 @@ describe('Alert investigation controller', () => {
       expect(result.current.state.snapshot.window.anchor).toBe(1_500);
       expect(result.current.state.perses).toEqual({ metrics: [] });
     }
+  });
+
+  it('keeps the anchor observation on recovery and clears it when a later read cannot return it', async () => {
+    const recovered = alertInvestigationSnapshot();
+    recovered.alert = { ...recovered.alert, status: 'resolved', endAt: 1_600 };
+    const atAlert = { ...recovered.collection.event!, observedAt: 1_499 };
+    recovered.collection = {
+      ...recovered.collection,
+      event: { ...atAlert, observedAt: 1_601, outcome: 'SUCCESS', failureClass: 'NONE' },
+      atAlert
+    };
+    load.mockResolvedValueOnce(recovered).mockResolvedValueOnce({
+      ...recovered,
+      collection: { ...recovered.collection, atAlert: null }
+    });
+    const { result } = renderHook(() => useAlertInvestigationController(readyRoute()), { wrapper: wrapper() });
+
+    await waitFor(() => expect(result.current.state).toMatchObject({ kind: 'ready', snapshot: recovered }));
+    await act(() => result.current.refetch());
+    await waitFor(() =>
+      expect(result.current.state).toMatchObject({
+        kind: 'ready',
+        snapshot: { collection: { event: recovered.collection.event, atAlert: null } }
+      })
+    );
   });
 
   it('does not query an invalid route', () => {
@@ -128,13 +154,23 @@ function snapshot() {
   return {
     alertId: 11,
     window: { start: 1_000, end: 2_000, anchor: 1_500 },
-    alert: { name: null, status: null, severity: null, summary: null, content: null, labels: {}, annotations: {} },
+    alert: {
+      name: null,
+      status: null,
+      severity: null,
+      summary: null,
+      content: null,
+      startAt: null,
+      endAt: null,
+      labels: {},
+      annotations: {}
+    },
     identity: { state: 'unavailable', reason: 'identity_unavailable', source: 'persisted_alert', identity: null },
     metrics: unavailable('otlp_metrics', 'series', 'query_strategy_unavailable'),
     logs: empty('greptime_logs', 'records'),
     traces: empty('greptime_traces', 'traces'),
     topology: unavailable('greptime_semantic_graph', 'edges', 'identity_unavailable'),
-    collection: { state: 'empty', reason: 'no_data', source: 'greptime_collection_events', event: null }
+    collection: { state: 'empty', reason: 'no_data', source: 'greptime_collection_events', event: null, atAlert: null }
   };
 }
 

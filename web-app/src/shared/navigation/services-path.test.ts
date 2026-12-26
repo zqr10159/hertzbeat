@@ -138,6 +138,20 @@ describe('service change links', () => {
     expect(canonicalServicesReturnPath(path)).toBe(path);
   });
 
+  it('opens commit inspection only for one explicit event and an exact observed deployment', () => {
+    const query = { ...changes, ...observation, deploymentEvent: '["ci","2"]', inspect: 'commit' } as const;
+    const path = buildServicesPath(query);
+    expect(path).toContain('inspect=commit');
+    expect(read(path)).toEqual(query);
+    expect(canonicalServicesReturnPath(path)).toBe(path);
+    expect(read(path + '&inspect=commit').inspect).toBeUndefined();
+    expect(read(path.replace('inspect=commit', 'inspect=other')).inspect).toBeUndefined();
+    expect(read(buildServicesPath({ ...query, deploymentEvent: undefined })).inspect).toBeUndefined();
+    expect(read(buildServicesPath({ ...query, resolve: true })).inspect).toBeUndefined();
+    expect(read(buildServicesPath({ ...query, section: undefined })).inspect).toBeUndefined();
+    expect(read(buildServicesPath({ ...query, end: undefined })).inspect).toBeUndefined();
+  });
+
   it('retains the existing return URL limit for fields outside the event selector', () => {
     const query = { ...changes, ...observation, search: 'a'.repeat(8192) };
     expect(canonicalServicesReturnPath(buildServicesPath(query))).toBeUndefined();

@@ -79,6 +79,19 @@ export function sameDeployment(left: ChangeIdentity, right: ChangeIdentity) {
   );
 }
 
+export function matchesRevision(
+  deployment: DeploymentEvent,
+  expected: Pick<DeploymentEvent, 'source' | 'eventId' | 'version' | 'commitSha' | 'repositoryUrl'>
+) {
+  return (
+    deployment.source === expected.source &&
+    deployment.eventId === expected.eventId &&
+    deployment.version === expected.version &&
+    deployment.commitSha === expected.commitSha &&
+    deployment.repositoryUrl === expected.repositoryUrl
+  );
+}
+
 export function releases(context: ChangeContext): Release[] {
   const events = context.previous ? [...context.events, context.previous] : context.events;
   const rows: Release[] = events.map(event => ({
@@ -144,11 +157,14 @@ export function exactChangeQuery(query: ServicesQuery, identity: ChangeIdentity)
     instance: query.instance,
     runtimeMetric: query.runtimeMetric,
     insightSource: query.insightSource,
-    deploymentEvent: query.deploymentEvent
+    deploymentEvent: query.deploymentEvent,
+    inspect: query.inspect
   };
 }
 
-export function pipelineLabel(row: Release | undefined) {
+export function pipelineLabel(row: Release | undefined, confirmedRun?: string) {
   if (!row) return '—';
-  return row.event?.pipelineId ?? row.event?.source ?? 'CDEvents';
+  const label = row.event?.pipelineId ?? row.event?.source ?? 'CDEvents';
+  const number = confirmedRun?.match(/\/(\d{1,20})$/u)?.[1];
+  return number ? label + ' #' + number : label;
 }

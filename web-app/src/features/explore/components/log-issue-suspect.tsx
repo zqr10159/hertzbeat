@@ -56,8 +56,6 @@ export function CodeLink({
 }
 
 export function CommitSha({ sha, label, href }: { sha: string; label: string; href?: string | undefined }) {
-  const { t } = useTranslation();
-  const { copy, status, sequence } = useEvidenceCopy(sha);
   return (
     <div className={styles.sha}>
       <CodeLink href={href}>
@@ -67,6 +65,16 @@ export function CommitSha({ sha, label, href }: { sha: string; label: string; hr
           {sha.slice(sha.length / 2)}
         </code>
       </CodeLink>
+      <EvidenceCopy text={sha} label={label} />
+    </div>
+  );
+}
+
+export function EvidenceCopy({ text, label, showLabel }: { text: string; label: string; showLabel?: boolean }) {
+  const { t } = useTranslation();
+  const { copy, status, sequence } = useEvidenceCopy(text);
+  return (
+    <>
       <Button
         type="text"
         size="small"
@@ -74,11 +82,13 @@ export function CommitSha({ sha, label, href }: { sha: string; label: string; hr
         title={label}
         aria-label={label}
         onClick={() => void copy()}
-      />
+      >
+        {showLabel && label}
+      </Button>
       <span role="status" aria-atomic="true">
         {status !== 'idle' && <span key={sequence}>{t('explore.logFieldMenu.' + status)}</span>}
       </span>
-    </div>
+    </>
   );
 }
 

@@ -37,7 +37,9 @@ vi.mock('@/platform/perses', async importOriginal => ({
 }));
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key })
+  useTranslation: () => ({
+    t: (key: string, options?: { version?: string }) => (options?.version ? key + ' ' + options.version : key)
+  })
 }));
 
 describe('AlertInvestigationView', () => {
@@ -88,6 +90,87 @@ describe('AlertInvestigationView', () => {
     expect(runtime.logs).toHaveBeenCalledWith(
       expect.objectContaining({ logDisplay: expect.objectContaining({ timeZone: 'UTC' }) })
     );
+  });
+
+  it('keeps the error closest to the trigger and both collection results visible after a recovery', () => {
+    const snapshot = alertInvestigationSnapshot();
+    snapshot.metrics = { ...snapshot.metrics, state: 'unavailable', reason: 'query_strategy_unavailable', series: [] };
+    const original = snapshot.logs.records[0]!;
+    const focused = {
+      ...original,
+      logRecordUid: 'trigger',
+      timeUnixNano: '1499000000',
+      attributes: { 'exception.type': 'example.QuoteFailure', 'http.response.status_code': '500' },
+      resourceAttributes: { 'service.version': '2.8.0' },
+      body: 'token=do-not-display'
+    };
+    snapshot.logs.records = [
+      { ...original, logRecordUid: 'healthy', severityNumber: 9, severityText: 'INFO', timeUnixNano: '1500000001' },
+      { ...original, logRecordUid: 'later', timeUnixNano: '1501000001' },
+      focused
+    ];
+    snapshot.collection = {
+      ...snapshot.collection,
+      atAlert: { ...snapshot.collection.event!, observedAt: 1499, outcome: 'FAILURE' },
+      event: { ...snapshot.collection.event!, observedAt: 1800, outcome: 'SUCCESS' }
+    };
+    const onOpenTrace = vi.fn();
+    const onOpenLog = vi.fn();
+    render(
+      <AlertInvestigationView
+        state={{
+          kind: 'ready',
+          route: alertReadyRoute(),
+          snapshot,
+          perses: createAlertInvestigationPersesResults(snapshot)
+        }}
+        onBack={vi.fn()}
+        onOpenLog={onOpenLog}
+        onOpenTrace={onOpenTrace}
+      />
+    );
+    const focus = screen.getByRole('region', { name: 'alertInvestigation.focus.title' });
+    expect(focus).toHaveTextContent('example.QuoteFailure');
+    expect(focus).toHaveTextContent('HTTP 500');
+    expect(focus).toHaveTextContent('2.8.0');
+    expect(focus).not.toHaveTextContent('do-not-display');
+    expect(focus).toHaveTextContent('alertInvestigation.focus.failure');
+    expect(focus).toHaveTextContent('alertInvestigation.focus.success');
+    fireEvent.click(within(focus).getByRole('button', { name: 'alertInvestigation.focus.log' }));
+    fireEvent.click(within(focus).getByRole('button', { name: 'alertInvestigation.focus.trace' }));
+    expect(onOpenLog).toHaveBeenCalledWith(focused);
+    expect(onOpenTrace).toHaveBeenCalledWith(snapshot.traces.traces[0]);
+    const headings = screen.getAllByRole('heading', { level: 2 }).map(item => item.textContent);
+    expect(headings.indexOf('alertInvestigation.sections.logs')).toBeLessThan(
+      headings.indexOf('alertInvestigation.sections.metrics')
+    );
+  });
+
+  it('does not link a different trace or echo a sensitive identifier in the alert highlight', () => {
+    const snapshot = alertInvestigationSnapshot();
+    snapshot.logs.records[0] = {
+      ...snapshot.logs.records[0]!,
+      traceId: '9'.repeat(32),
+      attributes: { 'exception.type': 'authorization.token' },
+      resourceAttributes: { 'service.version': 'secret=value' }
+    };
+    render(
+      <AlertInvestigationView
+        state={{
+          kind: 'ready',
+          route: alertReadyRoute(),
+          snapshot,
+          perses: createAlertInvestigationPersesResults(snapshot)
+        }}
+        onBack={vi.fn()}
+        onOpenLog={vi.fn()}
+        onOpenTrace={vi.fn()}
+      />
+    );
+    const focus = screen.getByRole('region', { name: 'alertInvestigation.focus.title' });
+    expect(focus).not.toHaveTextContent(/authorization|secret/);
+    expect(within(focus).queryByRole('button', { name: 'alertInvestigation.focus.trace' })).toBeNull();
+    expect(within(focus).getByRole('button', { name: 'alertInvestigation.focus.log' })).toBeVisible();
   });
 
   it('keeps unknown collection facts neutral while the collection block remains ready', () => {

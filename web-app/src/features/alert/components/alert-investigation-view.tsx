@@ -26,6 +26,7 @@ import type {
   AlertInvestigationViewState
 } from '../model/alert-investigation-contract';
 import { AlertCollectionSection, AlertTopologySection } from './alert-investigation-context-evidence';
+import { AlertInvestigationFocus } from './alert-investigation-focus';
 import { AlertInvestigationHeader } from './alert-investigation-header';
 import { AlertLogsSection, AlertMetricsSection } from './alert-investigation-signal-runtime';
 import { AlertTracesSection } from './alert-investigation-traces';
@@ -54,6 +55,8 @@ export function AlertInvestigationView({
   onOpenTopology?: (() => void) | undefined;
 }) {
   const { t } = useTranslation();
+  const native =
+    state.snapshot.collection.state === 'ready' && state.snapshot.metrics.reason === 'query_strategy_unavailable';
   return (
     <section className={styles.workspace} data-alert-investigation="true" aria-label={t('alertInvestigation.title')}>
       <AlertInvestigationHeader route={state.route} snapshot={state.snapshot} onBack={onBack} />
@@ -65,12 +68,18 @@ export function AlertInvestigationView({
           </Button>
         </section>
       )}
+      <AlertInvestigationFocus
+        snapshot={state.snapshot}
+        timeZone={state.route.window.timeZone}
+        {...{ onOpenLog, onOpenTrace }}
+      />
       <AlertAvailability state={state} />
-      <AlertMetricsSection state={state} onOpen={onOpenMetric} />
+      {!native && <AlertMetricsSection state={state} onOpen={onOpenMetric} />}
       <AlertLogsSection state={state} onOpenLog={onOpenLog} />
       <AlertTracesSection state={state} onOpen={onOpenTrace} />
+      {native && <AlertCollectionSection state={state} />}
       <AlertTopologySection state={state} onOpen={onOpenTopology} />
-      <AlertCollectionSection state={state} />
+      {native ? <AlertMetricsSection state={state} onOpen={onOpenMetric} /> : <AlertCollectionSection state={state} />}
     </section>
   );
 }

@@ -25,6 +25,8 @@ import { formatMeasure } from '../model/insight-measure';
 import type { releaseSource } from '../model/release-investigation';
 import type { Release } from '../model/service-changes';
 import type { ServiceInsight } from '../model/service-insights';
+import type { PhaseResult } from '../model/rollback-evidence';
+import { PhaseCount, PhaseRun } from './rollback-review';
 import { AlertOffset, Outbound } from './change-release';
 import styles from './alert-release-summary.module.css';
 
@@ -37,6 +39,8 @@ type Props = {
   settings: DeliverySettings | undefined;
   finding: ServiceInsight | undefined;
   loading: boolean;
+  after: PhaseResult | undefined;
+  inspect: Pick<LinkProps, 'to' | 'state'> | undefined;
   failedTrace: Pick<LinkProps, 'to' | 'state'> | undefined;
 };
 
@@ -46,7 +50,7 @@ export function AlertReleaseSummary(props: Props) {
   return (
     <div className={styles.summary} aria-busy={loading} aria-live="polite">
       {selected ? (
-        <AlertReleaseLine query={query} selected={selected} />
+        <AlertReleaseLine query={query} selected={selected} settings={props.settings} />
       ) : (
         <span>{t('services.changes.' + props.reason)}</span>
       )}
@@ -57,8 +61,10 @@ export function AlertReleaseSummary(props: Props) {
             <Link {...props.failedTrace}>{t('serviceMap.context.openFailedTrace')}</Link>
           )}
           <CodeEvidence {...props} />
+          {props.inspect && <Link {...props.inspect}>{t('services.changes.inspectCommit')}</Link>}
         </div>
       )}
+      {props.after && <AfterRollback phase={props.after} settings={props.settings} />}
       {props.other && (
         <div className={styles.line}>
           <strong>{t('services.changes.windowFailure', { version: props.other.value })}</strong>
@@ -70,13 +76,28 @@ export function AlertReleaseSummary(props: Props) {
   );
 }
 
-function AlertReleaseLine({ query, selected }: { query: ServicesQuery; selected: Release }) {
+function AfterRollback({ phase, settings }: { phase: PhaseResult; settings: DeliverySettings | undefined }) {
+  const { t } = useTranslation();
+  const { row, evidence } = phase;
+  return (
+    <div className={styles.line}>
+      <span>{t('services.changes.rolledBackTo', { version: row.version })}</span>
+      <PhaseRun row={row} settings={settings} />
+      <span>{t('services.changes.afterErrors')}</span>
+      <PhaseCount evidence={evidence} />
+      {evidence.kind === 'measured' && evidence.errors > 0 && <strong>{t('services.changes.rollbackErrors')}</strong>}
+    </div>
+  );
+}
+
+function AlertReleaseLine({ query, selected, settings }: Pick<Props, 'query' | 'settings'> & { selected: Release }) {
   const { t } = useTranslation();
   return (
     <div className={styles.line}>
       <DeploymentUnitOutlined aria-hidden />
       <span>{t('services.changes.preAlert')}</span>
       <strong>{selected.version || t('services.changes.noVersion')}</strong>
+      <PhaseRun row={selected} settings={settings} />
       {selected.event?.rollback && <span>{t('services.changes.rollback')}</span>}
       {query.anchor !== undefined && (
         <time>

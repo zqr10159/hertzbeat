@@ -1673,7 +1673,13 @@
         "configure": "Confirmar links remotos na página do serviço não ativa a atribuição de código local. Peça ao administrador para configurar",
         "fallback": "Use a versão em execução na amostra do erro para conferir o commit implantado no histórico de versões.",
         "failed": "Não foi possível consultar o commit suspeito. Tente novamente.",
-        "windowSample": "Ver amostra deste intervalo · Versão em execução {{release}}"
+        "windowSample": "Ver amostra deste intervalo · Versão em execução {{release}}",
+        "changed": "Esta versão alterou a linha do erro",
+        "existing": "O histórico da versão anterior já incluía este commit",
+        "unchanged": "A diferença entre versões não inclui a linha do erro",
+        "verify": "O candidato foi o último a editar esta linha. Reproduza a falha com a amostra para confirmar a causa.",
+        "copyLocation": "Copiar caminho e linha",
+        "copyDiff": "Copiar comando git diff"
       },
       "monitor": {
         "create": "Criar monitor de problemas",

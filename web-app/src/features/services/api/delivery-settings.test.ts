@@ -100,6 +100,13 @@ it.each([
   await expect(readDeliverySettings(entity, signal)).rejects.toThrow();
 });
 
+it.each(['git', 'gitea'])('accepts confirmed %s locations without changing the pipeline', async provider => {
+  const row = { ...location, provider, repositoryUrl: 'https://scm.example.com/team/shop' };
+  const snapshot = { ...settings, locations: [row] };
+  vi.mocked(apiMessageGet).mockResolvedValueOnce(snapshot);
+  await expect(readDeliverySettings(entity, new AbortController().signal)).resolves.toEqual(snapshot);
+});
+
 it('accepts the full range of location IDs and pipeline fingerprints from the settings API', async () => {
   const value = {
     ...settings,

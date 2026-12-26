@@ -18,12 +18,7 @@
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { ApiMessageError } from '@/core/http/api-message';
-import {
-  deleteDeliveryLocation,
-  deliveryEventsEndpoint,
-  readDeliverySettings,
-  writeDeliverySettings
-} from '../api/delivery-settings';
+import { deleteDeliveryLocation, readDeliverySettings, writeDeliverySettings } from '../api/delivery-settings';
 import {
   deliveryEventExample,
   planDeliveryEdit,
@@ -169,6 +164,6 @@ export function useDeliverySettingsDrawer(scope: DeliveryIdentity & { workspaceI
       reload,
       busy: save.isPending || read.isFetching
     },
-    example: deliveryEventExample(deliveryEventsEndpoint, scope)
+    example: deliveryEventExample(scope)
   };
 }

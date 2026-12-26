@@ -62,6 +62,8 @@ function emptySnapshot() {
       status: 'firing',
       severity: null,
       summary: null,
+      startAt: null,
+      endAt: null,
       content: null,
       labels: {},
       annotations: {}
@@ -80,7 +82,8 @@ function emptySnapshot() {
       state: 'empty',
       reason: 'no_data',
       source: 'greptime_collection_events',
-      event: null
+      event: null,
+      atAlert: null
     }
   };
 }

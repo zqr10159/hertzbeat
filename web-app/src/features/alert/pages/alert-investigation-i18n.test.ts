@@ -31,7 +31,17 @@ describe('Alert investigation locale contract', () => {
       expect(locale.alert.askAi).toEqual(expect.any(String));
     }
     expect(en.alert.askAi).toEqual(expect.any(String));
-    expect(keys).toEqual(expect.arrayContaining(['sections.metrics', 'sections.logs', 'sections.traces']));
+    expect(keys).toEqual(
+      expect.arrayContaining([
+        'sections.metrics',
+        'sections.logs',
+        'sections.traces',
+        'startedAt',
+        'anchor',
+        'resolvedAt',
+        'timeToResolve'
+      ])
+    );
   });
 });
 

@@ -109,6 +109,32 @@ it('hides a stale read while loading and after failure, then recovers without lo
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
+it('offers the selected rollout for review but never guesses a private forge or grants automatic trust', async () => {
+  const event = {
+    ...props.lastEvent,
+    version: '2.8.0',
+    repositoryUrl: 'https://code.example.com/team/group/quotes',
+    pipelineId: 'quote-api',
+    runUrl: 'https://build.example.com/job/quote-api/23'
+  };
+  vi.mocked(apiMessageGet).mockResolvedValue(empty);
+  render(<DeliverySettingsAction {...props} selectedEvent={event} />, { wrapper: Wrapper });
+  fireEvent.click(button(prefix + 'action'));
+  expect(await screen.findByText(event.repositoryUrl)).toBeVisible();
+  expect(screen.getByText(event.runUrl)).toBeVisible();
+  expect(screen.queryByRole('link')).toBeNull();
+  fireEvent.click(button(prefix + 'review'));
+  expect(screen.getByLabelText(prefix + 'repositoryUrl')).toHaveValue(event.repositoryUrl);
+  expect(screen.getByRole('radio', { name: prefix + 'otherGit' })).toBeChecked();
+  fireEvent.click(screen.getByRole('radio', { name: 'GitLab' }));
+  expect(screen.getByRole('radio', { name: 'GitLab' })).toBeChecked();
+  fireEvent.click(button('common.cancel'));
+  fireEvent.click(button(prefix + 'reviewPipeline'));
+  expect(screen.getByLabelText(prefix + 'pipelineId')).toHaveValue(event.pipelineId);
+  expect(screen.getByLabelText(prefix + 'baseUrl')).toHaveValue('https://build.example.com/job/quote-api');
+  expect(apiMessagePut).not.toHaveBeenCalled();
+});
+
 it('reviews untrusted metadata without a link and promotes just the explicitly saved repository', async () => {
   const suggestion = { repositoryUrl: 'https://github.com/team/web', paths: ['web/**'] };
   const current = {
@@ -323,10 +349,10 @@ it('selects the example for manual copying when clipboard access is denied', asy
   fireEvent.click(button(prefix + 'copy'));
   await screen.findByText(prefix + 'copyFailed');
   const field = screen.getByRole<HTMLTextAreaElement>('textbox', { name: prefix + 'example' });
-  expect(field.value.slice(field.selectionStart, field.selectionEnd)).toContain('/api/delivery/events');
+  expect(field.value.slice(field.selectionStart, field.selectionEnd)).toContain('hertzbeat-delivery.sh send');
 });
 
-it('copies the authenticated POST example with CI placeholders and no workspace or monitor data', async () => {
+it('copies a generic CI example with no inline credentials or unrelated context', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
   vi.mocked(apiMessageGet).mockResolvedValue(empty);
@@ -334,7 +360,7 @@ it('copies the authenticated POST example with CI placeholders and no workspace 
   await screen.findByText(prefix + 'noRepositories');
   fireEvent.click(button(prefix + 'copy'));
   await screen.findByText(prefix + 'copied');
-  expect(writeText).toHaveBeenCalledWith(expect.stringContaining('Authorization: Bearer ${HERTZBEAT_TOKEN}'));
-  expect(writeText).toHaveBeenCalledWith(expect.stringContaining('"serviceName":"checkout"'));
+  expect(writeText).toHaveBeenCalledWith(expect.stringContaining('hertzbeat-delivery.sh prepare'));
+  expect(writeText).toHaveBeenCalledWith(expect.stringContaining("HB_SERVICE_NAME='checkout'"));
   expect(writeText).toHaveBeenCalledWith(expect.not.stringContaining('API availability'));
 });

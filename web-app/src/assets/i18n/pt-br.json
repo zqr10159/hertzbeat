@@ -5939,7 +5939,10 @@
     "title": "Investigação de alerta",
     "unnamedAlert": "Alerta sem nome",
     "exactWindow": "Janela exata",
-    "anchor": "Âncora do alerta",
+    "startedAt": "Início",
+    "anchor": "Disparo",
+    "resolvedAt": "Resolução",
+    "timeToResolve": "Do disparo à resolução",
     "availability": "Disponibilidade de evidências",
     "notRecorded": "Não registrado",
     "sections": {
@@ -6015,6 +6018,18 @@
       "failureClass": "Classe da falha",
       "phase": "Fase",
       "notRecorded": "Não registrado"
+    },
+    "focus": {
+      "title": "Evidências no alerta",
+      "nearest": "Erro da amostra mais próximo do alerta",
+      "version": "Versão {{version}}",
+      "log": "Abrir log do erro",
+      "trace": "Abrir rastreamento correspondente",
+      "monitor": "Coleta do monitor ativo",
+      "atAlert": "Até o disparo",
+      "last": "Última no período",
+      "failure": "Falhou",
+      "success": "Com êxito"
     }
   },
   "aiSchedules": {
@@ -6144,7 +6159,26 @@
       "latencySample": "Ver amostra de latência",
       "windowFailure": "Taxa de erros mais alta nesta janela · {{version}}",
       "investigateVersion": "Ver a implantação {{version}}",
-      "failedRequests": "Solicitações com erro"
+      "failedRequests": "Solicitações com erro",
+      "phase": {
+        "baseline": "Referência",
+        "before": "Antes da reversão",
+        "after": "Após a reversão",
+        "outside": "Amplie o período para incluir requisições",
+        "loading": "Verificando rastros…",
+        "noRequests": "Nenhuma requisição observada",
+        "mixed": "Há várias versões ou commits nos rastros",
+        "unverified": "Versão ou commit sem confirmação",
+        "unavailable": "Dados incompletos. Atualize para verificar"
+      },
+      "rollbackReview": "Verificação da reversão",
+      "phaseMeasure": "Falhas / total de requisições do serviço entre implantações. Versões e commits verificados nos rastros",
+      "sameArtifact": "O resumo do artefato corresponde ao de referência",
+      "viewStage": "Inspecionar {{stage}} · {{version}}",
+      "rolledBackTo": "Reversão para {{version}} concluída",
+      "afterErrors": "Falhas / requisições do serviço após a reversão",
+      "rollbackErrors": "Ainda há erros após a reversão",
+      "reviewNumber": "Revisão de código #{{number}}"
     },
     "noHealthEvidence": "Ainda não há uma avaliação de saúde. Um monitor vinculado, um alerta ativo ou um incidente do serviço pode fornecer evidências.",
     "deliverySettings": {
@@ -6178,7 +6212,7 @@
       "baseUrl": "URL base confiável",
       "pipelineHelp": "Use o pipelineId do evento e o caminho HTTPS mais específico que inclua as execuções e tarefas desse pipeline.",
       "suggestions": "Sugestões não confirmadas",
-      "untrusted": "As sugestões vêm dos metadados do catálogo. Revise e salve cada uma para ativar os links.",
+      "untrusted": "Os endereços vêm das implantações ou do catálogo. Confira o provedor, o projeto e o caminho confiável antes de salvar.",
       "review": "Revisar repositório",
       "reviewPipeline": "Revisar pipeline",
       "remove": "Remover",
@@ -6200,10 +6234,12 @@
       "duplicatePipeline": "Este ID de pipeline já está vinculado.",
       "limit": "Cada entidade pode ter até 32 repositórios e 32 pipelines.",
       "example": "Enviar evento de entrega",
-      "exampleHelp": "Defina HERTZBEAT_URL e guarde um token api-admin no segredo de CI HERTZBEAT_TOKEN. Exporte o ID único do evento, a origem, o horário Unix em milissegundos, a versão e o status (STARTED, SUCCESS, FAILED ou CANCELLED). Os campos do Git e do pipeline são opcionais. Requer jq e curl.",
+      "exampleHelp": "Execute o script após a implantação. Defina as variáveis da versão e HERTZBEAT_URL no CI. Forneça HERTZBEAT_TOKEN apenas na etapa send. Para tentar de novo, reenvie o arquivo salvo.",
       "copy": "Copiar exemplo",
       "copied": "Exemplo copiado",
-      "copyFailed": "Copie manualmente o exemplo selecionado."
+      "copyFailed": "Copie manualmente o exemplo selecionado.",
+      "otherGit": "Outro provedor Git",
+      "otherGitHelp": "Abre apenas o repositório. Copie o SHA e a localização do arquivo para consultar o código no seu provedor."
     },
     "viewRegistration": "Ver cadastro do serviço",
     "showAllColumns": "Todas as colunas",

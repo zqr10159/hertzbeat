@@ -17,7 +17,20 @@
 
 export const deliveryUrlLength = 2048;
 
-type LinkKind = 'pipeline' | 'suggestion' | 'github' | 'gitlab';
+export const repositoryProviders = ['github', 'gitlab', 'gitea', 'git'] as const;
+export type RepositoryProvider = (typeof repositoryProviders)[number];
+type LinkKind = 'pipeline' | 'suggestion' | RepositoryProvider;
+
+const publicProviders = new Map<string, RepositoryProvider>([
+  ['github.com', 'github'],
+  ['gitlab.com', 'gitlab'],
+  ['gitea.com', 'gitea']
+]);
+
+export function suggestedProvider(repository: string): RepositoryProvider {
+  const url = normalizeDeliveryUrl(repository, 'suggestion');
+  return (url && publicProviders.get(new URL(url).hostname)) || 'git';
+}
 
 export function normalizeDeliveryUrl(raw: string, kind: LinkKind = 'pipeline') {
   const value = raw.trim();
@@ -37,9 +50,9 @@ export function normalizeDeliveryUrl(raw: string, kind: LinkKind = 'pipeline') {
 }
 
 function validRepository(host: string, path: string, kind: LinkKind) {
-  if (host === 'gitlab.com' && kind === 'github') return false;
-  if (host === 'github.com' && kind === 'gitlab') return false;
+  const known = publicProviders.get(host);
+  if (known && kind !== 'suggestion' && kind !== 'git' && kind !== known) return false;
   const parts = path.slice(1).split('/');
-  if ((host === 'github.com' || kind === 'github') && parts.length !== 2) return false;
+  if ((known === 'github' || kind === 'github' || known === 'gitea') && parts.length !== 2) return false;
   return parts.length >= 2 && parts.every(part => part !== '-' && !part.endsWith('.') && /^[\w.-]+$/u.test(part));
 }

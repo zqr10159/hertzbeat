@@ -1,0 +1,66 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+.focus {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: var(--hb-space-3) var(--hb-space-5);
+  padding: var(--hb-space-3) var(--hb-space-4);
+  border: 1px solid var(--hb-border-subtle);
+  background: var(--hb-surface-container);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.monitor,
+.sample {
+  display: grid;
+  align-content: start;
+  gap: var(--hb-space-2);
+  flex: 1 1 28rem;
+  min-width: 0;
+}
+.line {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--hb-space-1) var(--hb-space-3);
+}
+.line time,
+.line > span,
+.monitor code {
+  font-size: var(--hb-font-size-secondary);
+  color: var(--hb-text-secondary);
+}
+.focus strong {
+  font-weight: var(--hb-font-weight-strong);
+}
+.sample code,
+.line [data-outcome='failure'] {
+  color: color-mix(in srgb, var(--hb-status-unavailable) 60%, var(--hb-text-primary));
+}
+.line [data-outcome='success'] {
+  color: color-mix(in srgb, var(--hb-status-available) 60%, var(--hb-text-primary));
+}
+@media (max-width: 48rem) {
+  .line button {
+    min-height: var(--hb-control-height-touch);
+    white-space: normal;
+    height: auto;
+    max-width: 100%;
+  }
+}

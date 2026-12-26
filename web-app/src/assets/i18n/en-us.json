@@ -5939,7 +5939,10 @@
     "title": "Alert investigation",
     "unnamedAlert": "Unnamed alert",
     "exactWindow": "Exact window",
-    "anchor": "Alert anchor",
+    "startedAt": "Started at",
+    "anchor": "Triggered at",
+    "resolvedAt": "Resolved at",
+    "timeToResolve": "Time to resolve",
     "availability": "Evidence availability",
     "notRecorded": "Not recorded",
     "sections": {
@@ -6015,6 +6018,18 @@
       "failureClass": "Failure class",
       "phase": "Phase",
       "notRecorded": "Not recorded"
+    },
+    "focus": {
+      "title": "Evidence at the alert",
+      "nearest": "Closest error in this sample",
+      "version": "Version {{version}}",
+      "log": "Open error log",
+      "trace": "Open matching trace",
+      "monitor": "Active monitor collection",
+      "atAlert": "Latest by trigger",
+      "last": "Latest in window",
+      "failure": "Failed",
+      "success": "Succeeded"
     }
   },
   "aiSchedules": {
@@ -6144,7 +6159,26 @@
       "latencySample": "View latency sample",
       "windowFailure": "Higher error rate in this window · {{version}}",
       "investigateVersion": "Inspect release {{version}}",
-      "failedRequests": "Failed requests"
+      "failedRequests": "Failed requests",
+      "phase": {
+        "baseline": "Baseline",
+        "before": "Before rollback",
+        "after": "After rollback",
+        "outside": "Extend the window to include requests",
+        "loading": "Checking traces…",
+        "noRequests": "No requests observed",
+        "mixed": "Multiple versions or commits in traces",
+        "unverified": "Version or commit unverified",
+        "unavailable": "Incomplete evidence · refresh to recheck"
+      },
+      "rollbackReview": "Rollback verification",
+      "phaseMeasure": "Failed / total service requests between deployments · versions and commits checked against traces",
+      "sameArtifact": "Rollback digest matches baseline",
+      "viewStage": "Inspect {{stage}} · {{version}}",
+      "rolledBackTo": "Rolled back to {{version}}",
+      "afterErrors": "Service errors / requests after rollback",
+      "rollbackErrors": "Errors observed after rollback",
+      "reviewNumber": "Code review #{{number}}"
     },
     "noHealthEvidence": "No health evaluation is available. A linked monitor, an active alert, or a service incident can provide evidence.",
     "deliverySettings": {
@@ -6178,7 +6212,7 @@
       "baseUrl": "Trusted base URL",
       "pipelineHelp": "Match the event’s pipelineId. Use the narrowest HTTPS path that covers the pipeline’s runs and jobs.",
       "suggestions": "Unconfirmed suggestions",
-      "untrusted": "Catalog metadata only. Review and save a suggestion to enable links.",
+      "untrusted": "These addresses come from deployments or the catalog. Verify the host, project and trusted path before saving.",
       "review": "Review repository",
       "reviewPipeline": "Review pipeline",
       "remove": "Remove",
@@ -6200,10 +6234,12 @@
       "duplicatePipeline": "This pipeline ID is already linked.",
       "limit": "An entity can have up to 32 repositories and 32 pipelines.",
       "example": "Report a delivery event",
-      "exampleHelp": "Set HERTZBEAT_URL and store an api-admin token in the CI secret HERTZBEAT_TOKEN. Export a unique event ID, source, Unix time in milliseconds, version and status (STARTED, SUCCESS, FAILED or CANCELLED). Git and pipeline fields are optional. Requires jq and curl.",
+      "exampleHelp": "Run the shared script after deployment. Set the release variables and HERTZBEAT_URL in CI. Inject HERTZBEAT_TOKEN only for send. To retry, resend the saved file.",
       "copy": "Copy example",
       "copied": "Example copied",
-      "copyFailed": "Copy the selected example manually."
+      "copyFailed": "Copy the selected example manually.",
+      "otherGit": "Other Git host",
+      "otherGitHelp": "Opens the repository only. Copy the SHA and file location to look up the code on your host."
     },
     "viewRegistration": "View service registration",
     "showAllColumns": "All columns",

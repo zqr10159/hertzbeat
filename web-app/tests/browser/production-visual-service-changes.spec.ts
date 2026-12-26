@@ -228,7 +228,14 @@ test('a timeline selection updates history and compares observations without a d
   await installChanges(page);
   await page.goto(url);
   const summary = details(page);
-  await expect(summary.getByRole('link', { name: /#6/u })).toHaveAttribute('href', repositoryUrl + '/pull/6');
+  await expect(summary.getByRole('link', { name: 'release #6', exact: true })).toHaveAttribute(
+    'href',
+    pipeline.url + '/6'
+  );
+  await expect(summary.getByRole('link', { name: 'Code review #6', exact: true })).toHaveAttribute(
+    'href',
+    repositoryUrl + '/pull/6'
+  );
   await timeline(page)
     .getByRole('button', { name: /^2\.2 ·/u })
     .press('Space');
@@ -306,6 +313,65 @@ test('a rollback compares both deployed trees in reverse order in the release an
   const totals = dialog.getByRole('region', { name: 'Version totals' });
   await expect(totals.getByRole('columnheader')).toHaveText(['Measure', '2.1', '2.0', 'Change']);
   await expect(dialog.getByRole('link', { name: 'View Git diff' })).toHaveAttribute('href', reverse);
+});
+
+async function installRollback(page: Page) {
+  const original = { ...baseline, artifact: 'sha256:' + 'a'.repeat(64) };
+  const restored = { ...release(baseline.version, 16, 'a'), rollback: true, artifact: original.artifact };
+  const stages = [original, deployed, restored];
+  await installChanges(page, { ...ready, events: [restored, failed, deployed, original] });
+  await page.route('**/context/changes?*', route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get('start') === range.start) return route.fallback();
+    const index = stages.findIndex(stage => stage.time + 1 === Number(params.get('start')));
+    const previous = stages[index];
+    const to = stages[index + 1]?.time;
+    const stop = to ? to - 1 : end;
+    expect(Object.fromEntries(params)).toEqual({ ...identity, start: String(previous.time + 1), end: String(stop) });
+    const point = ready.trend[index];
+    const signals = ['traces'];
+    const data = {
+      ...ready,
+      start: previous.time + 1,
+      end: stop,
+      events: [],
+      previous,
+      trend: [point],
+      versions: [
+        {
+          firstSeen: point.time,
+          lastSeen: point.time,
+          version: previous.version,
+          signals,
+          revisions: [{ repositoryUrl, commitSha: previous.commitSha, signals }]
+        }
+      ]
+    };
+    return route.fulfill({ json: { code: 0, data } });
+  });
+}
+
+test('compares actual traffic in three cutover windows without combining the two runs of the original version', async ({
+  page
+}) => {
+  await installRollback(page);
+  await page.goto(url);
+  const panel = page.getByRole('region', { name: 'Rollback verification' });
+  await expect(panel).toContainText('Rollback digest matches baseline');
+  const stages = panel.getByRole('listitem');
+  await expect(stages).toHaveCount(3);
+  await expect(stages.nth(0)).toContainText('2 / 20');
+  await expect(stages.nth(1)).toContainText('2 / 10');
+  await expect(stages.nth(2)).toContainText('0 / 12');
+  await expect(stages.nth(2).getByRole('link')).toHaveAttribute('href', pipeline.url + '/16');
+  await checkAccessibility(page);
+  await panel.getByRole('button', { name: 'Inspect After rollback · 2.0' }).press('Enter');
+  await expect(deployments(page).getByRole('button', { pressed: true })).toHaveText('2.0');
+  await expect(stages.nth(2)).toHaveAttribute('aria-current', 'true');
+  await page.getByRole('button', { name: 'Back to deployment at alert time' }).click();
+  await expect(stages.nth(1)).toHaveAttribute('aria-current', 'true');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectFitsHorizontally(panel);
 });
 
 test('a version observed at two commits lists the runtime evidence without choosing a Git diff', async ({ page }) => {
@@ -433,6 +499,108 @@ async function installAlert(page: Page) {
   await page.route('**' + endpoint + '?*', route => route.fulfill({ json: { code: 0, data, msg: null } }));
 }
 
+async function installIssue(page: Page) {
+  const id = '0855b683-4d32-4ce5-8b3c-614755d1234f';
+  const firstNs = String(minute(8)) + '123456';
+  const impact = { unique: 0, unidentified: 1 };
+  const issue = {
+    id,
+    firstNs,
+    lastNs: firstNs,
+    service: identity.serviceName,
+    message: 'Quantity out of bounds',
+    occurrences: 1,
+    frame: 'Cart.java',
+    explicitFingerprint: null,
+    type: 'InvalidQuantity',
+    users: impact,
+    sessions: impact
+  };
+  const uid = 'failed-checkout';
+  const release = deployed.version;
+  const responses = new Map<string, unknown>([
+    ['', { state: 'ready', errors: 1, ungrouped: 0, matchedIssues: 1, items: [issue] }],
+    [
+      '/' + id,
+      {
+        state: 'ready',
+        id,
+        occurrences: 1,
+        items: [{ uid, release, nanos: firstNs, message: issue.message, destination: 'ready' }]
+      }
+    ],
+    ['/' + id + '/lifecycle', { editable: false, timeline: { status: 'open', owner: null, revision: 0, changes: [] } }],
+    [
+      '/' + id + '/suspect-commit',
+      {
+        state: 'matched',
+        release,
+        firstNs,
+        uid,
+        commit: 'f'.repeat(40),
+        revision: deployed.commitSha,
+        path: 'src/Cart.java',
+        line: 31,
+        authored: new Date(minute(4)).toISOString(),
+        nearby: [],
+        comparison: {
+          repositoryUrl,
+          source: deployed.source,
+          eventId: deployed.eventId,
+          baselineVersion: baseline.version,
+          baselineRevision: baseline.commitSha,
+          baselineSource: baseline.source,
+          baselineEventId: baseline.eventId,
+          state: 'changed'
+        }
+      }
+    ]
+  ]);
+  const api = '/api/logs/error-issues';
+  await page.route('**' + api + '**', route => {
+    const target = new URL(route.request().url());
+    const data = responses.get(target.pathname.slice(api.length));
+    if (target.pathname === api) expect(target.searchParams.get('release')).toBe(release);
+    return route.fulfill({ json: { code: 0, data } });
+  });
+}
+
+test('opens a verified line from an alert and keeps the deployed revision separate from the last edit', async ({
+  page
+}) => {
+  const revisions = [{ repositoryUrl, commitSha: deployed.commitSha, signals: ['logs'] }];
+  const versions = ready.versions.map(row =>
+    row.version === deployed.version ? { ...row, signals: ['logs', 'traces'], revisions } : row
+  );
+  await installChanges(page, { ...ready, versions });
+  await installAlert(page);
+  await installIssue(page);
+  const alert = { ...range, timeZone: investigation.timeZone, returnTo: '/alerts' };
+  await page.goto('/alerts/7/investigate?' + new URLSearchParams(alert).toString());
+  await page.getByRole('link', { name: 'Find suspect commit' }).press('Enter');
+  const panel = page.getByRole('dialog');
+  await expect(panel.getByText('This release changed the failing line')).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'src/Cart.java:31' })).toHaveAttribute(
+    'href',
+    repositoryUrl + '/blob/' + deployed.commitSha + '/src/Cart.java#L31'
+  );
+  await expect(panel.getByRole('link', { name: 'f'.repeat(40) })).toHaveAttribute(
+    'href',
+    repositoryUrl + '/commit/' + 'f'.repeat(40)
+  );
+  await expect(panel.getByRole('link', { name: deployed.commitSha })).toHaveAttribute(
+    'href',
+    repositoryUrl + '/commit/' + deployed.commitSha
+  );
+  await expect(panel.getByRole('button', { name: 'Copy git diff command' })).toBeVisible();
+  await checkAccessibility(page);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await page.getByRole('link', { name: /Alert investigation/u }).press('Enter');
+  await expect(page.getByRole('heading', { name: 'Checkout latency' })).toBeVisible();
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual(alert);
+});
+
 test('an alert shows a confirmed pre-alert commit with a direct path to the failed request', async ({ page }) => {
   await installChanges(page);
   await installAlert(page);
@@ -556,7 +724,7 @@ for (const width of [390, 900, 1331]) {
     await page.goto(url);
     const chart = timeline(page);
     const evidence = page.getByRole('region', { name: 'Related evidence' });
-    await expect(details(page).getByRole('link', { name: /#6/u })).toBeVisible();
+    await expect(details(page).getByRole('link', { name: 'Code review #6', exact: true })).toBeVisible();
     await expect(compare(page)).toBeEnabled();
     for (const target of [details(page), chart, deployments(page).getByRole('table'), evidence, compare(page)]) {
       await expectFitsHorizontally(target);

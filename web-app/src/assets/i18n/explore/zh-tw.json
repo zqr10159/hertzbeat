@@ -1673,7 +1673,13 @@
         "configure": "在服務頁面確認遠端連結不會啟用本機程式碼歸因。請管理員為此服務設定",
         "fallback": "可先用錯誤樣本中的執行版本核對發行記錄中的部署提交。",
         "failed": "查詢疑似引入提交失敗，請重試。",
-        "windowSample": "查看目前時間範圍內的樣本 · 執行版本 {{release}}"
+        "windowSample": "查看目前時間範圍內的樣本 · 執行版本 {{release}}",
+        "changed": "本次發佈修改了出錯行",
+        "existing": "上一版的歷史已包含此提交",
+        "unchanged": "兩版差異未涉及出錯行",
+        "verify": "候選提交最後修改了這行程式碼。請用錯誤樣本重現，確認故障原因。",
+        "copyLocation": "複製檔案路徑與行號",
+        "copyDiff": "複製 git diff 指令"
       },
       "monitor": {
         "create": "建立問題告警",

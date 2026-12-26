@@ -125,21 +125,16 @@ it('matches provider-specific project paths, case-insensitive repository uniquen
   }
 });
 
-it('includes only the exact service identity as shell-quoted JSON and uses the CI secret placeholder', () => {
-  const example = deliveryEventExample('/api/delivery/events', {
+it('uses the shared sender, quotes literal service fields and unsets omitted dimensions', () => {
+  const example = deliveryEventExample({
     serviceName: "team's $(date)",
     serviceNamespace: 'shop',
-    environment: 'prod',
     ...{ workspaceId: 'private-workspace', monitors: [{ id: '8', name: 'monitor' }] }
   });
-  expect(example).toContain('Authorization: Bearer ${HERTZBEAT_TOKEN}');
-  expect(example).toContain('/api/delivery/events');
-  expect(example).toContain('--request POST');
-  expect(example).toContain(`"serviceName":"team'\\''s $(date)"`);
-  expect(example).toContain('"serviceNamespace":"shop"');
-  expect(example).toContain('"environment":"prod"');
-  expect(example).not.toMatch(/private-workspace|monitor|\?token/);
-  expect(deliveryEventExample('/api/delivery/events', { serviceName: 'cart' })).not.toMatch(
-    /serviceNamespace|environment/
-  );
+  expect(example).toContain("export HB_SERVICE_NAME='team'\\''s $(date)'");
+  expect(example).toContain("export HB_SERVICE_NAMESPACE='shop'");
+  expect(example).toContain('unset HB_ENVIRONMENT');
+  expect(example).toContain('bash script/ci/hertzbeat-delivery.sh prepare');
+  expect(example).toContain('bash script/ci/hertzbeat-delivery.sh send');
+  expect(example).not.toMatch(/private-workspace|monitor|Authorization|curl/);
 });

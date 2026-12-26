@@ -16,13 +16,15 @@
  */
 
 import { useTranslation } from 'react-i18next';
-import type { ServicesQuery } from '@/shared/navigation/services-path';
+import { buildServicesPath, type ServicesQuery } from '@/shared/navigation/services-path';
 import { serviceEvidenceTarget } from '@/shared/navigation/service-return-state';
-import type { ServiceLocation } from '@/shared/navigation/service-visit';
+import { serviceEntryState, type ServiceLocation } from '@/shared/navigation/service-visit';
 import { buildResourceSamplePath } from '../model/services-navigation';
 import type { ServiceInsight } from '../model/service-insights';
 import { useServiceChangeRead } from '../controller/use-service-changes';
 import { useDeliverySettings } from '../controller/use-delivery-settings';
+import { usePhaseEvidence } from '../controller/use-rollback-evidence';
+import { rollbackPair, type Phase } from '../model/rollback-evidence';
 import { useTraceInsights } from '../controller/use-service-insights';
 import { serviceProviderScope } from '../model/service-provider-scope';
 import { releases, selectRelease } from '../model/service-changes';
@@ -46,6 +48,7 @@ export function AlertReleaseEvidence({ query, origin }: { query: ServicesQuery; 
       query={deployment}
       origin={origin}
       selected={selected}
+      after={rollbackPair(data, rows, selected)?.after}
       reason={selectionMessage(rows, query.anchor)}
       source={releaseSource(data, rows, selected)}
       entityId={data.entityId ?? undefined}
@@ -59,6 +62,7 @@ function ResolvedRelease({
   origin,
   selected,
   source,
+  after,
   reason,
   entityId,
   workspace
@@ -69,10 +73,11 @@ function ResolvedRelease({
   reason: string;
   source: ReturnType<typeof releaseSource>;
   entityId: string | undefined;
+  after: Phase | undefined;
   workspace: string;
 }) {
-  const linkable = source.kind !== 'ambiguous' && !!source.code?.repositoryUrl;
-  const settings = useDeliverySettings(workspace, linkable ? entityId : undefined);
+  const evidence = usePhaseEvidence(after);
+  const settings = useReleaseSettings(workspace, source, entityId, selected?.event?.pipelineId);
   const scope = serviceProviderScope({ query });
   const insights = useTraceInsights(scope, workspace);
   const findings = insights.kind === 'ready' ? insights.data.findings : [];
@@ -81,14 +86,32 @@ function ResolvedRelease({
   return (
     <AlertReleaseSummary
       {...{ query, selected, source }}
-      settings={linkable && !settings.isError && !settings.isFetching ? settings.data : undefined}
+      after={after && { ...after, evidence }}
+      settings={settings.data}
       reason={reason}
       finding={finding}
       other={other}
+      inspect={source.signals?.includes('logs') && selected ? inspectionTarget(query, selected.key, origin) : undefined}
       failedTrace={failedTraceTarget(query, other ?? finding, origin)}
       loading={insights.kind === 'loading' || settings.isFetching}
     />
   );
+}
+
+function useReleaseSettings(
+  workspace: string,
+  source: ReturnType<typeof releaseSource>,
+  entityId?: string,
+  pipeline?: string | null
+) {
+  const linkable = source.kind !== 'ambiguous' && !!(source.code?.repositoryUrl || pipeline);
+  const read = useDeliverySettings(workspace, linkable ? entityId : undefined);
+  return { isFetching: read.isFetching, data: linkable && !read.isError && !read.isFetching ? read.data : undefined };
+}
+
+function inspectionTarget(query: ServicesQuery, deploymentEvent: string, origin: ServiceLocation) {
+  const to = buildServicesPath({ ...query, deploymentEvent, inspect: 'commit' });
+  return { to, state: serviceEntryState(to, origin.state ?? {}, origin.owner) };
 }
 
 function failedTraceTarget(query: ServicesQuery, finding: ServiceInsight | undefined, origin: ServiceLocation) {

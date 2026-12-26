@@ -32,6 +32,62 @@ describe('Alert investigation schema', () => {
     expect(result.window).toEqual({ start: window.from, end: window.to, anchor: 1_784_250_060_000 });
   });
 
+  it('keeps the observation at the anchor separate from a later successful collection', () => {
+    const value = readySnapshot();
+    const event = value.collection.event!;
+    const atAlert = { ...event, observedAt: value.window.anchor };
+    const latest = { ...event, observedAt: window.to - 1, outcome: 'SUCCESS', failureClass: 'NONE' };
+    const collection = { ...value.collection, event: latest, atAlert };
+
+    expect(parseAlertInvestigation({ ...value, collection }, 11, window).collection).toEqual(collection);
+  });
+
+  it('accepts an observation at the inclusive window start reused in both slots', () => {
+    const value = readySnapshot();
+    const event = { ...value.collection.event!, observedAt: window.from };
+    value.collection = { ...value.collection, event, atAlert: { ...event } };
+    expect(parseAlertInvestigation(value, 11, window).collection).toEqual(value.collection);
+  });
+
+  it('allows a successful observation when the anchor is the first millisecond of the window', () => {
+    const value = readySnapshot();
+    value.window.anchor = window.from;
+    value.alert.startAt = window.from;
+    value.collection.atAlert = { ...collectionEvent(window.from), outcome: 'SUCCESS', failureClass: 'NONE' };
+
+    expect(parseAlertInvestigation(value, 11, window).collection).toEqual(value.collection);
+  });
+
+  it('accepts a missing anchor observation without losing later evidence', () => {
+    const value = readySnapshot();
+    value.collection.atAlert = null;
+    expect(parseAlertInvestigation(value, 11, window).collection).toEqual(value.collection);
+  });
+
+  it.each(['empty', 'unavailable'] as const)('rejects an anchor observation for %s evidence', state => {
+    const value = readySnapshot();
+    const reason = state === 'empty' ? 'no_data' : 'storage_unavailable';
+    const collection = { ...value.collection, state, reason, event: null };
+    expect(() => parseAlertInvestigation({ ...value, collection }, 11, window)).toThrow(
+      AlertInvestigationContractError
+    );
+  });
+
+  it('rejects conflicting observations at the same timestamp', () => {
+    const value = readySnapshot();
+    value.collection.event = { ...value.collection.atAlert!, outcome: 'SUCCESS' };
+    expect(() => parseAlertInvestigation(value, 11, window)).toThrow(AlertInvestigationContractError);
+  });
+
+  it('preserves persisted alert times beyond the evidence window without moving its anchor', () => {
+    const value = readySnapshot();
+    const alert = { ...value.alert, status: 'resolved', startAt: window.from - 500, endAt: window.to + 1 };
+    const snapshot = parseAlertInvestigation({ ...value, alert }, 11, window);
+
+    expect(snapshot.alert).toEqual(alert);
+    expect(snapshot.window).toEqual(value.window);
+  });
+
   it('accepts canonical empty and unavailable evidence without synthesizing payloads', () => {
     const value = readySnapshot();
     setAtPath(value, ['identity'], {
@@ -48,7 +104,8 @@ describe('Alert investigation schema', () => {
       state: 'unavailable',
       reason: 'storage_unavailable',
       source: 'greptime_collection_events',
-      event: null
+      event: null,
+      atAlert: null
     });
 
     expect(parseAlertInvestigation(value, 11, window)).toEqual(value);
@@ -56,6 +113,13 @@ describe('Alert investigation schema', () => {
 
   it('accepts malformed unavailable identity and an entityId-only authoritative identity', () => {
     const malformed = readySnapshot();
+    malformed.collection = {
+      ...malformed.collection,
+      state: 'unavailable',
+      reason: 'malformed_data',
+      event: null,
+      atAlert: null
+    };
     setAtPath(malformed, ['identity'], {
       state: 'unavailable',
       reason: 'malformed_data',
@@ -68,6 +132,13 @@ describe('Alert investigation schema', () => {
     });
 
     const entityOnly = readySnapshot();
+    entityOnly.collection = {
+      ...entityOnly.collection,
+      state: 'unavailable',
+      reason: 'identity_unavailable',
+      event: null,
+      atAlert: null
+    };
     setAtPath(entityOnly, ['identity', 'identity'], {
       serviceName: null,
       serviceNamespace: null,
@@ -119,6 +190,8 @@ function readySnapshot(): AlertInvestigationSnapshot {
       name: 'Checkout latency',
       status: 'firing',
       severity: 'critical',
+      startAt: 1_784_250_050_000,
+      endAt: null,
       summary: 'Latency exceeded threshold',
       content: 'Checkout p95 latency is above 500 ms.',
       labels: { team: 'commerce' },
@@ -199,25 +272,35 @@ function readySnapshot(): AlertInvestigationSnapshot {
       state: 'ready',
       reason: 'observed',
       source: 'greptime_collection_events',
-      event: {
-        observedAt: window.from,
-        durationMillis: 120,
-        outcome: 'FAILURE',
-        collectorId: 'collector-1',
-        target: 'checkout:8080',
-        metricSet: 'http',
-        failureClass: 'UNREACHABLE',
-        phase: 'CONNECT',
-        fieldCount: 4,
-        rowCount: 0
-      }
+      event: collectionEvent(window.to - 1),
+      atAlert: collectionEvent(window.from + 1)
     }
+  };
+}
+
+function collectionEvent(observedAt: number): NonNullable<AlertInvestigationSnapshot['collection']['event']> {
+  return {
+    observedAt,
+    durationMillis: 120,
+    outcome: 'FAILURE',
+    collectorId: 'collector-1',
+    target: 'checkout:8080',
+    metricSet: 'http',
+    failureClass: 'UNREACHABLE',
+    phase: 'CONNECT',
+    fieldCount: 4,
+    rowCount: 0
   };
 }
 
 type Mutator = (value: unknown) => void;
 const invalidCases: ReadonlyArray<readonly [string, Mutator]> = [
   ['mismatched alert', value => setAtPath(value, ['alertId'], 12)],
+  ['omitted onset', value => setAtPath(value, ['alert', 'startAt'], undefined)],
+  ['omitted recovery', value => setAtPath(value, ['alert', 'endAt'], undefined)],
+  ['string recovery', value => setAtPath(value, ['alert', 'endAt'], '1700000000000')],
+  ['fractional onset', value => setAtPath(value, ['alert', 'startAt'], 1.5)],
+  ['unrenderable recovery', value => setAtPath(value, ['alert', 'endAt'], 8_640_000_000_000_001)],
   ['mismatched window', value => setAtPath(value, ['window', 'end'], window.to - 1)],
   ['anchor outside window', value => setAtPath(value, ['window', 'anchor'], window.to)],
   ['ready list without evidence', value => setAtPath(value, ['logs', 'records'], [])],
@@ -230,6 +313,16 @@ const invalidCases: ReadonlyArray<readonly [string, Mutator]> = [
     value => setAtPath(value, ['metrics', 'series', '0', 'points', '0', 'timestamp'], window.to)
   ],
   ['out-of-window topology edge', value => setAtPath(value, ['topology', 'edges', '0', 'observedAt'], window.to)],
+  ['omitted anchor evidence', value => setAtPath(value, ['collection', 'atAlert'], undefined)],
+  ['collection without monitor', value => setAtPath(value, ['identity', 'identity', 'monitorId'], null)],
+  ['ready with no latest event', value => setAtPath(value, ['collection', 'event'], null)],
+  ['latest at exclusive end', value => setAtPath(value, ['collection', 'event', 'observedAt'], window.to)],
+  ['latest before anchor event', value => setAtPath(value, ['collection', 'event', 'observedAt'], window.from)],
+  ['anchor event before start', value => setAtPath(value, ['collection', 'atAlert', 'observedAt'], window.from - 1)],
+  ['anchor event after trigger', value => setAtPath(value, ['collection', 'atAlert', 'observedAt'], 1_784_250_060_001)],
+  ['unknown outcome', value => setAtPath(value, ['collection', 'event', 'outcome'], 'ok')],
+  ['unknown anchor outcome', value => setAtPath(value, ['collection', 'atAlert', 'outcome'], 'failure')],
+  ['malformed anchor duration', value => setAtPath(value, ['collection', 'atAlert', 'durationMillis'], -2)],
   ['wrong evidence source', value => setAtPath(value, ['collection', 'source'], 'current_alerts')],
   ['unknown wire field', value => setAtPath(value, ['alert', 'credential'], 'secret')]
 ];

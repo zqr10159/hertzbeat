@@ -128,8 +128,23 @@ afterEach(() => {
   client.clear();
   vi.resetAllMocks();
 });
-function setup(data: unknown, measurements: unknown = insights) {
+const rollback = evidence.events[0]!;
+function phase(remainingErrors: number) {
+  const revision = { repositoryUrl: repo, commitSha: rollback.commitSha, signals: ['traces'] };
+  return {
+    ...evidence,
+    start: 4001,
+    previous: rollback,
+    events: [],
+    versions: [
+      { version: rollback.version, firstSeen: 4100, lastSeen: 4900, signals: ['traces'], revisions: [revision] }
+    ],
+    trend: [{ time: 4100, errors: remainingErrors, requests: 15 }]
+  };
+}
+function setup(data: unknown, measurements: unknown = insights, after: unknown = phase(0)) {
   read.mockImplementation(path => {
+    if (path.includes('/context/changes?start=4001')) return Promise.resolve(after);
     if (path.includes('/context/changes?')) return Promise.resolve(data);
     if (path.endsWith('/23/code-locations')) return Promise.resolve(settings);
     if (path.includes('/context/insights?')) return Promise.resolve(measurements);
@@ -148,14 +163,53 @@ it('shows the pre-alert release, measured errors and one confirmed commit before
   expect(result.container).toHaveTextContent('24 / 73');
   expect(result.container).toHaveTextContent('2.4.1');
   expect(result.container).toHaveTextContent('seoul-dev');
-  expect(result.container).not.toHaveTextContent('2.4.0');
-  expect(read).toHaveBeenCalledTimes(3);
+  expect(await screen.findByText('0 / 15')).toBeVisible();
+  expect(screen.getByText(/services.changes.rolledBackTo 2.4.0/)).toBeVisible();
+  expect(read).toHaveBeenCalledTimes(4);
+  const call = read.mock.calls.find(([path]) => path.includes('start=4001'))!;
+  expect(call[0]).toContain('end=5000&serviceName=checkout&serviceNamespace=orders&environment=seoul-dev');
+  expect(call[0]).not.toContain('resolve=');
   expect(read.mock.calls[0]?.[0]).toContain('resolve=true');
   result.rerender(view({ ...query, environment: 'test' }));
   expect(screen.queryByRole('link')).toBeNull();
   expect(result.container).not.toHaveTextContent('32.88%');
+  expect(result.container).not.toHaveTextContent('0 / 15');
   await screen.findByText('services.changes.unavailable');
 });
+it('reports errors after the rollback and never infers recovery from its success', async () => {
+  setup(evidence, insights, phase(3));
+  render(view());
+  expect(await screen.findByText('3 / 15')).toBeVisible();
+  expect(screen.getByText('services.changes.rollbackErrors')).toBeVisible();
+});
+it('identifies unavailable rollback traffic without replacing a failed read with zero', async () => {
+  setup(evidence, insights, null);
+  const result = render(view());
+  expect(await screen.findByText('services.changes.phase.unavailable')).toBeVisible();
+  expect(result.container).not.toHaveTextContent('0 / 15');
+});
+it('opens the incident deployment and commit in one step with the original alert return context', async () => {
+  setup(evidence);
+  render(view());
+  const link = await screen.findByRole('link', { name: 'services.changes.inspectCommit' });
+  const params = new URL(link.getAttribute('href')!, window.location.origin).searchParams;
+  expect(Object.fromEntries(params)).toMatchObject({
+    ...identity,
+    start: '2000',
+    end: '5000',
+    timeZone: 'UTC',
+    anchor: '3200',
+    observed: 'true',
+    section: 'changes',
+    deploymentEvent: '["ci","2"]',
+    inspect: 'commit'
+  });
+  expect(params.has('resolve')).toBe(false);
+  fireEvent.click(link);
+  expect(screen.getByRole('status')).toHaveTextContent('/alerts?status=firing');
+  expect(screen.getByRole('status')).toHaveTextContent('team-user');
+});
+
 it('goes from the alert to the failed span and preserves the service and original alert', async () => {
   setup(evidence);
   render(view());

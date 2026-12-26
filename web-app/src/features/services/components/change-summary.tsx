@@ -29,7 +29,7 @@ import {
   type Release
 } from '../model/service-changes';
 import { releaseSource } from '../model/release-investigation';
-import { deliveryLinks } from '../model/delivery-links';
+import { deliveryLinks, unconfirmedPipeline } from '../model/delivery-links';
 import { SourceLinks } from './change-source';
 import type { DeliverySettings } from '../model/delivery-settings';
 import styles from './change-summary.module.css';
@@ -119,20 +119,21 @@ function BuildLinks({ selected, settings, loadingSettings }: Props) {
   const { t } = useTranslation();
   const event = selected?.event;
   const links = deliveryLinks(event, settings);
+  const blocked = unconfirmedPipeline(event, links);
   return (
     <div>
       <span className={styles.label}>
         <BranchesOutlined aria-hidden /> {t('services.changes.pipeline')}
       </span>
       <div className={styles.values}>
-        <Outbound url={links.run}>{pipelineLabel(selected)}</Outbound>
+        <Outbound url={links.run}>{pipelineLabel(selected, links.run)}</Outbound>
         {links.job && <Outbound url={links.job}>{t('services.changes.job')}</Outbound>}
         {links.deployment && <Outbound url={links.deployment}>{t('services.changes.deployment')}</Outbound>}
-        {event?.runUrl && !links.run && !loadingSettings && <small>{t('services.changes.unconfirmed')}</small>}
+        {blocked && !loadingSettings && <small>{t('services.changes.unconfirmed')}</small>}
       </div>
       {event?.artifact && (
-        <Typography.Text className={styles.hash ?? ''} copyable>
-          {event.artifact}
+        <Typography.Text className={styles.hash ?? ''} copyable={{ text: event.artifact }} title={event.artifact}>
+          {event.artifact.replace(/^(sha256:[0-9a-f]{12})[0-9a-f]{46}([0-9a-f]{6})$/u, '$1…$2')}
         </Typography.Text>
       )}
     </div>

@@ -1,0 +1,120 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+import { cleanup, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { alertInvestigationSnapshot, alertReadyRoute } from '../model/alert-investigation-test-fixtures';
+import { AlertInvestigationHeader } from './alert-investigation-header';
+
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en-US' } })
+}));
+
+describe('Alert investigation header', () => {
+  afterEach(cleanup);
+
+  it.each([
+    ['firing', 1_400, 1_800],
+    ['acknowledged', 1_400, 1_800],
+    ['resolved', 1_400, null],
+    ['resolved', 1_400, 1_499],
+    ['resolved', 1_600, 1_800]
+  ] as const)('omits unproven recovery for %s with start %s and end %s', (status, startAt, endAt) => {
+    const snapshot = alertInvestigationSnapshot();
+    snapshot.alert = { ...snapshot.alert, status, startAt, endAt };
+    render(<AlertInvestigationHeader route={alertReadyRoute()} snapshot={snapshot} onBack={vi.fn()} />);
+
+    expect(screen.queryByText('alertInvestigation.resolvedAt')).not.toBeInTheDocument();
+    expect(screen.queryByText('alertInvestigation.timeToResolve')).not.toBeInTheDocument();
+    expect(screen.getByText('alertInvestigation.anchor')).toBeInTheDocument();
+    expect(screen.getByText('Latency exceeded')).toBeInTheDocument();
+    expect(screen.queryByText('Checkout p95 is high.')).not.toBeInTheDocument();
+  });
+
+  it.each([null, 1_500])('keeps a single trigger when onset is %s and preserves subsecond resolution', startAt => {
+    const snapshot = alertInvestigationSnapshot();
+    snapshot.alert = { ...snapshot.alert, status: 'resolved', startAt, endAt: 1_650 };
+    render(<AlertInvestigationHeader route={alertReadyRoute()} snapshot={snapshot} onBack={vi.fn()} />);
+
+    expect(screen.queryByText('alertInvestigation.startedAt')).not.toBeInTheDocument();
+    expect(screen.getAllByText(/00:00:01[.,]500/u)).toHaveLength(1);
+    expect(screen.getByText('alertInvestigation.timeToResolve').nextElementSibling).toHaveTextContent('150 ms');
+  });
+
+  it.each([
+    'HTTP GET https://name:private@example.test/',
+    'Authorization: Bearer private',
+    'api_key=private',
+    'Basic private',
+    'session_id=private'
+  ])('never paints sensitive content in text or attributes', content => {
+    const snapshot = alertInvestigationSnapshot();
+    snapshot.alert = { ...snapshot.alert, summary: null, content };
+    render(<AlertInvestigationHeader route={alertReadyRoute()} snapshot={snapshot} onBack={vi.fn()} />);
+    expect(document.body.innerHTML).not.toContain('private');
+  });
+
+  it('retains the failure detail after an HTTP target while omitting the signed query', () => {
+    const snapshot = alertInvestigationSnapshot();
+    snapshot.alert = {
+      ...snapshot.alert,
+      summary: null,
+      content: 'HTTP GET /cart?token=private returned 503 on attempt #2'
+    };
+    render(<AlertInvestigationHeader route={alertReadyRoute()} snapshot={snapshot} onBack={vi.fn()} />);
+    expect(screen.getByText('HTTP GET /cart returned 503 on attempt #2')).toBeInTheDocument();
+    expect(document.body.innerHTML).not.toContain('private');
+  });
+
+  it('bounds plain text and never duplicates the alert heading as a message', () => {
+    const snapshot = alertInvestigationSnapshot();
+    snapshot.alert = { ...snapshot.alert, summary: null, content: snapshot.alert.name };
+    const props = { route: alertReadyRoute(), onBack: vi.fn() };
+    const { rerender } = render(<AlertInvestigationHeader {...props} snapshot={snapshot} />);
+    expect(screen.getAllByText('Checkout latency')).toHaveLength(1);
+
+    snapshot.alert.content = '<b>Timeout</b> ' + 'wait '.repeat(200) + 'tail';
+    rerender(<AlertInvestigationHeader {...props} snapshot={snapshot} />);
+    expect(screen.getByText(/^<b>Timeout<\/b>/u).textContent.length).toBeLessThanOrEqual(200);
+    expect(document.querySelector('header b')).toBeNull();
+    expect(document.body.innerHTML).not.toContain('tail');
+  });
+
+  it('distinguishes the first sample, trigger and recovery and times recovery from the trigger', () => {
+    const snapshot = alertInvestigationSnapshot();
+    snapshot.alert = {
+      ...snapshot.alert,
+      status: 'resolved',
+      startAt: 1_100,
+      endAt: 92_238,
+      summary: null,
+      content: 'HTTP GET /quote?region=west&size=large'
+    };
+    render(<AlertInvestigationHeader route={alertReadyRoute()} snapshot={snapshot} onBack={vi.fn()} />);
+
+    expect(screen.getByText('HTTP GET /quote')).toBeInTheDocument();
+    expect(document.body.innerHTML).not.toContain('region=west');
+    expect(screen.getByText('alertInvestigation.startedAt').nextElementSibling).toHaveTextContent(/00:00:01[.,]100/u);
+    expect(screen.getByText('alertInvestigation.anchor').nextElementSibling).toHaveTextContent(/00:00:01[.,]500/u);
+    expect(screen.getByText('alertInvestigation.resolvedAt').nextElementSibling).toHaveTextContent(/00:01:32[.,]238/u);
+    expect(screen.getByText('alertInvestigation.timeToResolve').nextElementSibling).toHaveTextContent(
+      /1 min 30\.738 s/u
+    );
+    expect(screen.getByText('alertInvestigation.exactWindow').nextElementSibling).toHaveTextContent('UTC');
+  });
+});

@@ -179,6 +179,35 @@ it('distinguishes retained evidence from the release filter, copies full SHAs an
   ]);
 });
 
+it.each(['changed', 'existing', 'unchanged'])(
+  'shows %s evidence for the verified deployment pair and copies the stack location',
+  async state => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    const comparison = {
+      state,
+      baselineVersion: '1.9',
+      baselineRevision: 'd'.repeat(64),
+      repositoryUrl: 'https://git.example.org/team/app',
+      source: 'ci',
+      eventId: '2',
+      baselineSource: 'ci',
+      baselineEventId: '1'
+    };
+    sourceFor.mockReturnValue({ attribution: comparison });
+    renderIssues(true, '2.1');
+    suspect.mockResolvedValueOnce({ ...evidence, firstNs: issue.firstNs, release: '2.1', comparison });
+    expect(await screen.findByText('explore.logIssues.suspect.' + state)).toBeVisible();
+    expect(sourceFor).toHaveBeenCalledWith(expect.objectContaining({ comparison }));
+    expect(screen.queryByText('explore.logIssues.suspect.candidateHint')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /git.example/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'explore.logIssues.suspect.copyLocation' }));
+    expect(writeText).toHaveBeenCalledWith(evidence.path + ':31');
+    fireEvent.click(screen.getByRole('button', { name: 'explore.logIssues.suspect.copyDiff' }));
+    expect(writeText).toHaveBeenCalledWith('git diff ' + comparison.baselineRevision + ' ' + evidence.revision);
+  }
+);
+
 it('uses service-confirmed source links for the matching first occurrence and deployed line', async () => {
   const repo = 'https://github.com/company/invoice';
   sourceFor.mockReturnValue({

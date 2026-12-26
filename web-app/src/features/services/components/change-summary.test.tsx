@@ -51,6 +51,17 @@ const data: ChangeContext = {
   state: 'ready'
 };
 
+it('distinguishes individual runs on one trusted pipeline and flags an untrusted job', () => {
+  const url = 'https://build.example.org/jobs/quote';
+  const event = { ...release, pipelineId: 'quote', runUrl: url + '/12', jobUrl: url + '-other/12' };
+  const settings = { locations: [], pipelines: [{ id: 'quote', url }], suggestions: [], fingerprints: [] };
+  const rows = releases({ ...data, events: [event] });
+  render(<ChangeSummary rows={rows} selected={rows[0]} data={data} timeZone="UTC" settings={settings} />);
+  expect(screen.getByRole('link', { name: 'quote #12' })).toHaveAttribute('href', event.runUrl);
+  expect(screen.queryByRole('link', { name: 'services.changes.job' })).not.toBeInTheDocument();
+  expect(screen.getAllByText('services.changes.unconfirmed')).toHaveLength(2);
+});
+
 it('keeps a reported release readable without trusting links or claiming runtime observations', () => {
   const rows = releases(data);
   render(<ChangeSummary rows={rows} selected={rows[0]} data={data} timeZone="UTC" settings={undefined} />);

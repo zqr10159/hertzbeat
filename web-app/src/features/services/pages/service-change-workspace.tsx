@@ -25,6 +25,8 @@ import type { ChangeContext, ChangeIdentity } from '../model/service-changes';
 import { useReleaseInspection } from '../controller/use-release-inspection';
 import type { ServiceRuntimeSlot } from '../components/service-runtime-section';
 import type { ChangeSlots } from '../model/change-slots';
+import { useRollbackEvidence } from '../controller/use-rollback-evidence';
+import { RollbackReview } from '../components/rollback-review';
 import { ChangeSummary } from '../components/change-summary';
 import { ChangeImpact } from '../components/change-impact';
 import { ChangeHistory } from '../components/change-history';
@@ -51,6 +53,7 @@ export function ServiceChangeWorkspace(props: Props) {
   const inspection = useReleaseInspection(data, query, settings);
   const { rows, selected, version, diffUrl, restoreKey, inspectCommit } = inspection;
   const timeZone = query.timeZone ?? 'UTC';
+  const review = useRollbackEvidence(data, rows, selected);
 
   return (
     <div className={styles.workspace}>
@@ -86,6 +89,7 @@ export function ServiceChangeWorkspace(props: Props) {
           findings={insights.result.data.findings}
         />
       )}
+      {review && <RollbackReview {...{ review, selected, select, settings, timeZone }} />}
       <ChangeTimeline
         {...{ start: data.start, end: data.end, trend: data.trend }}
         anchor={query.anchor}
@@ -108,6 +112,10 @@ function verifiedSettings(read: ReturnType<typeof useDeliverySettings>) {
 
 type ActionsProps = Props & { inspection: ReturnType<typeof useReleaseInspection> };
 
+function lastEvent(data: ChangeContext) {
+  return data.events[0] ?? data.previous ?? undefined;
+}
+
 function ChangeActions({ data, identity, query, inspection, CompareVersions, LogIssues }: ActionsProps) {
   const { selected, compared, inspect } = inspection;
   const { start, end, workspaceId, entityId, monitors } = data;
@@ -124,7 +132,8 @@ function ChangeActions({ data, identity, query, inspection, CompareVersions, Log
         <DeliverySettingsAction
           {...scope}
           {...{ workspaceId, entityId, timeZone, monitors }}
-          lastEvent={data.events[0] ?? data.previous ?? undefined}
+          selectedEvent={selected?.event}
+          lastEvent={lastEvent(data)}
         />
       ) : (
         <UnassignedServiceActions scope={{ ...identity, start, end }} query={query} />

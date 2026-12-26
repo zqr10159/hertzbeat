@@ -17,7 +17,7 @@
 
 import { z } from 'zod';
 import { apiMessageDelete, apiMessageGet, apiMessagePut } from '@/core/http/api-message';
-import { normalizeDeliveryUrl } from '@/shared/service-catalog/delivery-url';
+import { normalizeDeliveryUrl, repositoryProviders } from '@/shared/service-catalog/delivery-url';
 import {
   deliveryLimit,
   validDeliveryPath,
@@ -26,7 +26,6 @@ import {
   type DeliveryUpdate
 } from '../model/delivery-settings';
 
-export const deliveryEventsEndpoint = '/api/delivery/events';
 const entity = z.string().regex(/^[1-9]\d*$/u);
 const revision = z.string().regex(/^[a-f0-9]{64}$/u);
 const locationId = z.string().regex(/^[A-Za-z0-9][\w.-]{0,63}$/u);
@@ -37,7 +36,7 @@ const suggestion = z.object({
   paths
 });
 const location = z
-  .object({ id: locationId, provider: z.enum(['github', 'gitlab']), repositoryUrl: z.string(), paths })
+  .object({ id: locationId, provider: z.enum(repositoryProviders), repositoryUrl: z.string(), paths })
   .refine(row => normalizeDeliveryUrl(row.repositoryUrl, row.provider) === row.repositoryUrl);
 const pipeline = z.object({ id: pipelineId, url: z.string().refine(value => normalizeDeliveryUrl(value) === value) });
 const settings = z

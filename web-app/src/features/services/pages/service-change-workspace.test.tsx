@@ -16,6 +16,7 @@
  */
 
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ChangeContext } from '../model/service-changes';
@@ -70,15 +71,17 @@ const data: ChangeContext = {
   telemetry: 'ready'
 };
 const shortcut = 'services.changes.inspectCommit';
-function view(select: (id: string) => void, deploymentEvent?: string) {
+function view(select: (id: string) => void, deploymentEvent?: string, inspect?: 'commit') {
   return (
-    <MemoryRouter>
-      <ServiceChangeWorkspace
-        {...{ identity, select, data }}
-        query={{ ...query, deploymentEvent }}
-        LogIssues={props => <span>{JSON.stringify(props)}</span>}
-      />
-    </MemoryRouter>
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <ServiceChangeWorkspace
+          {...{ identity, select, data }}
+          query={{ ...query, deploymentEvent, inspect }}
+          LogIssues={props => <span>{JSON.stringify(props)}</span>}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>
   );
 }
 it('opens the version-filtered issue list directly and resets that filter for another release', () => {
@@ -98,9 +101,23 @@ it('opens the version-filtered issue list directly and resets that filter for an
   rerender(view(select));
   expect(screen.queryByText(/"inspectCommit":true/)).toBeNull();
 });
+it('focuses the exact incident release from a commit link and clears inspection after changing the event', () => {
+  const select = vi.fn();
+  const { rerender } = render(view(select, '["ci","1"]', 'commit'));
+  expect(screen.getByText(/"inspectCommit":true/)).toHaveTextContent('"release":"2.4.1"');
+  expect(screen.getByRole('region', { name: 'services.changes.evidence' })).toHaveFocus();
+  rerender(view(select, '["ci","2"]'));
+  expect(screen.queryByText(/"inspectCommit":true/)).toBeNull();
+  rerender(view(select, '["ci","1"]'));
+  expect(screen.queryByText(/"inspectCommit":true/)).toBeNull();
+});
+
 it('lets the operator return from a later rollback to the release active at the alert', () => {
   const select = vi.fn();
   render(view(select, '["ci","2"]'));
+  expect(screen.getByRole('region', { name: 'services.changes.rollbackReview' })).toHaveTextContent(
+    'services.changes.phase.unverified'
+  );
   fireEvent.click(screen.getByRole('button', { name: 'services.changes.restoreAtAlert' }));
   expect(select).toHaveBeenCalledWith('["ci","1"]');
 });

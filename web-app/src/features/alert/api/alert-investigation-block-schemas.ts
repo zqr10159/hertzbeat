@@ -99,7 +99,7 @@ const collectionEventSchema = z
   .object({
     observedAt: positiveTimestamp,
     durationMillis: safeInteger.min(-1),
-    outcome: requiredText(32),
+    outcome: z.enum(['SUCCESS', 'FAILURE']),
     collectorId: nullableText(128),
     target: nullableText(512),
     metricSet: nullableText(192),
@@ -115,10 +115,16 @@ export const collectionBlockSchema = z
     state: stateSchema,
     reason: reasonSchema,
     source: z.literal('greptime_collection_events'),
-    event: collectionEventSchema.nullable()
+    event: collectionEventSchema.nullable(),
+    atAlert: collectionEventSchema.nullable()
   })
   .strict()
-  .superRefine((value, context) => validateValueBlock(value, value.event, context));
+  .superRefine(({ state, reason, event, atAlert }, context) => {
+    validateEvidenceState({ state, reason }, event !== null, context);
+    if (atAlert && (!event || atAlert.observedAt > event.observedAt)) {
+      addIssue(context, 'Anchor observation requires a latest event at or after it');
+    }
+  });
 
 function validateListBlock(
   block: { state: z.infer<typeof stateSchema>; reason: z.infer<typeof reasonSchema>; truncated: boolean },
@@ -127,14 +133,6 @@ function validateListBlock(
 ) {
   validateEvidenceState(block, values.length > 0, context);
   if (block.state !== 'ready' && block.truncated) addIssue(context, 'Non-ready evidence cannot be truncated');
-}
-
-function validateValueBlock(
-  block: { state: z.infer<typeof stateSchema>; reason: z.infer<typeof reasonSchema> },
-  value: unknown,
-  context: z.RefinementCtx
-) {
-  validateEvidenceState(block, value !== null, context);
 }
 
 function validateEvidenceState(

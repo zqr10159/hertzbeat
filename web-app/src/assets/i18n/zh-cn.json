@@ -5939,7 +5939,10 @@
     "title": "告警调查",
     "unnamedAlert": "未命名告警",
     "exactWindow": "精确时间窗口",
-    "anchor": "告警锚点",
+    "startedAt": "首次异常",
+    "anchor": "触发时间",
+    "resolvedAt": "恢复时间",
+    "timeToResolve": "触发至恢复",
     "availability": "证据可用性",
     "notRecorded": "未记录",
     "sections": {
@@ -6015,6 +6018,18 @@
       "failureClass": "失败类型",
       "phase": "阶段",
       "notRecorded": "未记录"
+    },
+    "focus": {
+      "title": "告警触发时的证据",
+      "nearest": "样本中最接近告警的错误",
+      "version": "运行版本 {{version}}",
+      "log": "打开错误日志",
+      "trace": "打开对应链路",
+      "monitor": "主动监控采集",
+      "atAlert": "截至触发时",
+      "last": "窗口内最新",
+      "failure": "采集失败",
+      "success": "采集成功"
     }
   },
   "aiSchedules": {
@@ -6144,7 +6159,26 @@
       "latencySample": "查看延迟样本",
       "windowFailure": "窗口内错误率偏高 · {{version}}",
       "investigateVersion": "查看 {{version}} 发布",
-      "failedRequests": "错误请求"
+      "failedRequests": "错误请求",
+      "phase": {
+        "baseline": "基准发布",
+        "before": "回滚前",
+        "after": "回滚后",
+        "outside": "请扩大窗口以包含请求",
+        "loading": "正在核对链路…",
+        "noRequests": "未观测到请求",
+        "mixed": "链路中有多个版本或提交",
+        "unverified": "未能核实运行版本或提交",
+        "unavailable": "证据不完整，请刷新核对"
+      },
+      "rollbackReview": "回滚核对",
+      "phaseMeasure": "按发布时刻分段的服务错误请求 / 总请求，运行版本和提交由链路核对",
+      "sameArtifact": "回滚制品摘要与基准一致",
+      "viewStage": "查看{{stage}}的发布 {{version}}",
+      "rolledBackTo": "已回滚到 {{version}}",
+      "afterErrors": "回滚后服务错误请求 / 总请求",
+      "rollbackErrors": "回滚后仍有错误",
+      "reviewNumber": "代码评审 #{{number}}"
     },
     "noHealthEvidence": "尚无可用的健康评估。已关联的监控、活动告警或服务事件可提供依据。",
     "deliverySettings": {
@@ -6178,7 +6212,7 @@
       "baseUrl": "可信基础 URL",
       "pipelineHelp": "ID 须与事件的 pipelineId 一致。请使用能覆盖该流水线运行和任务的最小 HTTPS 路径。",
       "suggestions": "待确认的建议",
-      "untrusted": "建议来自目录元数据，审核并保存后才会启用链接。",
+      "untrusted": "地址来自发布记录或服务目录。请核对平台、项目和可信路径，保存后才可跳转。",
       "review": "审核仓库",
       "reviewPipeline": "审核流水线",
       "remove": "移除",
@@ -6200,10 +6234,12 @@
       "duplicatePipeline": "此流水线 ID 已关联。",
       "limit": "每个实体最多可关联 32 个仓库和 32 条流水线。",
       "example": "上报交付事件",
-      "exampleHelp": "设置 HERTZBEAT_URL，将 api-admin 令牌存入 CI 密钥 HERTZBEAT_TOKEN。用环境变量提供唯一事件 ID、来源、Unix 毫秒时间戳、版本和状态（STARTED、SUCCESS、FAILED 或 CANCELLED）。Git 和流水线字段可选。需安装 jq 和 curl。",
+      "exampleHelp": "在部署完成后运行通用脚本。通过 CI 设置发布变量和 HERTZBEAT_URL，仅在 send 步骤注入 HERTZBEAT_TOKEN。重试时沿用保存的文件。",
       "copy": "复制示例",
       "copied": "示例已复制",
-      "copyFailed": "请手动复制已选中的示例。"
+      "copyFailed": "请手动复制已选中的示例。",
+      "otherGit": "其他 Git 平台",
+      "otherGitHelp": "仅打开仓库主页。可复制提交 SHA 和文件位置，在对应平台查看代码。"
     },
     "viewRegistration": "查看服务登记",
     "showAllColumns": "全部列",

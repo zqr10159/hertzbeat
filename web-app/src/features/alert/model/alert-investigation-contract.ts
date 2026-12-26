@@ -104,7 +104,7 @@ type AlertInvestigationTopologyEdge = {
 type AlertInvestigationCollectionEvent = {
   observedAt: number;
   durationMillis: number;
-  outcome: string;
+  outcome: 'SUCCESS' | 'FAILURE';
   collectorId: string | null;
   target: string | null;
   metricSet: string | null;
@@ -123,6 +123,8 @@ export type AlertInvestigationSnapshot = {
     severity: string | null;
     summary: string | null;
     content: string | null;
+    startAt: number | null;
+    endAt: number | null;
     labels: Record<string, string>;
     annotations: Record<string, string>;
   };
@@ -140,7 +142,10 @@ export type AlertInvestigationSnapshot = {
     edges: AlertInvestigationTopologyEdge[];
     truncated: boolean;
   };
-  collection: EvidenceBlock<'greptime_collection_events'> & { event: AlertInvestigationCollectionEvent | null };
+  collection: EvidenceBlock<'greptime_collection_events'> & {
+    event: AlertInvestigationCollectionEvent | null;
+    atAlert: AlertInvestigationCollectionEvent | null;
+  };
 };
 
 export type AlertInvestigationPersesResults = {
