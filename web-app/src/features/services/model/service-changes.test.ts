@@ -156,7 +156,7 @@ describe('release investigation', () => {
       run: deployed.runUrl
     });
     expect(versionDiff(rows, settings, '1.0', '2.0', context.versions)).toBe(
-      repo + '/-/compare/' + previous.commitSha + '...' + deployed.commitSha
+      repo + '/-/compare/' + previous.commitSha + '..' + deployed.commitSha
     );
     expect(
       versionDiff(
@@ -168,6 +168,9 @@ describe('release investigation', () => {
       )
     ).toBeUndefined();
     expect(versionDiff(rows, undefined, '1.0', '2.0', context.versions)).toBeUndefined();
+    expect(versionDiff(rows, settings, '2.0', '1.0', context.versions)).toBe(
+      repo + '/-/compare/' + deployed.commitSha + '..' + previous.commitSha
+    );
   });
 });
 
@@ -250,7 +253,7 @@ describe('code evidence for incident response', () => {
       deployment: repo + '/-/commit/' + row.revision,
       candidate: repo + '/-/commit/' + row.commit,
       line: repo + '/-/blob/' + row.revision + '/src/a%20b.ts#L31',
-      comparison: { baseline: '1.0', href: repo + '/-/compare/' + previous.commitSha + '...' + row.revision }
+      comparison: { baseline: '1.0', href: repo + '/-/compare/' + previous.commitSha + '..' + row.revision }
     });
     for (const data of [
       { ...live, previous: null },

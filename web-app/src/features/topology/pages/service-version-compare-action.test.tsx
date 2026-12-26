@@ -101,7 +101,7 @@ it('opens on the supplied successful baseline and uses each confirmed commit des
     const sha = version === 'v1' ? left : right;
     return { repository, commit: repository + '/-/commit/' + sha, sha };
   };
-  const diffUrl = repository + '/-/compare/' + left + '...' + right;
+  const diffUrl = repository + '/-/compare/' + left + '..' + right;
   const diff = vi.fn(() => diffUrl);
   mount(
     <ServiceVersionCompareAction
@@ -136,7 +136,7 @@ it('opens on the supplied successful baseline and uses each confirmed commit des
 
 it('requests only the chosen pair in the exact service scope and links each sample back to Services', async () => {
   const read = vi.spyOn(http, 'apiMessageGet').mockResolvedValue(result);
-  const diff = (before: string, after: string) => 'https://github.com/org/repo/compare/' + before + '...' + after;
+  const diff = (before: string, after: string) => 'https://github.com/org/repo/compare/' + before + '..' + after;
   mount(<ServiceVersionCompareAction {...props} diff={diff} />);
   expect(read).not.toHaveBeenCalled();
   open();
@@ -194,7 +194,7 @@ it('swaps both sides, clears stale results while loading and updates the diff fo
         finish = resolve;
       })
     );
-  const reverse = 'https://git.example.org/org/repo/-/compare/v2...v1';
+  const reverse = 'https://git.example.org/org/repo/-/compare/v2..v1';
   const diff = (from: string, to: string) => (from === 'v2' && to === 'v1' ? reverse : 'javascript:void(0)');
   const repository = 'https://git.example.org/org/repo';
   const sha = 'f'.repeat(40);

@@ -105,5 +105,6 @@ export function versionDiff(
   const from = deliveryLinks(before, settings),
     to = deliveryLinks(after, settings);
   if (!from.commit || !to.commit || from.repository !== to.repository) return;
-  return gitLocation(before, settings)!.base + '/compare/' + before.commitSha + '...' + after.commitSha;
+  // Compare the deployed trees directly. A merge-base diff can be empty after a rollback.
+  return gitLocation(before, settings)!.base + '/compare/' + before.commitSha + '..' + after.commitSha;
 }

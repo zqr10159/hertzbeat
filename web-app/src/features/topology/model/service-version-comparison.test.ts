@@ -47,7 +47,7 @@ describe('service version choices', () => {
   });
 
   it('renders only absolute HTTPS diffs without credentials, query strings or fragments', () => {
-    const diff = 'https://git.example.com/org/project/-/compare/baseline...candidate';
+    const diff = 'https://git.example.com/org/project/-/compare/baseline..candidate';
     expect(versionGitUrl(diff)).toBe(diff);
     for (const unsafe of [
       undefined,

@@ -269,7 +269,7 @@ test('a history selection scopes the comparison, Git diff and trace sample retur
   await expect(totals.getByRole('row', { name: /Error rate/u }).getByRole('cell')).toHaveText(['10%', '20%', '+10 pp']);
   await expect(dialog.getByRole('link', { name: 'View Git diff' })).toHaveAttribute(
     'href',
-    repositoryUrl + '/compare/' + baseline.commitSha + '...' + deployed.commitSha
+    repositoryUrl + '/compare/' + baseline.commitSha + '..' + deployed.commitSha
   );
   await expect(dialog.getByRole('link', { name: /aaaaaaaa/u })).toHaveAttribute(
     'href',
@@ -293,6 +293,19 @@ test('a history selection scopes the comparison, Git diff and trace sample retur
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(deployments(page).getByRole('button', { pressed: true })).toHaveText('2.1');
+});
+
+test('a rollback compares both deployed trees in reverse order in the release and version views', async ({ page }) => {
+  const rollback = { ...release(baseline.version, 11, 'a'), rollback: true };
+  await installChanges(page, { ...ready, events: [rollback, failed, deployed, baseline] });
+  await page.goto(url);
+  const reverse = repositoryUrl + '/compare/' + deployed.commitSha + '..' + baseline.commitSha;
+  await expect(details(page).getByRole('link', { name: 'View Git diff' })).toHaveAttribute('href', reverse);
+  await compare(page).press('Enter');
+  const dialog = drawer(page);
+  const totals = dialog.getByRole('region', { name: 'Version totals' });
+  await expect(totals.getByRole('columnheader')).toHaveText(['Measure', '2.1', '2.0', 'Change']);
+  await expect(dialog.getByRole('link', { name: 'View Git diff' })).toHaveAttribute('href', reverse);
 });
 
 test('a version observed at two commits lists the runtime evidence without choosing a Git diff', async ({ page }) => {
@@ -453,7 +466,7 @@ test('an alert shows a confirmed pre-alert commit with a direct path to the fail
   await expect(page.getByRole('heading', { level: 1, name: 'Releases & changes' })).toBeAttached();
   await expect(details(page).getByRole('link', { name: 'View Git diff' })).toHaveAttribute(
     'href',
-    repositoryUrl + '/compare/' + baseline.commitSha + '...' + deployed.commitSha
+    repositoryUrl + '/compare/' + baseline.commitSha + '..' + deployed.commitSha
   );
   await timeline(page).getByRole('img').first().hover();
   await expect(timeline(page).getByRole('tooltip')).toBeVisible();

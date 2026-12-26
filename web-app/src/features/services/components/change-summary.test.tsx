@@ -87,7 +87,7 @@ it('shows how the selected commit is corroborated, links directly to the diff an
     fingerprints: []
   };
   const rows = releases(context);
-  const diff = event.repositoryUrl + '/-/compare/' + 'b'.repeat(40) + '...' + event.commitSha;
+  const diff = event.repositoryUrl + '/-/compare/' + 'b'.repeat(40) + '..' + event.commitSha;
   const props = { rows, selected: rows[0], data: context, timeZone: 'UTC', settings, diffUrl: diff };
   const { rerender } = render(<ChangeSummary {...props} />);
   expect(screen.getByText('services.changes.commitMatch')).toBeVisible();

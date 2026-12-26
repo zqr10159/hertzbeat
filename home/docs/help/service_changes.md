@@ -290,7 +290,7 @@ Choose **Compare versions**, then select a **Baseline version** and a **Comparis
 
 The comparison prefers the previous successful deployment of a different version as the baseline when both versions have trace data. Otherwise, check the two selectors before interpreting the results. You can inspect both commits individually when the corresponding revisions are unambiguous and trusted.
 
-**View Git diff** additionally requires one unambiguous full SHA per version, different SHAs in the same confirmed repository and an untruncated result. A version comparison can still be useful without a Git link.
+**View Git diff** additionally requires one unambiguous full SHA per version, different SHAs in the same confirmed repository and an untruncated result. The link compares the two deployed revisions directly (`baseline..comparison`). To check a rollback, select the version in use just before the rollback as the baseline and the restored version as the comparison. You can compare version performance even without a Git link.
 
 If metrics are missing from `signals`, check that the metric series retains `service_version` and the matching service, namespace and environment labels. For revision evidence, the same sample must also retain `vcs_repository_url_full` and `vcs_ref_head_revision` or `git_commit_sha`.
 
