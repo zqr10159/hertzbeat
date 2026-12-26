@@ -5,134 +5,157 @@ sidebar_label: CI/CD 发布模板
 keywords: [HertzBeat, GitHub Actions, GitLab CI, Jenkins, Argo CD, CI/CD]
 ---
 
-一次部署选择一个上报入口。以下示例上报 `shop/checkout` 在生产环境成功完成的一次发布。先按[接入指南](./service_changes.md)准备工作区、验证事件并确认链接。使用 GitOps 时，建议由能观测实际部署结果的控制器上报。仅凭合并代码、构建成功或推送镜像，无法确认部署已完成。
+每次部署只选择一个上报方，由掌握实际部署结果的任务或控制器负责。先按[接入指南](./service_changes.md)配置工作区、遥测和可信链接。构建或推送成功还不能证明哪个版本正在接收流量。
 
-## 启用模板前
+## 所有 CI/CD 平台共用一个脚本
 
-- 在部署完成并通过检查后立即运行上报步骤。替换示例中的服务、仓库、流水线、集群和主机名。每个上报方使用一个**稳定的来源标识**。如果同一工作区接入多个 CI 实例，请把服务器标识也放进来源。
-- 示例假定应用的 `service.version` 是部署代码的完整 Git SHA。若应用上报 `1.8.4`，则将 `HB_VERSION` 设为 `1.8.4`，`HB_COMMIT_SHA` 仍填实际源码提交。部署制品与当前检出的代码不一致时，从制品元数据读取版本和提交。
-- 将 `HERTZBEAT_URL` 配置为可信的 HTTPS 站点，例如 `https://hb.example.com`。像保护密钥一样保护该地址，避免令牌被发往篡改后的目标。把短期 `api-admin` 令牌放入 `HERTZBEAT_TOKEN`，只允许受信任的执行器在受保护的环境使用。不要让未经审核的拉取请求代码接触凭据。关闭 shell 命令跟踪和详细 HTTP 日志。
-- 接入预发布时，同时修改实际部署环境和事件环境，单独配置凭据、流水线 ID，并在 **管理关联** 中确认对应地址。环境值应与 `deployment.environment.name` 完全一致。避免多个系统重复上报同一次部署。
+从 HertzBeat 源码中取经过审核、固定版本的 `script/ci/hertzbeat-delivery.sh`，放到可信任务工作目录的相同路径。执行器需要 Bash 4 及以上版本、jq 1.6 及以上版本、curl 7.58 及以上版本，以及 `sha256sum` 或 `shasum`。每次部署使用全新且支持硬链接的私有工作目录，脚本写入成功后才会生成目标文件。禁止让未经审核的代码接触部署凭据。
 
-## GitHub Actions、GitLab CI 和 Jenkins 共用脚本
+构建时按不可变的制品摘要记录应用仓库、版本和完整提交。部署后核对实际摘要，从对应的发布元数据导出示例所用的 `DEPLOYED_VERSION`、`DEPLOYED_COMMIT_SHA` 和 `DEPLOYED_ARTIFACT`。将 `DEPLOYMENT_ID` 设为部署系统本次尝试的唯一标识，替换示例中的服务、仓库和上报方信息。
 
-将[接入指南](./service_changes.md)中的发送脚本保存为 `ci/send-hertzbeat.sh`，将以下脚本保存为同一可信代码库中的 `ci/make-hertzbeat.sh`。执行器需要 Bash、curl 和 jq。每次部署使用干净的工作目录。
+### 无需令牌即可生成事件
+
+部署通过检查后立即执行。`prepare` 只生成一份私有的原生 JSON 文件，拒绝覆盖已有文件，全程不访问网络。
 
 ```bash
-#!/usr/bin/env bash
-set +x
-set -euo pipefail
-umask 077
-: "${1:?output file required}" "${HB_ENVIRONMENT:?}" "${HB_ATTEMPT:?}" "${HB_STATUS:?}"
-: "${HB_SOURCE:?}" "${HB_VERSION:?}" "${HB_REPOSITORY_URL:?}" "${HB_COMMIT_SHA:?}"
-: "${HB_PIPELINE_ID:?}" "${HB_RUN_URL:?}"
-payload=$(jq -en '
-  {
-    serviceName: "checkout", serviceNamespace: "shop",
-    environment: env.HB_ENVIRONMENT, source: env.HB_SOURCE,
-    eventId: (["shop", "checkout", env.HB_ENVIRONMENT, env.HB_ATTEMPT, env.HB_STATUS] | join("-")),
-    time: (if env.HB_TIME_MS then (env.HB_TIME_MS | tonumber) else (now * 1000 | floor) end),
-    version: env.HB_VERSION, status: env.HB_STATUS,
-    repositoryUrl: env.HB_REPOSITORY_URL, commitSha: env.HB_COMMIT_SHA,
-    pipelineId: env.HB_PIPELINE_ID, runUrl: env.HB_RUN_URL, jobUrl: env.HB_JOB_URL
-  } | with_entries(select(.value != null))')
-set -C
-printf '%s\n' "$payload" > "$1"
+set -eu
+export HB_SERVICE_NAME=checkout HB_SERVICE_NAMESPACE=shop HB_ENVIRONMENT=prod
+export HB_SOURCE=/cd/main/checkout-prod HB_PIPELINE_ID=checkout-prod
+export HB_ATTEMPT="${DEPLOYMENT_ID:?}" HB_STATUS=SUCCESS
+export HB_REPOSITORY_URL=https://gitlab.example.org/acme/shop
+export HB_VERSION="${DEPLOYED_VERSION:?}" HB_COMMIT_SHA="${DEPLOYED_COMMIT_SHA:?}"
+export HB_ARTIFACT="${DEPLOYED_ARTIFACT:?}"
+bash script/ci/hertzbeat-delivery.sh prepare delivery.json
 ```
 
-同步替换身份字段和事件 ID 中的 `shop`、`checkout`。每次部署尝试只生成一次文件，脚本拒绝覆盖已有文件。若能获得实际部署时间，请用 `HB_TIME_MS` 传入毫秒时间戳。否则脚本记录执行时刻，需在部署完成后立即运行。要上报 `STARTED`、`FAILED` 或 `CANCELLED`，请在对应状态实际发生时单独执行，修改 `HB_STATUS` 并使用独立文件名。
+| 输入变量 | 取值 |
+| --- | --- |
+| `HB_SERVICE_NAME`、`HB_SERVICE_NAMESPACE`、`HB_ENVIRONMENT` | 分别与 `service.name`、`service.namespace` 和 `deployment.environment.name` 完全一致。应用未设置命名空间或环境时，用 `unset` 取消对应的变量。缺失的维度只匹配同样缺失该维度的部署。 |
+| `HB_VERSION`、`HB_REPOSITORY_URL`、`HB_COMMIT_SHA` | 实际部署应用的 `service.version`、HTTPS 仓库根地址和 40 或 64 位十六进制提交。脚本要求完整 SHA，便于回查代码。 |
+| `HB_SOURCE`、`HB_PIPELINE_ID` | 包含 CI 实例和项目或任务的稳定来源路径，以及在 **管理关联** 中确认的固定流水线 ID。 |
+| `HB_ATTEMPT`、`HB_STATUS` | 每次实际部署使用唯一尝试编号。按实际阶段填写 `STARTED`、`SUCCESS`、`FAILED` 或 `CANCELLED`，每个阶段分别保存文件。 |
 
-## GitHub Actions
+可选变量包括 `HB_TIME_MS`（事件发生时的 Unix 毫秒时间戳，默认当前时间）、`HB_ARTIFACT`（不带 URL 协议的不可变制品标识）、`HB_ROLLBACK`（`true` 或 `false`，默认 `false`）以及 `HB_PULL_REQUEST`（正整数 PR 编号或项目内 MR 编号）。
 
-将以下步骤追加到现有生产部署任务的 `steps` 中，放在检出代码、成功完成部署之后。使用受保护的 `prod` 环境，限制可部署的分支，用 [GitHub Actions 变量](https://docs.github.com/en/actions/reference/workflows-and-actions/variables)保存目标地址，用环境密钥保存令牌。示例使用 GitHub.com 的[工作流制品](https://docs.github.com/en/actions/tutorials/store-and-share-data)保存事件。
+要在 **回滚核对** 中匹配摘要，基准和回滚事件的 `HB_ARTIFACT` 都只填 `sha256:` 加 64 位小写十六进制字符。请在发布元数据中另存完整镜像引用。标签或镜像地址无法通过摘要核对。
 
-```yaml
-- name: Record the completed deployment
-  shell: bash
-  run: |
-    export HB_ENVIRONMENT=prod HB_STATUS=SUCCESS
-    export HB_SOURCE="/github/$GITHUB_REPOSITORY"
-    export HB_ATTEMPT="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-    export HB_VERSION="$GITHUB_SHA" HB_COMMIT_SHA="$GITHUB_SHA"
-    export HB_REPOSITORY_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-    export HB_PIPELINE_ID=github-checkout-prod
-    export HB_RUN_URL="$HB_REPOSITORY_URL/actions/runs/$GITHUB_RUN_ID"
-    bash ci/make-hertzbeat.sh "hertzbeat-$HB_ATTEMPT.json"
-- name: Preserve the event
-  uses: actions/upload-artifact@v4
-  with:
-    name: checkout-prod-${{ github.run_id }}-${{ github.run_attempt }}
-    path: hertzbeat-${{ github.run_id }}-${{ github.run_attempt }}.json
-    if-no-files-found: error
-    retention-days: 7
-- name: Send the event
-  shell: bash
-  env:
-    HERTZBEAT_URL: ${{ vars.HERTZBEAT_URL }}
-    HERTZBEAT_TOKEN: ${{ secrets.HERTZBEAT_TOKEN }}
-  run: bash ci/send-hertzbeat.sh "hertzbeat-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT.json"
+只在符合[接入指南](./service_changes.md)的 HTTPS 地址规则时设置 `HB_RUN_URL`、`HB_JOB_URL`、`HB_DEPLOYMENT_URL`。省略含凭据、查询参数、片段、百分号编码或点路径段的链接。非法链接会阻止生成文件。代码平台与 CI 分开确认。每个流水线地址须等于对应 ID 的可信基础地址，或以该地址加 `/` 开头。
+
+### 先归档，再发送
+
+仅将 JSON 存入私有制品库。在受保护的发送步骤注入短期 `api-admin` 令牌 `HERTZBEAT_TOKEN`，将 `HERTZBEAT_URL` 固定为可信源站，例如 `https://hb.example.org`。仅使用 ASCII DNS 主机名或规范的 IPv4 地址，可带端口，不带路径、用户信息、查询参数或片段。令牌具有广泛的管理员权限，请保护这两项配置，禁止分支输入覆盖，并为不同环境使用独立凭据。
+
+```bash
+bash script/ci/hertzbeat-delivery.sh send delivery.json
 ```
 
-以 `acme/shop` 为例，确认 GitHub 仓库 `https://github.com/acme/shop`，将 `github-checkout-prod` 的可信基础 URL 设为 `https://github.com/acme/shop/actions/runs`。重新运行工作流时，运行 ID 保持不变，尝试次数递增。只有实际重新部署时才使用新尝试编号。
+脚本验证 HTTPS 证书，固定向 `/api/delivery/events` 发送请求，忽略 curl 配置和代理，拒绝重定向。脚本校验 HTTP 200、响应码 0、事件 ID 完全一致及布尔型 `duplicate`，只输出确认结果。请关闭 shell 命令跟踪和详细 HTTP 日志。
 
-## GitLab CI
+## Jenkins 部署 GitLab 项目
 
-将以下任务合并到 `.gitlab-ci.yml`，或将上报命令加入现有部署任务。用实际执行部署并等待完成的命令替换 `./ci/deploy-checkout.sh`。为 `prod` 配置受保护且限定环境的变量，开启令牌掩码，使用可信的执行器镜像。
-
-```yaml
-deploy-checkout-prod:
-  stage: deploy
-  environment:
-    name: prod
-  rules:
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
-  script:
-    - ./ci/deploy-checkout.sh prod "$CI_COMMIT_SHA"
-    - |
-      export HB_ENVIRONMENT="$CI_ENVIRONMENT_NAME" HB_STATUS=SUCCESS
-      export HB_SOURCE="/gitlab/$CI_PROJECT_ID"
-      export HB_ATTEMPT="$CI_PIPELINE_ID-$CI_JOB_ID"
-      export HB_VERSION="$CI_COMMIT_SHA" HB_COMMIT_SHA="$CI_COMMIT_SHA"
-      export HB_REPOSITORY_URL="$CI_PROJECT_URL"
-      export HB_PIPELINE_ID=gitlab-checkout-prod
-      export HB_RUN_URL="$CI_PIPELINE_URL" HB_JOB_URL="$CI_JOB_URL"
-      bash ci/make-hertzbeat.sh "hertzbeat-$CI_JOB_ID.json"
-    - bash ci/send-hertzbeat.sh "hertzbeat-$CI_JOB_ID.json"
-  artifacts:
-    when: always
-    paths:
-      - hertzbeat-$CI_JOB_ID.json
-    expire_in: 7 days
-```
-
-假设 GitLab 项目是 `https://gitlab.example.com/acme/shop`，请确认该仓库，并将 `gitlab-checkout-prod` 的基础 URL 设为 `https://gitlab.example.com/acme/shop/-`。用[预定义网页地址](https://docs.gitlab.com/ci/variables/predefined_variables/)分别指向流水线和任务。不要使用可能内嵌凭据的 `CI_REPOSITORY_URL`。重新运行部署任务会产生新的任务 ID。若只需要重发通知，请取回原来的[任务制品](https://docs.gitlab.com/ci/jobs/job_artifacts/)。
-
-## Jenkins
-
-在声明式流水线中，将以下阶段加到成功部署之后，确保执行节点上已有检出的代码和脚本。在可信任务配置中设置 `HERTZBEAT_URL`，将令牌存为名为 `hb-checkout-prod` 的 **Secret text** 凭据。示例假设每次构建部署一次，Git 检出后可读取 `GIT_COMMIT`，且可使用标准 [Jenkins 构建变量](https://www.jenkins.io/doc/book/pipeline/jenkinsfile/)。
+将此阶段加在可信声明式流水线的成功部署步骤后，在同一执行节点提供三个 `DEPLOYED_*` 变量。将令牌保存为名为 `hb-checkout-prod` 的 Jenkins **Secret text** 凭据，使用[凭据绑定](https://www.jenkins.io/doc/pipeline/steps/credentials-binding/)限定在发送步骤。
 
 ```groovy
 stage('Report checkout deployment') {
+  environment {
+    HERTZBEAT_URL = 'https://hb.example.org'
+  }
   steps {
     sh '''
-      export HB_ENVIRONMENT=prod HB_STATUS=SUCCESS
-      export HB_SOURCE=/jenkins/main/checkout-prod
-      export HB_ATTEMPT="$BUILD_NUMBER"
-      export HB_VERSION="$GIT_COMMIT" HB_COMMIT_SHA="$GIT_COMMIT"
-      export HB_REPOSITORY_URL=https://github.com/acme/shop
-      export HB_PIPELINE_ID=jenkins-checkout-prod
-      export HB_RUN_URL="$BUILD_URL"
-      bash ci/make-hertzbeat.sh "hertzbeat-$BUILD_NUMBER.json"
+      set -eu
+      export HB_SERVICE_NAME=checkout HB_SERVICE_NAMESPACE=shop HB_ENVIRONMENT=prod
+      export HB_SOURCE=/jenkins/main/checkout-prod HB_PIPELINE_ID=jenkins-checkout-prod
+      export HB_ATTEMPT="${BUILD_NUMBER:?}" HB_STATUS=SUCCESS
+      export HB_REPOSITORY_URL=https://gitlab.example.org/acme/shop
+      export HB_VERSION="${DEPLOYED_VERSION:?}" HB_COMMIT_SHA="${DEPLOYED_COMMIT_SHA:?}"
+      export HB_ARTIFACT="${DEPLOYED_ARTIFACT:?}" HB_RUN_URL="${BUILD_URL:?}"
+      bash script/ci/hertzbeat-delivery.sh prepare "delivery-$BUILD_NUMBER.json"
     '''
-    archiveArtifacts artifacts: "hertzbeat-${env.BUILD_NUMBER}.json"
+    archiveArtifacts artifacts: "delivery-${env.BUILD_NUMBER}.json"
     withCredentials([string(credentialsId: 'hb-checkout-prod', variable: 'HERTZBEAT_TOKEN')]) {
-      sh 'bash ci/send-hertzbeat.sh "hertzbeat-$BUILD_NUMBER.json"'
+      sh 'bash script/ci/hertzbeat-delivery.sh send "delivery-$BUILD_NUMBER.json"'
     }
   }
 }
 ```
 
-构建号只在单个任务内有效，`HB_SOURCE` 应标明控制器和任务。[凭据绑定](https://www.jenkins.io/doc/pipeline/steps/credentials-binding/)只包裹发送步骤。Groovy 使用单引号，把变量交给 shell 处理，避免 Groovy 展开密钥。将 `jenkins-checkout-prod` 的基础 URL 设为 `https://jenkins.example.com/job/checkout-prod`，确保 Jenkins 生成的 HTTPS `BUILD_URL` 与之匹配。若多分支任务必须使用编码路径，请从事件中省略该地址，并相应调整共用脚本的必填检查。
+确认 GitLab 仓库 `https://gitlab.example.org/acme/shop`，将 `jenkins-checkout-prod` 的基础地址设为 `https://jenkins.example.org/job/checkout-prod`。[构建号](https://www.jenkins.io/doc/book/pipeline/jenkinsfile/#using-environment-variables)只在任务内唯一，请让来源区分控制器和任务。一次构建多次部署时，将实际部署编号加入尝试编号及文件名。多分支任务路径含百分号编码时省略 `HB_RUN_URL`。只有确认 `GIT_COMMIT` 对应实际部署的应用制品时才可使用它。
+
+## GitLab CI
+
+在受保护的 `deploy-checkout-prod` 任务将当前应用项目部署到 `prod` 后，把这段命令追加到该任务的 `script`。从已部署制品取得三个 `DEPLOYED_*` 变量。使用[项目网页地址](https://docs.gitlab.com/ci/variables/predefined_variables/)，切勿复制可能内嵌任务令牌的 `CI_REPOSITORY_URL`。
+
+```bash
+set -eu
+export HB_SERVICE_NAME=checkout HB_SERVICE_NAMESPACE=shop HB_ENVIRONMENT="$CI_ENVIRONMENT_NAME"
+export HB_SOURCE="/gitlab/main/$CI_PROJECT_ID" HB_PIPELINE_ID=gitlab-checkout-prod
+export HB_ATTEMPT="$CI_PIPELINE_ID-$CI_JOB_ID" HB_STATUS=SUCCESS
+export HB_REPOSITORY_URL="$CI_PROJECT_URL" HB_COMMIT_SHA="${DEPLOYED_COMMIT_SHA:?}"
+export HB_VERSION="${DEPLOYED_VERSION:?}" HB_ARTIFACT="${DEPLOYED_ARTIFACT:?}"
+export HB_RUN_URL="$CI_PIPELINE_URL" HB_JOB_URL="$CI_JOB_URL"
+bash script/ci/hertzbeat-delivery.sh prepare delivery.json
+```
+
+将事件文件加入该任务的[制品](https://docs.gitlab.com/ci/jobs/job_artifacts/)。
+
+```yaml
+artifacts:
+  paths: [delivery.json]
+  expire_in: 7 days
+```
+
+在 `.gitlab-ci.yml` 中增加独立发送任务。确保规则与部署任务一致。将两个发送变量设为受保护且仅供 `prod-reporter` 使用，对令牌开启掩码。发送失败时可用原制品单独重试该任务。
+
+```yaml
+send-checkout-event:
+  stage: .post
+  needs:
+    - job: deploy-checkout-prod
+      artifacts: true
+  environment:
+    name: prod-reporter
+    action: verify
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_COMMIT_REF_PROTECTED == "true"'
+  script:
+    - bash script/ci/hertzbeat-delivery.sh send delivery.json
+```
+
+对于示例项目，将 `gitlab-checkout-prod` 的基础地址设为 `https://gitlab.example.org/acme/shop/-`，同时覆盖流水线和任务路径。仅在已确认部署提交对应的项目内 MR IID 时设置 `HB_PULL_REQUEST`。
+
+## GitHub Actions
+
+将以下步骤追加到 GitHub.com 受保护的部署任务。通过任务环境提供 `DEPLOYED_*`。使用受保护的[变量](https://docs.github.com/en/actions/reference/workflows-and-actions/variables)保存目标地址，使用环境密钥保存令牌。仅允许可信人员读取[工作流制品](https://docs.github.com/en/actions/tutorials/store-and-share-data)。
+
+```yaml
+- name: Record deployment
+  shell: bash
+  run: |
+    set -eu
+    export HB_SERVICE_NAME=checkout HB_SERVICE_NAMESPACE=shop HB_ENVIRONMENT=prod
+    export HB_SOURCE="/github/main/$GITHUB_REPOSITORY" HB_PIPELINE_ID=github-checkout-prod
+    export HB_ATTEMPT="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" HB_STATUS=SUCCESS
+    export HB_REPOSITORY_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+    export HB_VERSION="${DEPLOYED_VERSION:?}" HB_COMMIT_SHA="${DEPLOYED_COMMIT_SHA:?}"
+    export HB_ARTIFACT="${DEPLOYED_ARTIFACT:?}"
+    export HB_RUN_URL="$HB_REPOSITORY_URL/actions/runs/$GITHUB_RUN_ID"
+    bash script/ci/hertzbeat-delivery.sh prepare delivery.json
+- name: Preserve event
+  uses: actions/upload-artifact@v4
+  with:
+    name: checkout-prod-${{ github.run_id }}-${{ github.run_attempt }}
+    path: delivery.json
+    if-no-files-found: error
+    retention-days: 7
+- name: Send deployment
+  shell: bash
+  env:
+    HERTZBEAT_URL: ${{ vars.HERTZBEAT_URL }}
+    HERTZBEAT_TOKEN: ${{ secrets.HERTZBEAT_TOKEN }}
+  run: bash script/ci/hertzbeat-delivery.sh send delivery.json
+```
+
+为 `github-checkout-prod` 确认 `$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs` 展开后的实际地址。重跑工作流会增加尝试次数。只有再次发生实际部署时才生成新事件。
 
 ## Argo CD Notifications
 
@@ -151,7 +174,7 @@ metadata:
   namespace: argocd
 data:
   service.webhook.hertzbeat: |
-    url: https://hb.example.com
+    url: https://hb.example.org
     headers:
       - name: Authorization
         value: Bearer $hb-prod-token
@@ -177,7 +200,7 @@ data:
               "version": "{{.app.status.operationState.syncResult.revision}}",
               "status": "SUCCESS",
               "pipelineId": "argocd-checkout-prod",
-              "deploymentUrl": "https://argocd.example.com/applications/argocd/checkout-prod"
+              "deploymentUrl": "https://argocd.example.org/applications/argocd/checkout-prod"
             }
           }
   trigger.on-checkout-prod: |
@@ -205,18 +228,45 @@ metadata:
     notifications.argoproj.io/subscribe.on-checkout-prod.hertzbeat: ""
 ```
 
-触发器会检查应用、部署结果、同步状态、健康状态和 40 位修订号。将 `argocd-checkout-prod` 的可信基础 URL 设为该应用的准确地址 `https://argocd.example.com/applications/argocd/checkout-prod`。其他环境使用独立的触发器、模板、订阅和凭据。
+触发器会检查应用、部署结果、同步状态、健康状态和 40 位修订号。将 `argocd-checkout-prod` 的可信基础 URL 设为该应用的准确地址 `https://argocd.example.org/applications/argocd/checkout-prod`。其他环境使用独立的触发器、模板、订阅和凭据。
 
 完成时间和修订号都来自同一次同步操作。`oncePer` 可减少健康状态变化带来的重复通知。以后再次同步同一修订时，完成时间会变化。如果控制器能在一个时间戳精度单位内多次完成同一修订的同步，请使用部署系统提供的唯一操作 ID。
 
-## 验证与安全重投
+## 重投原始事件
 
-1. 检查事件的服务身份、版本、时间戳和 HTTP 响应。实际部署成功后，仍可能因上报失败而使任务失败。重新运行会修改生产环境的任务前，先核对部署结果。
-2. 在目标工作区打开 **发布与变更**，检查记录和已确认链接，再与运行时观测版本核对。链接缺失时检查基础路径和流水线 ID。
-3. 若发送中断，从可信制品库取回最初生成的 JSON，注入同一工作区的密钥，只执行以下发送脚本。限制制品访问权限，保留到重试期限结束。不要归档请求头或环境变量转储。
+遇到暂时性错误，curl 最多重试三次，每次使用相同内容。若仍未成功，请单独确认部署实际状态。取回最初归档的私有制品，使用同一工作区的发送配置，**仅重跑以下命令**。
 
 ```bash
-bash ci/send-hertzbeat.sh saved-event.json
+bash script/ci/hertzbeat-delivery.sh send delivery.json
 ```
 
-对于 Argo CD，请使用最初渲染的 CloudEvent，保持 `id` 和 `time` 一致。发送脚本也支持结构化 JSON。不要按更新后的 Application 状态重建历史事件。原样重投会返回 `duplicate: true`。HTTP 409 表示相同标识下已有不同数据，请比较原始报文，再判断是否发生过新的部署。
+HertzBeat 按工作区、来源和事件 ID 去重。脚本对命名空间、服务、环境、流水线 ID、部署尝试和状态组成的 JSON 数组取摘要。原样重投返回 `duplicate=true`。同一键下改动任何内容，包括时间戳，都会返回 HTTP 409。请先核对原始文件与已存事件。
+
+对于[结构化 CloudEvents 1.0 和 CDEvents](./service_changes.md)，保留渲染后的完整 JSON、原始 ID 和时间戳。`send` 使用 `id` 或 `context.id` 核对收据。CDEvents `service.deployed` 只表示成功。若制品 ID 与运行版本不同，请提供 `customData.version`。不要用后续的 Application 状态重建 Argo CD 历史事件。
+
+```bash
+bash script/ci/hertzbeat-delivery.sh send rendered-event.json
+```
+
+## 上报回滚到原制品的结果
+
+通过既有 CD 流程按摘要恢复之前验证过的制品。部署检查通过后，从恢复的制品读取三个 `RESTORED_*` 值。用新任务、新的 `ROLLBACK_DEPLOYMENT_ID` 和实际来源，避免沿用旧链接或时间戳。以下示例延续前面的通用部署流程。
+
+```bash
+set -eu
+export HB_SERVICE_NAME=checkout HB_SERVICE_NAMESPACE=shop HB_ENVIRONMENT=prod
+export HB_SOURCE=/cd/main/checkout-prod HB_PIPELINE_ID=checkout-prod
+export HB_ATTEMPT="${ROLLBACK_DEPLOYMENT_ID:?}" HB_STATUS=SUCCESS HB_ROLLBACK=true
+export HB_REPOSITORY_URL=https://gitlab.example.org/acme/shop
+export HB_VERSION="${RESTORED_VERSION:?}" HB_COMMIT_SHA="${RESTORED_COMMIT_SHA:?}"
+export HB_ARTIFACT="${RESTORED_ARTIFACT:?}"
+bash script/ci/hertzbeat-delivery.sh prepare rollback.json
+```
+
+归档 `rollback.json` 后，在受保护的步骤发送。
+
+```bash
+bash script/ci/hertzbeat-delivery.sh send rollback.json
+```
+
+回滚失败时按真实结果上报。若通过 revert 提交重新构建，请上报新提交和制品。在[发布与变更](./service_changes.md)的 **回滚核对** 中对照回滚前后的服务错误请求数和总请求数，分别检查运行 SHA 与原告警的恢复时间。摘要匹配仅说明上报值一致。

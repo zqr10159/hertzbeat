@@ -27,7 +27,7 @@ The example deploys version `1.8.4` of `shop/checkout` in `prod`. Set these **re
 
 ```shell
 export OTEL_SERVICE_NAME=checkout
-export OTEL_RESOURCE_ATTRIBUTES='service.namespace=shop,deployment.environment.name=prod,service.version=1.8.4,vcs.repository.url.full=https://github.com/acme/shop,vcs.ref.head.revision=0123456789abcdef0123456789abcdef01234567'
+export OTEL_RESOURCE_ATTRIBUTES='service.namespace=shop,deployment.environment.name=prod,service.version=1.8.4,vcs.repository.url.full=https://git.example.org/acme/shop,vcs.ref.head.revision=0123456789abcdef0123456789abcdef01234567'
 ```
 
 | OTel resource | Event field | How HertzBeat uses it |
@@ -45,55 +45,28 @@ Event history works without telemetry or a registered entity. For runtime eviden
 
 ## Send one deployment and verify a replay
 
-Save the following as `event.json`. The example uses **25 December 2026 at 01:00 UTC** and illustrative URLs and IDs. Use a test workspace for the fixed example. Report the actual deployment time, revision and version for a real rollout.
-
-```json
-{
-  "eventId": "checkout-prod-87-1-SUCCESS",
-  "source": "/github/acme/shop",
-  "time": 1798160400000,
-  "serviceName": "checkout",
-  "serviceNamespace": "shop",
-  "environment": "prod",
-  "version": "1.8.4",
-  "status": "SUCCESS",
-  "rollback": false,
-  "repositoryUrl": "https://github.com/acme/shop",
-  "commitSha": "0123456789abcdef0123456789abcdef01234567",
-  "pullRequest": "42",
-  "pipelineId": "github-checkout-prod",
-  "runUrl": "https://github.com/acme/shop/actions/runs/87",
-  "jobUrl": "https://github.com/acme/shop/actions/runs/87/job/197",
-  "artifact": "registry.example.com/shop/checkout:1.8.4"
-}
-```
-
-Save this sender as `ci/send-hertzbeat.sh`. It requires Bash, curl and jq. It reads the bearer token from `HERTZBEAT_TOKEN` and posts one file to `POST /api/delivery/events`. Supply the base URL from trusted configuration. Use no query parameters.
+Use the [shared CI helper](./service_changes_ci.md) in a fresh private directory in a test workspace. For a registered service, **Manage links → Report a delivery event** pre-fills the service identity. The lookup below uses **25 December 2026, 01:00 UTC**. For live deployments, take the time, version and full SHA from the actual rollout. If the application omits a namespace or environment, unset the corresponding variable.
 
 ```bash
-#!/usr/bin/env bash
-set +x
-set -euo pipefail
-: "${HERTZBEAT_URL:?}" "${HERTZBEAT_TOKEN:?}" "${1:?event file required}"
-printf 'Authorization: Bearer %s\n' "$HERTZBEAT_TOKEN" |
-  curl --disable --proto '=https' --fail --silent --show-error \
-    --connect-timeout 5 --max-time 20 --retry 3 \
-    --header @- --header 'Content-Type: application/json' \
-    --data-binary "@$1" "${HERTZBEAT_URL%/}/api/delivery/events" |
-  jq -e '.data | select((.eventId | type) == "string" and (.duplicate | type) == "boolean")'
+set -eu
+export HB_SERVICE_NAME=checkout HB_SERVICE_NAMESPACE=shop HB_ENVIRONMENT=prod
+export HB_SOURCE=/github/acme/shop HB_PIPELINE_ID=github-checkout-prod
+export HB_ATTEMPT=87-1 HB_STATUS=SUCCESS HB_TIME_MS=1798160400000
+export HB_VERSION=1.8.4 HB_COMMIT_SHA=0123456789abcdef0123456789abcdef01234567
+export HB_REPOSITORY_URL=https://git.example.org/acme/shop HB_PULL_REQUEST=42
+export HB_RUN_URL="$HB_REPOSITORY_URL/actions/runs/87"
+export HB_JOB_URL="$HB_RUN_URL/job/197"
+bash script/ci/hertzbeat-delivery.sh prepare delivery.json
 ```
 
-Have your secret manager export `HERTZBEAT_TOKEN`. Replace the example host, then submit the same file twice.
+Archive the file. In a protected step, set `HERTZBEAT_URL` to your trusted HTTPS origin and inject `HERTZBEAT_TOKEN` from the secret manager. To verify replay, send the same file twice to `POST /api/delivery/events`.
 
 ```bash
-export HERTZBEAT_URL=https://hb.example.com
-bash ci/send-hertzbeat.sh event.json
-bash ci/send-hertzbeat.sh event.json
+bash script/ci/hertzbeat-delivery.sh send delivery.json
+bash script/ci/hertzbeat-delivery.sh send delivery.json
 ```
 
-Both requests return HTTP 200. The sender prints the response's `data` object. For a new event, `eventId` matches the file and `duplicate` is `false`. An identical replay returns `duplicate: true` and leaves one record.
-
-**Keep the original file for retries.** HertzBeat identifies an event by workspace, `source` and `eventId`. Changing normalized data under the same key, even just `time` or `status`, returns HTTP 409. Give each service, environment, deployment attempt and status transition a distinct ID. A rollback gets a new ID, the version being restored and `rollback: true`.
+The helper checks the receipt against the saved ID. A new event prints `duplicate=false`, then the replay prints `duplicate=true`. Only one record remains. Changing data under the same workspace, `source` and `eventId` returns HTTP 409. **Retry with the original file.** Give a real rollback a new attempt ID, the restored version and `HB_ROLLBACK=true`.
 
 ### Find the record
 
@@ -122,13 +95,20 @@ Expect `state` to be `ready`, the three matching identity fields, and the event 
 ## Confirm repositories and pipelines
 
 1. Check the namespace and environment. If **Manage links** is missing, use **Change catalog assignment → Choose a catalog service** to select an existing service. A manual assignment affects that logical service in every environment. For a new service with telemetry, open **Service overview → Register observed services**, review the deployment and confirm registration. Return to **Releases & changes**.
-2. Open **Manage links** and verify the entity ID, linked monitors and last delivery event. Under **Add repository**, select GitHub or GitLab and enter the HTTPS repository root. In a monorepo, enter one relative path or glob per line, such as `services/checkout/**`. Leave it blank for the whole repository.
-3. Under **Add pipeline**, set the pipeline ID to `github-checkout-prod` and the trusted base URL to `https://github.com/acme/shop/actions/runs`. Save, reopen the event and check its repository, commit, pull request and run links.
+2. Select the deployment and open **Manage links**. Check the entity and monitors. Use **Review repository** or **Add repository**, verify the HTTPS root and choose the Git host independently of the CI system. For this example, select GitHub for `https://git.example.org/acme/shop`. In a monorepo, enter one relative path or glob per line, such as `services/checkout/**`. Leave it blank for the whole repository.
+3. Use **Review pipeline** or **Add pipeline**. Confirm `github-checkout-prod` with the narrow base `https://git.example.org/acme/shop/actions/runs`. Save and check the links on the selected release.
 
-Confirm only URLs you control or have verified. These settings apply to **all deployments of the entity**. Give different pipelines distinct IDs and use the narrowest base path that covers their runs. Catalog suggestions and pipeline fingerprints require review and confirmation. Sending an event or importing a catalog definition cannot grant link trust. Removing a link keeps the history.
+Suggestions from the selected event or catalog require confirmation. Verify the host, project and path before saving. Settings cover **all deployments of the entity**. Removing a link keeps the history.
 
-- **Repository links** require a matching confirmed repository. GitHub uses `owner/repo`. GitLab supports subgroups. Both support enterprise hosts. A full 40- or 64-character commit SHA enables a commit link. `pullRequest` links to a GitHub PR or GitLab MR.
-- **Pipeline links** require an exact `pipelineId` match. Each of `runUrl`, `jobUrl` and `deploymentUrl` must equal the trusted base or start with that base followed by `/`. A sibling such as `/actions/runs-other` fails this check.
+| Git host (`provider`) | Links for a matching confirmed repository |
+| --- | --- |
+| GitHub (`github`) | Repository, commit, PR, file line and Git diff. Use `owner/repo`. |
+| GitLab (`gitlab`) | Repository, commit, MR, file line and Git diff. Subgroups are supported. |
+| Gitea (`gitea`) | Repository, commit, PR and file line. Compare the two commits locally. |
+| Other Git host (`git`) | Repository root only. Copy the full SHA and file location for manual lookup. |
+
+- **Code links** to commits and lines need a full 40- or 64-digit SHA. File links use the deployed revision. Set `pullRequest` to the project-local review number.
+- **Pipeline links** require an exact `pipelineId` match. Check each of `runUrl`, `jobUrl` and `deploymentUrl` against the same base. Only the base itself or a path starting with the base followed by `/` is trusted. This excludes `/actions/runs-other` and other hosts.
 - **URL rules** apply even to unconfirmed event fields. Use absolute HTTPS URLs up to 2,048 characters. Omit credentials, queries, fragments, percent escapes, empty path segments, `.` and `..`. Use letters, digits, `.`, `_`, `-` and `~` in pipeline path segments. Prefer canonical repository URLs without a trailing slash or `.git`. HertzBeat constructs links locally and does not fetch source code or validate a remote revision.
 
 ### Automate the settings
@@ -140,14 +120,14 @@ First read `GET /api/entities/{entityId}/code-locations`. Send only `locations` 
   "locations": [
     {
       "provider": "github",
-      "repositoryUrl": "https://github.com/acme/shop",
+      "repositoryUrl": "https://git.example.org/acme/shop",
       "paths": ["services/checkout/**"]
     }
   ],
   "pipelines": [
     {
       "id": "github-checkout-prod",
-      "url": "https://github.com/acme/shop/actions/runs"
+      "url": "https://git.example.org/acme/shop/actions/runs"
     }
   ]
 }
@@ -193,7 +173,7 @@ Send one JSON object per request, up to 64 KiB. `application/json` accepts the t
 
 ### Native JSON
 
-The first example uses this format. Omit unused fields. Unknown native keys, duplicate keys, blank strings, leading or trailing whitespace and control characters are rejected.
+The helper writes this format. Omit unused fields. Unknown native keys, duplicate keys, blank strings, leading or trailing whitespace and control characters are rejected.
 
 | Field | Requirement |
 | --- | --- |
@@ -270,8 +250,8 @@ For a structured CloudEvent wrapper, put this entire object in `data`. Match the
 
 In **Alert Center**, choose **Investigate** beside the alert name. For a group, choose the matching record by instance, time and ID. The investigation opens 15 minutes on either side of that record’s alert time. A record without a usable alert time remains available under details.
 
-1. Check the service, namespace, environment, time zone and alert time. For a unique match the summary shows the last successful deployment at or before the alert. If several deployments match, use **View service changes** and select the right one.
-2. When a version stands out, check the failed request count and total. **Other requests** means the remaining requests in the same service scope and time window. A rollback can put a healthy version back in service while the window still contains failures from a different version.
+1. Check the service, namespace, environment and **Triggered at** time. The summary selects the latest success at or before that time only if its timestamp is unique. Choose **Find suspect commit** to open its version-filtered error issues directly when logs corroborate the revision. If the link is missing, choose **View service changes**, select the deployment and check its logs.
+2. Compare failed and total requests. **Other requests** covers the rest of the same service and window. If the alert fired after a rollback, the release at trigger time may differ from the version with elevated errors.
 3. Choose **Open trace for failed request** when available. Check the failed span's version, repository and commit against the deployment. The span can link to a commit when the same version and revision pair is confirmed by trace observations and the repository is trusted. Choose **Back to releases & changes** to continue with the same window.
 4. Check the linked monitor's last collection at or before the alert and compare the metrics, traces and logs. A check measures the service's availability. Use the telemetry and the delivery record to identify the running code. If you switch to a different deployment, choose **Back to deployment at alert time** to restore the original selection.
 
@@ -290,9 +270,17 @@ Choose **Compare versions**, then select a **Baseline version** and a **Comparis
 
 The comparison prefers the previous successful deployment of a different version as the baseline when both versions have trace data. Otherwise, check the two selectors before interpreting the results. You can inspect both commits individually when the corresponding revisions are unambiguous and trusted.
 
-**View Git diff** additionally requires one unambiguous full SHA per version, different SHAs in the same confirmed repository and an untruncated result. The link compares the two deployed revisions directly (`baseline..comparison`). To check a rollback, select the version in use just before the rollback as the baseline and the restored version as the comparison. You can compare version performance even without a Git link.
+**View Git diff** is available for GitHub and GitLab when the result is complete and each version resolves to one distinct full SHA in the same confirmed repository. The direction is baseline → comparison (`baseline..comparison`). For a rollback, compare the failing deployment to the restored deployment. On any host, use `git diff BEFORE_SHA AFTER_SHA` locally with the full SHAs in that order.
 
 If metrics are missing from `signals`, check that the metric series retains `service_version` and the matching service, namespace and environment labels. For revision evidence, the same sample must also retain `vcs_repository_url_full` and `vcs_ref_head_revision` or `git_commit_sha`.
+
+### Verify a rollback
+
+In **Releases & changes**, select the successful rollback or the success immediately before it. **Rollback verification** needs consecutive, unambiguous delivery records for the same service identity and a complete window. The restored event must report `rollback: true`.
+
+- Compare **failed / total service requests** for **Baseline** (the preceding success, if available), **Before rollback** and **After rollback**. Each interval stays inside the selected window, starting 1 ms after its deployment and ending 1 ms before the next success or at the window end. The millisecond of each cutover is excluded from both intervals.
+- Counts come from observed SERVER spans. Each interval needs one trace-observed version and repository/SHA pair matching the deployment. No requests, mixed versions or commits, missing evidence and a window too short to measure cannot establish recovery. Expand the window and recheck traffic.
+- **Rollback digest matches baseline** means the baseline and rollback events report the same version, repository, SHA and `sha256:` digest with 64 lowercase hexadecimal digits. Verify the actual artifact in CD. In **Alert investigation**, check **Resolved at** separately. **Time to resolve** runs from the alert trigger to its recorded resolution, independently of the rollback.
 
 ## Investigate errors in one version
 
@@ -302,9 +290,9 @@ You can also open **Related evidence → Logs → Error issues**. Check the **Re
 
 **Suspect commit** in the issue details uses the first retained occurrence of the issue, which may predate the selection. To enable line attribution, an administrator must separately provide Git and a trusted, complete local repository of the original application on the HertzBeat server. Confirming a web link does not clone, update or authorize a local repository.
 
-Open the file at the deployed revision and check the stack frame against the candidate commit that last changed that line. When **View Git diff** appears beside the candidate, check both version labels. The link compares the previous distinct successful version with the selected deployment. If both already contain the change, check the inputs, configuration and dependencies.
+Choose **View error sample** to inspect the original error. Open the stack line at the deployed SHA. The candidate SHA identifies the last edit to that line. **View Git diff** compares the previous distinct successful version to the selected one. Check the labels because the candidate can predate both.
 
-Code links require a confirmed repository, a unique revision corroborated by logs for the selected release, and the same first occurrence in the filtered results. If an earlier occurrence falls outside the filter, inspect that original sample separately.
+For code links, the repository must be confirmed and the selected release must have one revision corroborated by logs. The first filtered occurrence must match the retained occurrence to the nanosecond, within the window and at or after the deployment. Otherwise inspect the original sample separately.
 
 Run `git --no-lazy-fetch --version` as the HertzBeat service user to check that its Git installation supports local-only history lookup.
 
@@ -319,14 +307,37 @@ hertzbeat:
           source: external
           namespace: shop
           service: checkout
+          environment: prod
+          repository-url: https://git.example.org/acme/shop
           path: /srv/git/shop
           runtime-root: /app
           source-directory: services/checkout
 ```
 
-- Map each workspace, source, namespace and service to one repository. Use an absolute path readable by the server. Maintain its history separately. The deployed revision must be available and reachable from `HEAD`. Shallow clones are unsupported.
+- Use one matching binding per workspace, log source, namespace, service and environment. A configured `environment` must match exactly. Omitting it allows line lookup across environments, which can overlap a specific binding. For deployment comparison, missing matches only missing.
+- Use an absolute path to a read-only, complete local repository. Maintain its history separately. The deployed commit must be reachable from `HEAD`. Set `repository-url` to its trusted HTTPS root for deployment comparison.
 - For Python or unminified JavaScript, `/app/pay.py` in a stack trace maps to `services/checkout/pay.py` in this example. For Java, set `source-directory` to the package root, such as `services/checkout/src/main/java`.
-- Preserve a unique `log.record.uid`, the release, an unambiguous full lowercase deployment SHA on the log resource, and a stack with a file and line, for example in `exception.stacktrace`. The candidate is the most recent eligible change to a stack line within 90 days before the first error. Verify it against the original error before drawing conclusions.
+- Keep a unique `log.record.uid`, `service.version`, full lowercase deployment SHA and a stack with file and line (for example `exception.stacktrace`). The original log must resolve uniquely at the recorded nanosecond. The candidate is the most recent eligible edit to a stack line in the 90 days before that error.
+
+### Check the failing line against the previous deployment
+
+For `external` logs, HertzBeat takes the two most recent successful delivery events at or before the first error's millisecond in the same workspace, service, namespace and environment. Neither may be a rollback or tied with another success at its millisecond. The latest version and SHA must match the log. Both events, `repository-url` and the log's `vcs.repository.url.full` must identify the same normalized repository.
+
+Use full SHAs. The deployed commit must descend from the baseline and include the candidate in its history. Both trees need a regular file at the same path. The page checks that the selected event was the latest success at the first error and verifies both events’ sources, IDs and revisions. Use **Copy git diff command** to get `git diff BASELINE_SHA DEPLOYED_SHA` for local review.
+
+| Result | What it establishes |
+| --- | --- |
+| `existing` | The baseline history contains the candidate commit. Its line may have changed again. |
+| `changed` | The candidate is absent from baseline history and the deployed stack line falls within the diff. |
+| `unchanged` | The candidate is absent from baseline history but the deployed line falls outside the diff. |
+
+A candidate can appear without a comparison. Missing evidence leaves the cause open. Test the failing input before attributing the incident.
+
+### Reproduce a free shipping failure
+
+1. In an isolated build, try `Quote.calculate("ZONE2", 500)` and `Quote.calculate("LOCAL", 500)`. For 500 g, the baseline returns 455 cents and zero respectively. A patch adds `(listCents - payableCents) * 100 / listCents`. The ordinary case still passes. A later, unrelated commit becomes the deployed revision.
+2. Replay both inputs against the patch and the release. Only `LOCAL` throws `ArithmeticException` at `Quote.java:10` because the list price is zero. Reverse only the percentage patch in a test build of the release, keeping the later change. Both inputs now succeed.
+3. Restore the pinned baseline artifact by digest through CD. Replay both requests and check the reported digest, running SHA, segmented request counts and original alert resolution.
 
 ## Troubleshooting
 
@@ -338,4 +349,4 @@ hertzbeat:
 | No record or wrong environment | Check the workspace, milliseconds, time zone and all identity dimensions. Use the exact GET above. For an incomplete alert identity, use `resolve=true` with `serviceName`, then query the chosen candidate without `resolve`. |
 | `ambiguous` or `unbound` | No release was selected. Pick the matching deployment or repair duplicate registrations, assignments and bindings. For a registered service use `entityId` with only known OTel hints. For a monitor use `monitorId` alone with a single active service binding and consistent labels and annotations. |
 | Runtime observations unavailable | `telemetry: unavailable` can coexist with deployment history or partial evidence. Check GreptimeDB and the exporter. Check traffic, sampling and resource attributes when the query succeeds with no versions. |
-| Missing link or version diff | Verify the entity, confirmed URL, pipeline ID and full SHA. For a Git diff, choose two trace-observed versions with complete results and a single unambiguous, distinct revision each in the same confirmed repository. |
+| Missing link or version diff | Check the entity, confirmed host, pipeline ID, path and full SHA. GitHub and GitLab can link to a direct comparison. For Gitea or another Git host, compare locally. |

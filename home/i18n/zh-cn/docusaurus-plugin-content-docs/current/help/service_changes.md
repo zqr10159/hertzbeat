@@ -27,7 +27,7 @@ keywords: [HertzBeat, 服务发布, 变更, CI/CD, OpenTelemetry, CloudEvents, C
 
 ```shell
 export OTEL_SERVICE_NAME=checkout
-export OTEL_RESOURCE_ATTRIBUTES='service.namespace=shop,deployment.environment.name=prod,service.version=1.8.4,vcs.repository.url.full=https://github.com/acme/shop,vcs.ref.head.revision=0123456789abcdef0123456789abcdef01234567'
+export OTEL_RESOURCE_ATTRIBUTES='service.namespace=shop,deployment.environment.name=prod,service.version=1.8.4,vcs.repository.url.full=https://git.example.org/acme/shop,vcs.ref.head.revision=0123456789abcdef0123456789abcdef01234567'
 ```
 
 | OTel 资源属性 | 发布事件字段 | 用途 |
@@ -45,55 +45,28 @@ export OTEL_RESOURCE_ATTRIBUTES='service.namespace=shop,deployment.environment.n
 
 ## 上报一条发布并验证重投
 
-将以下内容保存为 `event.json`。示例时间固定为 **2026 年 12 月 25 日 01:00 UTC**，URL 和编号均为示例值。请在测试工作区验证，接入真实流水线时改用实际部署时间、提交和版本。
-
-```json
-{
-  "eventId": "checkout-prod-87-1-SUCCESS",
-  "source": "/github/acme/shop",
-  "time": 1798160400000,
-  "serviceName": "checkout",
-  "serviceNamespace": "shop",
-  "environment": "prod",
-  "version": "1.8.4",
-  "status": "SUCCESS",
-  "rollback": false,
-  "repositoryUrl": "https://github.com/acme/shop",
-  "commitSha": "0123456789abcdef0123456789abcdef01234567",
-  "pullRequest": "42",
-  "pipelineId": "github-checkout-prod",
-  "runUrl": "https://github.com/acme/shop/actions/runs/87",
-  "jobUrl": "https://github.com/acme/shop/actions/runs/87/job/197",
-  "artifact": "registry.example.com/shop/checkout:1.8.4"
-}
-```
-
-将下方脚本保存为 `ci/send-hertzbeat.sh`，运行环境需要 Bash、curl 和 jq。脚本从 `HERTZBEAT_TOKEN` 读取 Bearer 令牌，通过 `POST /api/delivery/events` 发送一个文件。基础地址来自可信配置，接口不接受查询参数。
+在测试工作区使用[通用 CI 脚本](./service_changes_ci.md)，每次部署使用新的私有工作目录。已登记服务可从 **管理关联 → 上报交付事件** 复制预填服务身份的示例。下文按 **2026 年 12 月 25 日 01:00 UTC** 回查。实际接入时请使用真实部署时间、版本和完整提交 SHA。应用未设置命名空间或环境时，用 `unset` 取消对应变量。
 
 ```bash
-#!/usr/bin/env bash
-set +x
-set -euo pipefail
-: "${HERTZBEAT_URL:?}" "${HERTZBEAT_TOKEN:?}" "${1:?event file required}"
-printf 'Authorization: Bearer %s\n' "$HERTZBEAT_TOKEN" |
-  curl --disable --proto '=https' --fail --silent --show-error \
-    --connect-timeout 5 --max-time 20 --retry 3 \
-    --header @- --header 'Content-Type: application/json' \
-    --data-binary "@$1" "${HERTZBEAT_URL%/}/api/delivery/events" |
-  jq -e '.data | select((.eventId | type) == "string" and (.duplicate | type) == "boolean")'
+set -eu
+export HB_SERVICE_NAME=checkout HB_SERVICE_NAMESPACE=shop HB_ENVIRONMENT=prod
+export HB_SOURCE=/github/acme/shop HB_PIPELINE_ID=github-checkout-prod
+export HB_ATTEMPT=87-1 HB_STATUS=SUCCESS HB_TIME_MS=1798160400000
+export HB_VERSION=1.8.4 HB_COMMIT_SHA=0123456789abcdef0123456789abcdef01234567
+export HB_REPOSITORY_URL=https://git.example.org/acme/shop HB_PULL_REQUEST=42
+export HB_RUN_URL="$HB_REPOSITORY_URL/actions/runs/87"
+export HB_JOB_URL="$HB_RUN_URL/job/197"
+bash script/ci/hertzbeat-delivery.sh prepare delivery.json
 ```
 
-由密钥管理系统注入 `HERTZBEAT_TOKEN`，替换示例主机后连续发送两次相同文件。
+先归档文件，再在受保护的发送步骤中将 `HERTZBEAT_URL` 固定为可信 HTTPS 源站，由密钥管理系统注入 `HERTZBEAT_TOKEN`。连续两次向 `POST /api/delivery/events` 发送同一文件，验证重投。
 
 ```bash
-export HERTZBEAT_URL=https://hb.example.com
-bash ci/send-hertzbeat.sh event.json
-bash ci/send-hertzbeat.sh event.json
+bash script/ci/hertzbeat-delivery.sh send delivery.json
+bash script/ci/hertzbeat-delivery.sh send delivery.json
 ```
 
-两次请求都应返回 HTTP 200。脚本输出响应中的 `data` 对象。首次写入时，`eventId` 与文件一致，`duplicate` 为 `false`。原样重投返回 `duplicate: true`，只保留一条记录。
-
-**重试时复用首次发送的文件。** 工作区、`source` 和 `eventId` 共同标识一条事件。同一标识下的规范化数据发生变化，即使只修改 `time` 或 `status`，也会返回 HTTP 409。不同服务、环境、部署尝试和状态变化要用不同 ID。回滚时使用新 ID，填写恢复到的版本，并设置 `rollback: true`。
+脚本会核对收据中的事件 ID。首次写入输出 `duplicate=false`，原样重投输出 `duplicate=true`，只保留一条记录。同一工作区、`source` 和 `eventId` 下改动数据会返回 HTTP 409。**重投时复用原文件。** 实际回滚时请使用新的尝试编号，填写恢复的版本并设置 `HB_ROLLBACK=true`。
 
 ### 回查发布记录
 
@@ -122,13 +95,20 @@ printf 'Authorization: Bearer %s\n' "${HERTZBEAT_READ_TOKEN:?}" |
 ## 关联代码仓库和流水线
 
 1. 核对命名空间和环境。若看不到 **管理关联**，可通过 **更改档案关联 → 指定服务档案** 选择已有服务。手工指定的关系对该逻辑服务的所有环境生效。若新服务已有遥测，请打开 **服务概览 → 登记观测到的服务**，核对部署并确认登记，再回到 **发布与变更**。
-2. 打开 **管理关联**，核对实体 ID、关联监控和最近交付事件。在 **添加仓库** 中选择 GitHub 或 GitLab，填写仓库根目录的 HTTPS 地址。单仓多服务时，每行填写一个相对路径或 glob 模式，例如 `services/checkout/**`。留空表示整个仓库。
-3. 在 **添加流水线** 中填写流水线 ID `github-checkout-prod` 和可信基础 URL `https://github.com/acme/shop/actions/runs`。保存后重新查看发布，检查仓库、提交、拉取请求和流水线运行链接。
+2. 选中发布，打开 **管理关联**，核对实体和关联监控。选择 **审核仓库** 或 **添加仓库**，核实 HTTPS 根地址。按代码托管平台选择类型，与 CI 系统无关。示例中为 `https://git.example.org/acme/shop` 选择 GitHub。单仓多服务时，每行填写一个相对路径或 glob 模式，例如 `services/checkout/**`。留空表示整个仓库。
+3. 选择 **审核流水线** 或 **添加流水线**，为 `github-checkout-prod` 确认尽量窄的基础地址 `https://git.example.org/acme/shop/actions/runs`。保存后回到所选发布核对链接。
 
-只确认自己控制或已核实的地址。关联对**该实体的所有部署**生效。不同流水线使用不同 ID，基础 URL 尽量收窄到能覆盖本流水线运行记录的路径。目录里的仓库建议和流水线指纹需要审核并保存。上报事件或导入目录定义不能自动授予链接信任。移除关联后，历史记录仍然保留。
+所选发布或目录中的建议都需要人工确认。保存前请核实主机、项目和路径。关联对**该实体的所有部署**生效，移除关联后仍保留历史记录。
 
-- **仓库链接**要求事件中的仓库与已确认仓库匹配。GitHub 使用 `组织或用户/仓库`，GitLab 支持子组，两者都支持企业自建域名。完整的 40 位或 64 位 SHA 才能生成提交链接。`pullRequest` 用于打开 GitHub PR 或 GitLab MR。
-- **流水线链接**要求 `pipelineId` 完全匹配。`runUrl`、`jobUrl` 和 `deploymentUrl` 分别校验，必须等于可信基础 URL，或位于其下一级及更深路径。以上示例不会信任 `/actions/runs-other`。
+| Git 平台（`provider`） | 匹配已确认仓库后可打开的链接 |
+| --- | --- |
+| GitHub（`github`） | 仓库、提交、PR、文件行和 Git 差异。路径使用 `组织或用户/仓库`。 |
+| GitLab（`gitlab`） | 仓库、提交、MR、文件行和 Git 差异。支持多级子组。 |
+| Gitea（`gitea`） | 仓库、提交、PR 和文件行。请在本地比较两次提交。 |
+| 其他 Git 平台（`git`） | 仅打开仓库主页。可复制完整 SHA 和文件位置自行查询。 |
+
+- **源码链接**中的提交和文件行需要 40 或 64 位完整 SHA。文件行定位到部署提交。用 `pullRequest` 填写项目内的 PR 或 MR 编号。
+- **流水线链接**要求 `pipelineId` 完全匹配。`runUrl`、`jobUrl` 和 `deploymentUrl` 分别按同一个基础地址校验，只信任该地址本身或以它加 `/` 开头的子路径。示例中的 `/actions/runs-other` 和其他主机均不受信任。
 - **URL 格式**也适用于尚未确认的事件字段。使用最长 2,048 个字符的绝对 HTTPS 地址，不带凭据、查询串、片段、百分号编码、空路径段、`.` 或 `..`。流水线路径段可用英文字母、数字和 `._-~`。建议使用去掉末尾斜杠和 `.git` 的仓库地址。HertzBeat 在本地拼接链接，不会拉取源代码或验证远程提交是否存在。
 
 ### 通过 API 管理关联
@@ -140,14 +120,14 @@ printf 'Authorization: Bearer %s\n' "${HERTZBEAT_READ_TOKEN:?}" |
   "locations": [
     {
       "provider": "github",
-      "repositoryUrl": "https://github.com/acme/shop",
+      "repositoryUrl": "https://git.example.org/acme/shop",
       "paths": ["services/checkout/**"]
     }
   ],
   "pipelines": [
     {
       "id": "github-checkout-prod",
-      "url": "https://github.com/acme/shop/actions/runs"
+      "url": "https://git.example.org/acme/shop/actions/runs"
     }
   ]
 }
@@ -193,7 +173,7 @@ printf 'Authorization: Bearer %s\n' "${HERTZBEAT_TOKEN:?}" |
 
 ### 原生 JSON
 
-开头的示例使用原生格式。未使用的可选字段直接省略。未知的原生字段、重复键、空白字符串、首尾空白和控制字符都会被拒绝。
+通用脚本生成原生 JSON。未使用的可选字段直接省略。未知的原生字段、重复键、空白字符串、首尾空白和控制字符都会被拒绝。
 
 | 字段 | 要求 |
 | --- | --- |
@@ -270,8 +250,8 @@ printf 'Authorization: Bearer %s\n' "${HERTZBEAT_TOKEN:?}" |
 
 在 **告警中心** 点击告警名称旁的 **调查**。如果聚合了多条告警，按实例、时间和编号选择具体记录。调查页默认查看该条告警前后各 15 分钟。缺少有效时间的记录仍可展开查看详情。
 
-1. 核对服务、命名空间、环境、时区和告警时刻。唯一匹配时，摘要显示截至告警时最近的成功发布。如果有多个候选，点击 **查看服务变更**，选择对应的部署。
-2. 如果某版本出现异常，先看失败请求数和总请求数。**其他请求** 指同一服务范围、同一时间窗内除该版本以外的请求。回滚后，当前版本可能已经恢复，但窗口内仍保留其他版本的失败请求。
+1. 核对服务、命名空间、环境和 **触发时间**。若最近一次成功发布的时间无并列，摘要会定位到触发时或之前的这次发布。有日志佐证运行提交时，点击 **排查可疑提交**，直达按该版本筛选的错误问题。没有此入口时，点击 **查看服务变更**，选择发布并检查日志。
+2. 对照错误请求数和总请求数。**其他请求** 指同一服务、同一窗口内其余请求。若告警在回滚后才触发，触发时的发布与错误率升高的版本可能不同。
 3. 有失败样本时，点击 **打开失败链路**，核对出错 Span 的版本、仓库和提交。链路观测在同一版本下确认了仓库与提交的配对，且仓库已受信任时，可直接打开提交。点击 **返回发布与变更**，继续查看原时间窗。
 4. 查看关联监控截至告警时的最近采集结果，结合指标、链路和日志判断影响。主动监控能验证服务可用性，具体运行的代码还需用遥测和发布记录核对。切换到其他发布后，点击 **返回告警时的发布** 可恢复原选择。
 
@@ -290,9 +270,17 @@ printf 'Authorization: Bearer %s\n' "${HERTZBEAT_TOKEN:?}" |
 
 如果两个版本都有链路数据，页面优先使用上一次不同版本的成功发布作为基准。否则请先核对两个版本选择框，再解读差异。仓库已确认且提交唯一时，可分别查看两端的提交。
 
-**查看 Git 差异** 还要求结果未截断，两个版本在同一已确认仓库中各自对应唯一的完整 SHA，且两个 SHA 不同。链接直接比较两次部署的代码（`基准提交..对比提交`）。排查回滚时，将回滚前的版本设为基准，将恢复的版本设为对比，即可查看撤销了哪些修改。即使没有 Git 链接，也可以比较符合条件的版本表现。
+**查看 Git 差异** 适用于 GitHub 和 GitLab。结果需完整，两个版本在同一已确认仓库中各自对应唯一且不同的完整 SHA。方向为基准 → 对比（`基准提交..对比提交`）。检查回滚时从故障版本指向恢复版本。任意平台都可在本地按此前后顺序代入完整 SHA，运行 `git diff BEFORE_SHA AFTER_SHA`。
 
 若 `signals` 中没有指标，请检查时序是否保留 `service_version` 和匹配的服务名、命名空间、环境标签。需要提交证据时，同一个样本还应保留 `vcs_repository_url_full` 和 `vcs_ref_head_revision` 或 `git_commit_sha`。
+
+### 核对回滚
+
+在 **发布与变更** 中选中成功回滚或紧邻它的前一次成功发布。**回滚核对** 需要同一服务身份下连续、无歧义的成功交付记录，且窗口结果未截断。恢复版本的事件须上报 `rollback: true`。
+
+- 对照 **基准发布**（若能确定，再往前一次成功发布）、**回滚前** 和 **回滚后** 各段的 **服务错误请求数 / 总请求数**。各段限于所选窗口，从本次发布后 1 毫秒到下次成功发布前 1 毫秒，或截至窗口末尾。切换所在毫秒不计入任一段。
+- 统计来自观测到的 SERVER Span。每段链路中的版本和仓库 / SHA 组合须各自唯一且与发布一致。未观测到请求、多个版本或提交混跑、证据缺失、窗口过短时，都无法据此确认恢复。请扩大窗口并核实流量。
+- **回滚制品摘要与基准一致** 仅表示两条事件上报的版本、仓库、提交和摘要一致。摘要格式为 `sha256:` 加 64 位小写十六进制字符。请到 CD 系统核实实际制品，并在 **告警调查** 单独查看 **恢复时间**。**触发至恢复** 按告警触发时间和记录的恢复时间计算，与回滚时刻相互独立。
 
 ## 按版本排查错误
 
@@ -302,9 +290,9 @@ printf 'Authorization: Bearer %s\n' "${HERTZBEAT_TOKEN:?}" |
 
 问题详情里的 **疑似引入提交** 依据该问题首次留存的错误，时间可能早于当前选择。要定位源码行，管理员还需在 HertzBeat 服务器上单独提供 Git 和原应用项目可信、完整的本地仓库。确认网页链接不会克隆、更新或授权访问本地仓库。
 
-请在发布提交中打开堆栈指向的文件和行号，核对最后修改这行代码的候选提交。如果候选提交旁有 **查看 Git 差异**，请先核对两端版本号。链接会对比上一个成功发布的不同版本与当前所选版本。如果两版都已包含这次修改，请继续排查输入、配置和依赖的变化。
+点击 **查看错误样本** 核对原始错误。在部署 SHA 上打开堆栈指向的文件行，候选 SHA 指向最后修改这行的提交。**查看 Git 差异** 对比上一不同版本的成功发布与所选版本。请看清两端版本，候选提交可能早于两者。
 
-生成源码链接需要已确认的仓库、由对应版本的日志佐证的唯一提交，且筛选后的首次错误与归因样本一致。如果更早的错误在筛选范围外，请单独查看首条样本。
+源码链接要求仓库已确认，所选发布对应唯一且有日志佐证的提交。筛选后的首条错误须与首次留存样本的纳秒时间一致，且在窗口内、不早于所选发布。否则请单独回查原始样本。
 
 使用 HertzBeat 服务账号运行 `git --no-lazy-fetch --version`，检查该账号使用的 Git 是否支持仅查询本地历史。
 
@@ -319,14 +307,37 @@ hertzbeat:
           source: external
           namespace: shop
           service: checkout
+          environment: prod
+          repository-url: https://git.example.org/acme/shop
           path: /srv/git/shop
           runtime-root: /app
           source-directory: services/checkout
 ```
 
-- 每组工作区、来源类型、命名空间和服务只映射一个仓库。使用服务端可读的绝对路径，单独维护仓库历史。部署提交必须在本地存在且能从 `HEAD` 追溯到，不支持浅克隆。
+- 每组工作区、日志来源、命名空间、服务和环境只能命中一条映射。配置 `environment` 时须精确匹配。省略它可跨环境查找候选行，注意避免与指定环境的映射重叠。比较两次部署时，缺失的环境只匹配同样缺失的环境。
+- 用绝对路径指向只读、完整的本地仓库，单独维护历史。部署提交必须能从 `HEAD` 追溯到。要比较两次部署，请将 `repository-url` 设为该仓库受信任的 HTTPS 根地址。
 - 对 Python 或未压缩的 JavaScript，示例会把堆栈里的 `/app/pay.py` 映射到仓库中的 `services/checkout/pay.py`。对于 Java，将 `source-directory` 设为包根目录，例如 `services/checkout/src/main/java`。
-- 保留唯一的 `log.record.uid`、日志资源上的发布版本和无歧义的完整小写部署 SHA，以及带文件和行号的堆栈，例如 `exception.stacktrace`。系统在首次错误前 90 天内寻找最近修改堆栈行的候选提交。请结合原始错误核实原因。
+- 保留唯一的 `log.record.uid`、`service.version`、完整小写部署 SHA 和带文件行号的堆栈（如 `exception.stacktrace`）。须能按记录的纳秒时间唯一回查原始日志。候选提交取该错误发生前 90 天内最近修改堆栈行且符合条件的提交。
+
+### 对照前一次部署核实报错行
+
+对于 `external` 日志，HertzBeat 在同一工作区、服务、命名空间和环境中，取截至首条错误所在毫秒最近两次成功交付。两次均不能是回滚，各自所在毫秒也不能有其他成功记录。最近一次的版本和 SHA 须与日志一致。两条事件、`repository-url` 和日志中的 `vcs.repository.url.full` 经规范化后须指向同一仓库。
+
+使用完整 SHA。基准提交须为部署提交的严格祖先，部署历史须包含候选提交，且两端同一路径都须是普通文件。所选发布须为首条错误发生时最近的成功记录。页面会核对两条事件各自的来源、ID 和提交。点击 **复制 git diff 命令**，在本地执行 `git diff BASELINE_SHA DEPLOYED_SHA`，从基准提交对比到部署提交。
+
+| 结果 | 含义 |
+| --- | --- |
+| `existing` | 基准历史已包含候选提交，无法由此判断该行在基准版本中是否仍保留。 |
+| `changed` | 基准历史未包含候选提交，部署版本的报错行落在两端差异内。 |
+| `unchanged` | 基准历史未包含候选提交，但部署版本的报错行未落在两端差异内。 |
+
+有候选提交也可能没有比较结果。证据不足时保留疑问，先用出错的输入复现，再判断原因。
+
+### 复现免运费报价失败
+
+1. 在隔离环境中调用 `Quote.calculate("ZONE2", 500)` 和 `Quote.calculate("LOCAL", 500)`，查询 500 克运费。基准版本分别返回 455 分和 0 分。一个补丁新增优惠百分比计算 `(listCents - payableCents) * 100 / listCents`，普通用例仍通过。发布 SHA 对应之后一次无关的提交。
+2. 在候选提交和发布版本上重放这两组请求。只有 `LOCAL` 因原价为零在 `Quote.java:10` 抛出 `ArithmeticException`。基于发布版本做隔离测试，只撤销百分比补丁，保留后续改动，两组请求均成功。
+3. 通过 CD 按摘要回滚到固定的基准制品。重放两组请求，核对上报摘要、运行 SHA、分段请求数和原告警恢复时间。
 
 ## 排障
 
@@ -338,4 +349,4 @@ hertzbeat:
 | 查不到记录或环境不对 | 检查工作区、毫秒单位、时区和各项身份字段。用上面的 GET 精确回查。告警信息不全时，可用 `serviceName` 和 `resolve=true` 查找候选，再去掉 `resolve` 按选定身份查询。 |
 | `ambiguous` 或 `unbound` | 暂未选中发布。选择对应部署，或排查重复登记、手工关联和监控绑定。已登记服务用 `entityId`，只附加已核实的 OTel 字段。按监控查时单独使用 `monitorId`，确保只有一个有效服务绑定，且标签与注解一致。 |
 | 运行时观测暂不可用 | `telemetry: unavailable` 时仍可能有交付历史或部分观测。检查 GreptimeDB 和导出器。查询成功但没有观测版本时，检查流量、采样和资源属性。 |
-| 链接或版本差异不可用 | 检查实体归属、已确认地址、流水线 ID 和完整 SHA。查看 Git 差异时，选择两个有链路数据的版本，确保结果完整，且两个版本在同一已确认仓库中各有唯一、彼此不同的提交。 |
+| 链接或版本差异不可用 | 核对实体、已确认平台、流水线 ID、路径和完整 SHA。GitHub 和 GitLab 支持直接打开版本差异。Gitea 或其他 Git 平台请在本地比较。 |
