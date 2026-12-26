@@ -49,10 +49,10 @@ type Props = {
   close: () => void;
 };
 
-export function LogIssueMembers({ issue, request, filters, query, sourceFor, inspectCommit = false, close }: Props) {
+export function LogIssueMembers({ issue, request, filters, query, sourceFor, inspectCommit, close }: Props) {
   const { t } = useTranslation();
   const [page, setPage] = useState(0);
-  const [inspect, setInspect] = useState(inspectCommit);
+  const [inspect, setInspect] = useState(inspectCommit === true);
   const suspect = useLogIssueSuspect(issue.id, request, inspect);
   const read = useLogIssueMembers(request, filters, page, issue.id);
   const data = read.isFetching || read.isError ? undefined : read.data;
