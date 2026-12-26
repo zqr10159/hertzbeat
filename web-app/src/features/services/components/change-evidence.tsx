@@ -63,10 +63,10 @@ export function ChangeEvidence(props: Props) {
   const { data, query, insights, inspectCommit } = props;
   const target = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (!inspectCommit) return;
+    if (!inspectCommit && !query.insightSource) return;
     target.current?.focus({ preventScroll: true });
     target.current?.scrollIntoView?.({ block: 'start' });
-  }, [inspectCommit]);
+  }, [inspectCommit, query.insightSource]);
   const [source, select] = useState<Source>(() => {
     if (inspectCommit || query.insightSource === 'logs') return 'logs';
     if (query.insightSource === 'infrastructure') return 'metrics';
@@ -112,7 +112,7 @@ export function ChangeEvidence(props: Props) {
 
 function SignalEvidence(props: Props & { source: Exclude<Source, 'monitors'> }) {
   const tools = <SignalTools {...props} />;
-  const first = props.source === 'logs' && props.inspectCommit;
+  const first = props.source === 'metrics' || (props.source === 'logs' && props.inspectCommit);
   return (
     <>
       {first && tools}

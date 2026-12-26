@@ -30,6 +30,10 @@
   container-type: inline-size;
 }
 
+.links:not([hidden]) {
+  display: contents;
+}
+
 .section {
   gap: var(--hb-space-2);
 }

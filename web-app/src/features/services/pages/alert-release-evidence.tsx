@@ -27,7 +27,7 @@ import { usePhaseEvidence } from '../controller/use-rollback-evidence';
 import { rollbackPair, type Phase } from '../model/rollback-evidence';
 import { useTraceInsights } from '../controller/use-service-insights';
 import { serviceProviderScope } from '../model/service-provider-scope';
-import { releases, selectRelease, serviceTraffic } from '../model/service-changes';
+import { releases, selectRelease, serviceTraffic, type ChangeContext, type Release } from '../model/service-changes';
 import { releaseSource, versionFindings, selectionMessage, windowFailure } from '../model/release-investigation';
 import { AlertReleaseSummary } from '../components/alert-release-summary';
 
@@ -49,6 +49,7 @@ export function AlertReleaseEvidence({ query, origin, errorVersion }: Props) {
     );
   const rows = releases(data);
   const selected = selectRelease(rows, query.anchor ?? data.end, undefined, data.truncated);
+  const source = releaseSource(data, rows, selected);
   return (
     <ResolvedRelease
       query={deployment}
@@ -56,9 +57,10 @@ export function AlertReleaseEvidence({ query, origin, errorVersion }: Props) {
       errorVersion={errorVersion}
       traffic={serviceTraffic(data)}
       selected={selected}
+      metrics={source.kind === 'ambiguous' ? undefined : metricTarget({ query: deployment, origin }, selected, data)}
       after={rollbackPair(data, rows, selected)?.after}
       reason={selectionMessage(rows, query.anchor)}
-      source={releaseSource(data, rows, selected)}
+      source={source}
       entityId={data.entityId ?? undefined}
       workspace={workspace}
     />
@@ -71,6 +73,7 @@ function ResolvedRelease({
   errorVersion,
   traffic,
   selected,
+  metrics,
   source,
   after,
   reason,
@@ -78,6 +81,7 @@ function ResolvedRelease({
   workspace
 }: Props & {
   traffic: ReturnType<typeof serviceTraffic>;
+  metrics: ReturnType<typeof metricTarget>;
   selected: ReturnType<typeof selectRelease>;
   reason: string;
   source: ReturnType<typeof releaseSource>;
@@ -94,7 +98,7 @@ function ResolvedRelease({
   const other = finding?.kind === 'ERROR_RATE' ? undefined : windowFailure(findings, selected);
   return (
     <AlertReleaseSummary
-      {...{ query, selected, source }}
+      {...{ query, selected, source, metrics }}
       after={after && { ...after, evidence }}
       settings={settings.data}
       reason={reason}
@@ -119,6 +123,13 @@ function useReleaseSettings(
   return { isFetching: read.isFetching, data: linkable && !read.isError && !read.isFetching ? read.data : undefined };
 }
 
+function metricTarget(scope: Props, selected: Release | undefined, data: ChangeContext) {
+  if (!selected?.event || data.truncated || data.telemetry !== 'ready') return;
+  const observed = data.versions.find(item => item.version === selected.version);
+  if (!observed?.signals.includes('metrics') || observed.lastSeen < selected.time) return;
+  return releaseTarget(scope, selected, { insightSource: 'infrastructure' });
+}
+
 function inspectionTarget(
   { query, origin, errorVersion }: Props,
   selected: ReturnType<typeof selectRelease>,
@@ -130,7 +141,15 @@ function inspectionTarget(
     (errorVersion && errorVersion === selected.version) ||
     (finding?.kind === 'ERROR_RATE' && finding.cohort.errors > 0);
   if (!hasError) return;
-  const to = buildServicesPath({ ...query, deploymentEvent: selected.key, inspect: 'commit' });
+  return releaseTarget({ query, origin }, selected, { inspect: 'commit' });
+}
+
+function releaseTarget(
+  { query, origin }: Props,
+  selected: Release,
+  target: Pick<ServicesQuery, 'inspect' | 'insightSource'>
+) {
+  const to = buildServicesPath({ ...query, deploymentEvent: selected.key, ...target });
   return { to, state: serviceEntryState(to, origin.state ?? {}, origin.owner) };
 }
 

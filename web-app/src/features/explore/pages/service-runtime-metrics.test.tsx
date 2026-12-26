@@ -24,11 +24,47 @@ import { ServiceRuntimeMetrics } from './service-runtime-metrics';
 
 const metric = 'jvm_memory_used_bytes';
 vi.mock('../controller/use-runtime-metric-series', () => ({
-  useRuntimeMetricInventory: () => ({ data: { items: [{ metricName: metric }] } }),
+  useRuntimeMetricInventory: () => ({
+    data: {
+      items: [
+        { metricName: 'otel_sdk_log_created_total' },
+        { metricName: metric },
+        { metricName: 'jvm_gc_duration_seconds' },
+        { metricName: 'http_server_request_duration_seconds' }
+      ]
+    }
+  }),
   useRuntimeMetricSeries: () => ({ isPending: true })
 }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 afterEach(cleanup);
+
+it.each([
+  ['changes', undefined, 'http_server_request_duration_seconds'],
+  ['changes', metric, metric],
+  ['changes', 'otel_sdk_log_created_total', 'otel_sdk_log_created_total'],
+  [undefined, undefined, metric]
+] as const)('selects the appropriate initial metric in %s with selection %s', (section, selected, expected) => {
+  const scope = { serviceName: 'checkout', start: 1000, end: 2000, observed: true };
+  const router = createMemoryRouter([
+    {
+      path: '/',
+      element: (
+        <ServiceRuntimeMetrics
+          query={{ ...scope, signal: 'metrics', timeRange: 'last-30m' }}
+          source={{ ...scope, section }}
+          selected={selected}
+          select={vi.fn()}
+          revision={0}
+        />
+      )
+    }
+  ]);
+  render(<RouterProvider router={router} />);
+  const url = new URL(screen.getByRole('link').getAttribute('href')!, window.location.origin);
+  expect(url.searchParams.get('query')).toBe(expected);
+  expect(url.searchParams.get('groupBy')?.split(',')[0]).toBe(section ? 'service_version' : 'service_instance_id');
+});
 
 it('restores the selected runtime metric and alert after opening Explore from a service overview', async () => {
   const query = { serviceName: 'orders', environment: 'prod', start: 1000, end: 2000, timeZone: 'UTC' };

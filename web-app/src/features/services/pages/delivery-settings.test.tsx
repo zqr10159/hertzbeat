@@ -135,6 +135,27 @@ it('offers the selected rollout for review but never guesses a private forge or 
   expect(apiMessagePut).not.toHaveBeenCalled();
 });
 
+it('keeps keyboard focus on the editor and restores the launching action when canceled', async () => {
+  vi.mocked(apiMessageGet).mockResolvedValue(confirmed);
+  openDrawer();
+  const addRepository = await screen.findByRole('button', { name: prefix + 'addRepository' });
+  const addPipeline = button(prefix + 'addPipeline');
+  for (const launch of [addRepository, addPipeline]) {
+    launch.focus();
+    fireEvent.click(launch);
+    expect(launch).not.toBeVisible();
+    const first =
+      launch === addRepository
+        ? screen.getByRole('radio', { name: prefix + 'otherGit' })
+        : screen.getByLabelText(prefix + 'pipelineId');
+    expect(first).toHaveFocus();
+    button('common.cancel').focus();
+    fireEvent.click(button('common.cancel'));
+    expect(launch).toHaveFocus();
+  }
+  expect(apiMessagePut).not.toHaveBeenCalled();
+});
+
 it('reviews untrusted metadata without a link and promotes just the explicitly saved repository', async () => {
   const suggestion = { repositoryUrl: 'https://github.com/team/web', paths: ['web/**'] };
   const current = {

@@ -75,11 +75,14 @@ function readRuntimeMetric(params: URLSearchParams) {
   return !rest.length && name && runtimeMetricName.test(name) ? name : undefined;
 }
 
-function readServiceEvidence(params: URLSearchParams) {
+function readServiceEvidence(params: URLSearchParams, query: ServicesQuery) {
   const runtimeMetric = readRuntimeMetric(params);
   const [source, ...rest] = params.getAll('insightSource');
   const insightSource = !rest.length && insightSignals.find(signal => signal === source);
-  return { ...(runtimeMetric && { runtimeMetric }), ...(insightSource && { insightSource }) };
+  if (runtimeMetric) query.runtimeMetric = runtimeMetric;
+  if (insightSource) query.insightSource = insightSource;
+  const [inspect, ...extra] = params.getAll('inspect');
+  if (!extra.length && inspect === 'commit' && canInspect(query)) query.inspect = inspect;
 }
 
 function parseObservedResources(
@@ -149,7 +152,8 @@ export function parseServicesQuery(params: URLSearchParams): ServicesQuery {
     }
   }
   if (hasChangeScope(params)) readChangeSelection(params, query);
-  return query.observed || query.section ? { ...query, ...readServiceEvidence(params) } : query;
+  if (query.observed || query.section) readServiceEvidence(params, query);
+  return query;
 }
 
 function readChangeSelection(params: URLSearchParams, query: ServicesQuery) {
@@ -160,12 +164,13 @@ function readChangeSelection(params: URLSearchParams, query: ServicesQuery) {
   if (params.get('resolve') === 'true') query.resolve = true;
   const [event, ...others] = params.getAll('deploymentEvent');
   if (!others.length && validDeploymentEvent(event)) query.deploymentEvent = event;
-  const [inspect, ...extra] = params.getAll('inspect');
-  if (!extra.length && inspect === 'commit' && canInspect(query)) query.inspect = inspect;
 }
 
 function canInspect(query: ServicesQuery) {
+  // Returning from a different signal must not reopen the previous error drawer.
   return (
+    !query.runtimeMetric &&
+    (!query.insightSource || query.insightSource === 'logs') &&
     query.observed &&
     !query.resolve &&
     !query.entityId &&

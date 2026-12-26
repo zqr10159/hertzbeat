@@ -18,6 +18,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { installBackendContract } from './production-browser-support';
+import { routeMetricInventory } from './production-metric-chart-fixture';
 import { signalBody } from './visual-signal-fixtures';
 
 const base = '/api/entities/services/observations/';
@@ -597,6 +598,73 @@ test('opens a verified line from an alert and keeps the deployed revision separa
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   await page.getByRole('link', { name: /Alert investigation/u }).press('Enter');
+  await expect(page.getByRole('heading', { name: 'Checkout latency' })).toBeVisible();
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual(alert);
+});
+
+test('link editors restore the exact action after cancellation and keep Escape inside the drawer', async ({ page }) => {
+  await installChanges(page);
+  await page.goto(url);
+  const manage = page.getByRole('button', { name: 'Manage links' });
+  await manage.press('Enter');
+  const panel = page.getByRole('dialog', { name: 'Manage links' });
+  const repo = panel.getByRole('button', { name: 'Add repository' });
+  const ci = panel.getByRole('button', { name: 'Add pipeline' });
+  await repo.press('Enter');
+  const platform = panel.getByRole('radio', { name: 'Other Git host' });
+  await expect(platform).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(platform).toBeVisible();
+  const cancel = panel.getByRole('button', { name: 'Cancel' });
+  await cancel.press('Enter');
+  await expect(repo).toBeFocused();
+  await ci.press('Enter');
+  await expect(panel.getByRole('textbox', { name: 'Pipeline ID' })).toBeFocused();
+  await cancel.press('Enter');
+  await expect(ci).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(manage).toBeFocused();
+});
+
+test('switching from a suspect commit to metrics returns to that signal on the same deployment', async ({ page }) => {
+  const revisions = [{ repositoryUrl, commitSha: deployed.commitSha, signals: ['logs'] }];
+  const versions = ready.versions.map(row =>
+    row.version === deployed.version ? { ...row, signals: ['logs', 'traces', 'metrics'], revisions } : row
+  );
+  await installChanges(page, { ...ready, versions });
+  await installAlert(page);
+  await installIssue(page);
+  await routeMetricInventory(page, []);
+  const alert = { ...range, timeZone: investigation.timeZone, returnTo: '/alerts' };
+  await page.goto('/alerts/7/investigate?' + new URLSearchParams(alert).toString());
+  await page.getByRole('link', { name: 'Find suspect commit' }).click();
+  const panel = page.getByRole('dialog');
+  await expect(panel.getByText('This release changed the failing line')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  const evidence = page.getByRole('region', { name: 'Related evidence' });
+  await evidence.getByText('Metrics', { exact: true }).click();
+  const toMetrics = evidence.getByRole('link', { name: 'Open metrics' });
+  const target = new URL((await toMetrics.getAttribute('href'))!, page.url()).searchParams;
+  const back = target.get('servicesReturnTo');
+  expect(back).toBeTruthy();
+  const deploymentEvent = JSON.stringify([deployed.source, deployed.eventId]);
+  const chosen = new URL(back!, page.url()).searchParams;
+  expect(chosen.has('inspect')).toBe(false);
+  expect(Object.fromEntries(chosen)).toMatchObject({
+    ...identity,
+    ...investigation,
+    deploymentEvent,
+    insightSource: 'infrastructure'
+  });
+  await page.getByRole('link', { name: /Alert investigation/u }).click();
+  await page.getByRole('link', { name: 'Service metrics by version' }).click();
+  await expect(evidence).toBeFocused();
+  await expect(toMetrics).toBeInViewport();
+  await expect(panel).toBeHidden();
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual(Object.fromEntries(chosen));
+  await page.getByRole('link', { name: /Alert investigation/u }).click();
   await expect(page.getByRole('heading', { name: 'Checkout latency' })).toBeVisible();
   expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual(alert);
 });

@@ -16,7 +16,7 @@
  */
 
 import { Alert, Button, Drawer } from 'antd';
-import { useRef, useState, type ComponentProps } from 'react';
+import { useLayoutEffect, useRef, useState, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DeliveryEventExample, DeliverySettingsContext } from '../components/delivery-settings-context';
 import { DeliverySettingsEditor } from '../components/delivery-settings-editor';
@@ -96,6 +96,12 @@ function SettingsBody({
 }) {
   const { t } = useTranslation();
   const { read, editor, start, retry, saved } = state;
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  useLayoutEffect(() => {
+    if (editor) return;
+    if (!saved) trigger.current?.focus();
+    trigger.current = null;
+  }, [editor, saved]);
   if (read.isError && !read.isFetching) {
     return (
       <Alert
@@ -113,7 +119,6 @@ function SettingsBody({
   if (!read.data || (read.isFetching && !state.busy)) {
     return <p role="status">{t('services.deliverySettings.loading')}</p>;
   }
-  if (editor) return <DeliverySettingsEditor {...editor} settings={read.data} />;
   return (
     <>
       {saved && (
@@ -127,7 +132,16 @@ function SettingsBody({
           }
         />
       )}
-      <DeliverySettingsLinks settings={read.data} start={start} selectedEvent={selectedEvent} />
+      <div
+        className={styles.links}
+        hidden={Boolean(editor)}
+        onClickCapture={event => {
+          if (event.target instanceof Element) trigger.current = event.target.closest('button');
+        }}
+      >
+        <DeliverySettingsLinks settings={read.data} start={start} selectedEvent={selectedEvent} />
+      </div>
+      {editor && <DeliverySettingsEditor {...editor} settings={read.data} />}
     </>
   );
 }

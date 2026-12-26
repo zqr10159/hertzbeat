@@ -51,7 +51,7 @@ export function ServiceRuntimeMetrics({ query, source, selected, select, revisio
   if (inventory.isPending) return <p role="status">{t('services.state.loading')}</p>;
   if (inventory.isError) return <RuntimeFailure error={inventory.error} retry={() => void inventory.refetch()} />;
   const items = runtimeMetricChoices(inventory.data.items);
-  const metric = selectedRuntimeMetric(items, selected);
+  const metric = selectedRuntimeMetric(items, selected, changes);
   if (!metric) return <p role="status">{t(changes ? 'services.changes.noMetrics' : 'services.runtime.empty')}</p>;
 
   const seriesQuery = buildRuntimeSeriesQuery(query, source, metric);
@@ -80,9 +80,18 @@ export function ServiceRuntimeMetrics({ query, source, selected, select, revisio
   );
 }
 
-function selectedRuntimeMetric(items: MetricInventory['items'], name: string | undefined) {
+function selectedRuntimeMetric(items: MetricInventory['items'], name: string | undefined, changes: boolean) {
+  // Prefer application timings over SDK counters in a deployment comparison.
+  const timing = changes
+    ? items.find(
+        ({ metricName }) =>
+          /(?:^|_)(?:duration|latency)(?:_|$)/iu.test(metricName) &&
+          !/^(?:jvm|otelp?|process|runtime)_/iu.test(metricName)
+      )
+    : undefined;
   return (
     items.find(item => item.metricName === name) ??
+    timing ??
     items.find(item => item.metricName.endsWith('_memory_used_bytes')) ??
     items[0]
   );

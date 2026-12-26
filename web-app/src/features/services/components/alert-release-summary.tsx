@@ -41,6 +41,7 @@ type Props = {
   traffic: ReturnType<typeof serviceTraffic>;
   loading: boolean;
   after: PhaseResult | undefined;
+  metrics: Pick<LinkProps, 'to' | 'state'> | undefined;
   inspect: Pick<LinkProps, 'to' | 'state'> | undefined;
   failedTrace: Pick<LinkProps, 'to' | 'state'> | undefined;
 };
@@ -51,7 +52,7 @@ export function AlertReleaseSummary(props: Props) {
   return (
     <div className={styles.summary} aria-busy={loading} aria-live="polite">
       {selected ? (
-        <AlertReleaseLine query={query} selected={selected} settings={props.settings} />
+        <AlertReleaseLine query={query} selected={selected} settings={props.settings} metrics={props.metrics} />
       ) : (
         <span>{t('services.changes.' + props.reason)}</span>
       )}
@@ -110,7 +111,12 @@ function AfterRollback({ phase, settings }: { phase: PhaseResult; settings: Deli
   );
 }
 
-function AlertReleaseLine({ query, selected, settings }: Pick<Props, 'query' | 'settings'> & { selected: Release }) {
+function AlertReleaseLine({
+  query,
+  selected,
+  settings,
+  metrics
+}: Pick<Props, 'query' | 'settings' | 'metrics'> & { selected: Release }) {
   const { t } = useTranslation();
   return (
     <div className={styles.line}>
@@ -125,6 +131,7 @@ function AlertReleaseLine({ query, selected, settings }: Pick<Props, 'query' | '
         </time>
       )}
       <span>{[query.serviceName, query.serviceNamespace, query.environment].filter(Boolean).join(' / ')}</span>
+      {metrics && <Link {...metrics}>{t('services.changes.serviceMetrics')}</Link>}
     </div>
   );
 }

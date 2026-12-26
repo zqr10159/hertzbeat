@@ -152,6 +152,25 @@ describe('service change links', () => {
     expect(read(buildServicesPath({ ...query, end: undefined })).inspect).toBeUndefined();
   });
 
+  it('returns to the chosen signal after closing an inspection without losing the deployment or alert', () => {
+    const query = { ...changes, ...observation, deploymentEvent: '["ci","2"]', inspect: 'commit' } as const;
+    for (const next of [
+      { insightSource: 'infrastructure', runtimeMetric: 'app_duration_ms' },
+      { insightSource: 'apm' },
+      { insightSource: 'infrastructure' },
+      { runtimeMetric: 'app_duration_ms' }
+    ] as const) {
+      const path = buildServicesPath({ ...query, ...next });
+      expect(path).not.toContain('inspect=');
+      expect(read(path)).toMatchObject({ deploymentEvent: query.deploymentEvent, anchor: query.anchor, ...next });
+      expect(read(path + '&inspect=commit').inspect).toBeUndefined();
+      expect(canonicalServicesReturnPath(path)).toBe(path);
+      expect(canonicalServicesReturnPath(path + '&inspect=commit')).toBeUndefined();
+    }
+    const logs = { ...query, insightSource: 'logs' } as const;
+    expect(read(buildServicesPath(logs))).toEqual(logs);
+  });
+
   it('retains the existing return URL limit for fields outside the event selector', () => {
     const query = { ...changes, ...observation, search: 'a'.repeat(8192) };
     expect(canonicalServicesReturnPath(buildServicesPath(query))).toBeUndefined();

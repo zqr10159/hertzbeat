@@ -176,6 +176,39 @@ it('shows the pre-alert release, measured errors and one confirmed commit before
   expect(result.container).not.toHaveTextContent('0 / 15');
   await screen.findByText('services.changes.unavailable');
 });
+it('opens version metrics from an alert with the same deployment, exact scope and return context', async () => {
+  setup(evidence);
+  render(view());
+  const link = await screen.findByRole('link', { name: 'services.changes.serviceMetrics' });
+  const params = new URL(link.getAttribute('href')!, window.location.origin).searchParams;
+  expect(Object.fromEntries(params)).toMatchObject({
+    ...identity,
+    start: '2000',
+    end: '5000',
+    timeZone: 'UTC',
+    anchor: '3200',
+    observed: 'true',
+    section: 'changes',
+    deploymentEvent: '["ci","2"]',
+    insightSource: 'infrastructure'
+  });
+  expect(params.has('inspect')).toBe(false);
+  fireEvent.click(link);
+  expect(screen.getByRole('status')).toHaveTextContent('/alerts?status=firing');
+  expect(screen.getByRole('status')).toHaveTextContent('team-user');
+});
+it('omits the metrics shortcut when only another version has metrics', async () => {
+  setup({
+    ...evidence,
+    versions: [
+      { ...versions[0], signals: ['logs', 'traces'] },
+      { version: '2.4.0', signals: ['metrics'], firstSeen: 4400, lastSeen: 4600, revisions: [] }
+    ]
+  });
+  render(view());
+  await screen.findByText('32.88%');
+  expect(screen.queryByRole('link', { name: 'services.changes.serviceMetrics' })).toBeNull();
+});
 it('reports errors after the rollback and never infers recovery from its success', async () => {
   setup(evidence, insights, phase(3));
   render(view());

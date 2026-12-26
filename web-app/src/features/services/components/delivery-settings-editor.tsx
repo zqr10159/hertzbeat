@@ -33,12 +33,19 @@ type EditorProps = {
   reload: () => void;
 };
 
+function focusEditor(form: HTMLFormElement | null) {
+  const first =
+    form?.querySelector<HTMLInputElement>('input:checked') ?? form?.querySelector<HTMLElement>('input, button');
+  first?.focus();
+}
+
 export function DeliverySettingsEditor(props: EditorProps) {
   const { t } = useTranslation();
   const { edit, busy, stale, problem, reload, cancel, submit } = props;
   const removing = edit.kind === 'removeLocation' || edit.kind === 'removePipeline';
   return (
     <form
+      ref={focusEditor}
       className={styles.section}
       onSubmit={event => {
         event.preventDefault();

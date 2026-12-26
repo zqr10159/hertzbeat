@@ -101,6 +101,25 @@ it('opens the version-filtered issue list directly and resets that filter for an
   rerender(view(select));
   expect(screen.queryByText(/"inspectCommit":true/)).toBeNull();
 });
+it('focuses the selected metric evidence when entering a deployment from an alert', () => {
+  const source = { ...query, deploymentEvent: '["ci","1"]', insightSource: 'infrastructure' } as const;
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <ServiceChangeWorkspace
+          {...{ identity, data }}
+          select={vi.fn()}
+          query={source}
+          RuntimeMetrics={props => <span>{props.source.deploymentEvent}</span>}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+  const evidence = screen.getByRole('region', { name: 'services.changes.evidence' });
+  expect(evidence).toHaveFocus();
+  expect(evidence).toHaveTextContent(source.deploymentEvent);
+  expect(screen.getByRole('link', { name: 'services.openMetrics' })).toBeVisible();
+});
 it('focuses the exact incident release from a commit link and clears inspection after changing the event', () => {
   const select = vi.fn();
   const { rerender } = render(view(select, '["ci","1"]', 'commit'));
