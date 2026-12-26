@@ -7,6 +7,8 @@ keywords: [HertzBeat, services, RED, traces, observability]
 
 Open **Application observability → Services** (`/observability/services`) to inspect registered service entities and their observed signals. An empty directory means no registered services matched the catalog filters. Telemetry can still exist without an entity: use the direct **Explore** entry to query it by service, namespace, environment, and time.
 
+For deployment history, open **Releases & changes** on a service. [Connect a release to runtime evidence](./service_changes.md) or [report deployments from CI/CD](./service_changes_ci.md).
+
 ## Investigate a service
 
 1. Filter the directory by name or catalog environment and select a service.

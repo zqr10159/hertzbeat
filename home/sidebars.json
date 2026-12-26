@@ -73,6 +73,8 @@
         "help/mcp_server",
         "help/monitor_api",
         "help/service_observability",
+        "help/service_changes",
+        "help/service_changes_ci",
         "help/explore_saved_queries",
         "help/perses_dashboard",
         {
