@@ -17,7 +17,10 @@ import { parseLogAnalysis, validLogAnalysis } from '@/platform/perses';
  */
 
 import { safeTopologyContext } from '@/features/topology/navigation';
+import { alertInvestigationPath, alertRoutePaths, parseInternalRouteUrl } from '@/shared/navigation/app-paths';
 import { canonicalServicesReturnPath } from '@/shared/navigation/services-path';
+import { validFocusedWindow } from './explore-query';
+import type { ExploreQueryPatch } from './explore-query-patch';
 
 // A deployment key is encoded once for Services and a second time inside Explore.
 // Keep the original list budget for everything outside that validated key.
@@ -32,6 +35,18 @@ function withinListLimit(value: string, params: URLSearchParams) {
   const reduced = new URLSearchParams(params);
   reduced.set('servicesReturnTo', service.pathname + service.search);
   return ('/explore?' + reduced.toString()).length <= listLimit;
+}
+
+export function focusedAlertReturn(query: ExploreQueryPatch) {
+  const path = query.returnTo;
+  if (!path?.startsWith(alertRoutePaths.center + '/') || path.length > listLimit || query.source === 'self') return;
+  if (!validFocusedWindow(query)) return;
+  const { start, end, timeZone } = query;
+  const url = parseInternalRouteUrl(path);
+  const alertId = Number(url?.pathname.split('/').at(-2));
+  if (!url || !Number.isSafeInteger(alertId) || alertId <= 0) return;
+  const returnTo = url.searchParams.get('returnTo') ?? undefined;
+  if (alertInvestigationPath({ alertId, start, end, timeZone, returnTo }) === path) return path;
 }
 
 export function canonicalExploreReturnPath(

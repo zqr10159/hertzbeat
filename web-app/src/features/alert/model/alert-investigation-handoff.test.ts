@@ -169,11 +169,49 @@ describe('Alert investigation handoffs', () => {
     expect(Object.fromEntries(trace.searchParams)).toMatchObject({
       signal: 'traces',
       traceId: '0123456789abcdef0123456789abcdef',
+      spanId: '0123456789abcdef',
       start: '1000',
       end: '2000',
       timeZone: 'UTC',
       entityId: '7'
     });
+  });
+
+  it('ignores empty span identifiers and logs from other traces', () => {
+    const snapshot = alertInvestigationSnapshot();
+    const trace = snapshot.traces.traces[0]!;
+    const log = snapshot.logs.records[0]!;
+    for (const item of [
+      { ...log, spanId: '0'.repeat(16) },
+      { ...log, traceId: 'b'.repeat(32) },
+      { ...log, severityNumber: 9, severityText: 'INFO' }
+    ]) {
+      snapshot.logs.records = [item];
+      const path = buildAlertInvestigationTracePath(alertReadyRoute(), snapshot, trace);
+      expect(new URL(path!, 'https://hertzbeat.local').searchParams.has('spanId')).toBe(false);
+    }
+  });
+
+  it('keeps service filters for an active monitor without sending a partial entity scope to Explore', () => {
+    const route = { ...alertReadyRoute(), returnTo: '/alerts?status=resolved&pageIndex=0&pageSize=8' };
+    const snapshot = alertInvestigationSnapshot();
+    Object.assign(snapshot.identity.identity!, { entityId: null, entityType: null });
+    const paths = [
+      buildAlertInvestigationLogPath(route, snapshot, snapshot.logs.records[0]!),
+      buildAlertInvestigationTracePath(route, snapshot, snapshot.traces.traces[0]!)
+    ];
+    for (const path of paths) {
+      const params = new URL(path!, 'https://hertzbeat.local').searchParams;
+      expect(params.has('monitorId')).toBe(false);
+      expect(params.has('entityId')).toBe(false);
+      expect(Object.fromEntries(params)).toMatchObject({
+        serviceName: 'checkout',
+        serviceNamespace: 'commerce',
+        environment: 'prod',
+        returnTo:
+          '/alerts/11/investigate?start=1000&end=2000&timeZone=UTC&returnTo=' + encodeURIComponent(route.returnTo)
+      });
+    }
   });
 
   it('opens Topology only from ready evidence and a typed safe entity identity', () => {

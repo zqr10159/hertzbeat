@@ -70,7 +70,7 @@ describe('AlertInvestigationView', () => {
     expect(screen.queryByRole('main')).toBeNull();
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
     expect(runtime.logs).toHaveBeenCalledWith(
-      expect.objectContaining({ ariaLabel: 'alertInvestigation.logs.records' })
+      expect.objectContaining({ ariaLabel: 'alertInvestigation.logs.records', preserveLogOrder: true })
     );
     const changes = screen.getByRole('region', { name: 'services.changes.title' });
     expect(changes).toHaveTextContent('2.4.1');

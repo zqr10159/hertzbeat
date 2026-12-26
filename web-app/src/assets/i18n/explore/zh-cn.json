@@ -202,6 +202,7 @@
       "noTraceContext": "此日志没有链路上下文，未发送链路查询。"
     },
     "actions": {
+      "backToAlert": "返回告警调查",
       "backToResults": "返回结果",
       "openLogs": "打开日志",
       "openMetrics": "打开指标",

@@ -20,12 +20,38 @@ import { buildServicesPath } from '@/shared/navigation/services-path';
 import { buildExplorePath, parseExploreQuery } from './explore-model';
 import { buildSignalApiPath } from '../api/explore-api';
 import type { TraceRow } from './explore-signal-contract';
-import { traceBackgroundQuery, traceChangesReturnPath, traceSiblingPaths } from './explore-detail-workspace-model';
+import {
+  traceBackgroundPath,
+  traceBackgroundQuery,
+  traceChangesReturnPath,
+  traceSiblingPaths
+} from './explore-detail-workspace-model';
 
 const focused = 'signal=traces&traceId=0123456789abcdef0123456789abcdef&start=1000&end=2000&timeZone=UTC';
 const parse = (value: string) => parseExploreQuery(new URLSearchParams(value));
 
 describe('Trace detail background context', () => {
+  it('restores a same-window alert on drawer close without putting a partial monitor scope on the list', () => {
+    const path = '/alerts/4/investigate?start=1000&end=2000&timeZone=UTC&returnTo=%2Falerts';
+    const parseTarget = (value: string) =>
+      parse(focused + '&serviceName=quote-api&returnTo=' + encodeURIComponent(value));
+    const detail = parseTarget(path);
+    expect(detail.returnTo).toBe(path);
+    expect(traceBackgroundPath(detail)).toBe(path);
+    expect(traceBackgroundQuery(detail)).toMatchObject({ signal: 'traces', serviceName: 'quote-api', start: 1000 });
+    for (const invalid of [
+      'https://example.org' + path,
+      path.replace('/4/', '/0/'),
+      path.replace('2000', '2100'),
+      path.replace('UTC', 'Asia%2FTokyo'),
+      path.replace('%2Falerts', '%2F%2Fexample.org'),
+      path + '&end=2000',
+      path + '#tail'
+    ]) {
+      expect(parseTarget(invalid).returnTo).toBeUndefined();
+    }
+  });
+
   it('returns to the exact originating release selection on direct entry and after switching spans', () => {
     const source = buildServicesPath({
       serviceName: 'checkout',

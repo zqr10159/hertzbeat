@@ -122,6 +122,23 @@ describe('Explore focused investigation page wiring', () => {
     expect(openPath).toHaveBeenCalledWith(dashboardReturnTo);
   });
 
+  it.each(['trace', 'log'])('returns from the selected %s to the originating alert with the frozen filters', signal => {
+    controllers.trace.mockReturnValue({ state: traceReady(), refetch: vi.fn() });
+    controllers.log.mockReturnValue({ state: logReady(), evidenceCurrent: true, refetch: vi.fn() });
+    const openPath = vi.fn();
+    const returnTo = '/alerts/4/investigate?start=1750000000000&end=1750000060000&timeZone=UTC&returnTo=%2Falerts';
+    const common = { t: i18n.t, updateQuery: vi.fn(), time: undefined, openPath };
+    renderSubject(
+      signal === 'trace' ? (
+        <ExploreFocusedTracePage {...common} query={{ ...traceQuery(), returnTo }} />
+      ) : (
+        <ExploreFocusedLogPage {...common} query={{ ...logQuery(), returnTo }} />
+      )
+    );
+    fireEvent.click(screen.getByText(signal + '-back'));
+    expect(openPath).toHaveBeenCalledExactlyOnceWith(returnTo);
+  });
+
   it('returns from a trace drawer to the original deployment without changing the results action', async () => {
     controllers.trace.mockReturnValue({ state: traceReady(), evidenceCurrent: true, refetch: vi.fn() });
     const servicesReturnTo = buildServicesPath({

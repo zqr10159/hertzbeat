@@ -202,6 +202,7 @@
       "noTraceContext": "このログにはトレースコンテキストがありません。トレース要求は送信されていません。"
     },
     "actions": {
+      "backToAlert": "アラート調査に戻る",
       "backToResults": "結果に戻る",
       "openLogs": "ログを開く",
       "openMetrics": "メトリクスを開く",

@@ -202,6 +202,7 @@
       "noTraceContext": "Este log não tem contexto de trace. Nenhuma consulta de trace foi enviada."
     },
     "actions": {
+      "backToAlert": "Voltar à investigação do alerta",
       "backToResults": "Voltar aos resultados",
       "openLogs": "Abrir logs",
       "openMetrics": "Abrir métricas",

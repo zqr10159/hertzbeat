@@ -202,6 +202,7 @@
       "noTraceContext": "This log has no trace context. No trace query was sent."
     },
     "actions": {
+      "backToAlert": "Back to alert investigation",
       "backToResults": "Back to results",
       "openLogs": "Open logs",
       "openMetrics": "Open metrics",

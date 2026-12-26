@@ -92,9 +92,6 @@ function ResolvedRelease({
   const findings = insights.kind === 'ready' ? insights.data.findings : [];
   const finding = versionFindings(findings, selected)[0];
   const other = finding?.kind === 'ERROR_RATE' ? undefined : windowFailure(findings, selected);
-  const hasError =
-    (errorVersion && errorVersion === selected?.version) ||
-    (finding?.kind === 'ERROR_RATE' && finding.cohort.errors > 0);
   return (
     <AlertReleaseSummary
       {...{ query, selected, source }}
@@ -104,11 +101,7 @@ function ResolvedRelease({
       finding={finding}
       other={other}
       traffic={traffic}
-      inspect={
-        hasError && source.signals?.includes('logs') && selected
-          ? inspectionTarget(query, selected.key, origin)
-          : undefined
-      }
+      inspect={inspectionTarget({ query, origin, errorVersion }, selected, source, finding)}
       failedTrace={failedTraceTarget(query, other ?? finding, origin)}
       loading={insights.kind === 'loading' || settings.isFetching}
     />
@@ -126,8 +119,18 @@ function useReleaseSettings(
   return { isFetching: read.isFetching, data: linkable && !read.isError && !read.isFetching ? read.data : undefined };
 }
 
-function inspectionTarget(query: ServicesQuery, deploymentEvent: string, origin: ServiceLocation) {
-  const to = buildServicesPath({ ...query, deploymentEvent, inspect: 'commit' });
+function inspectionTarget(
+  { query, origin, errorVersion }: Props,
+  selected: ReturnType<typeof selectRelease>,
+  source: ReturnType<typeof releaseSource>,
+  finding: ServiceInsight | undefined
+) {
+  if (!selected || !source.signals?.includes('logs')) return;
+  const hasError =
+    (errorVersion && errorVersion === selected.version) ||
+    (finding?.kind === 'ERROR_RATE' && finding.cohort.errors > 0);
+  if (!hasError) return;
+  const to = buildServicesPath({ ...query, deploymentEvent: selected.key, inspect: 'commit' });
   return { to, state: serviceEntryState(to, origin.state ?? {}, origin.owner) };
 }
 

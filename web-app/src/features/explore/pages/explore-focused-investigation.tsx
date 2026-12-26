@@ -36,6 +36,7 @@ import { ExploreTraceInvestigationView } from '../components/explore-trace-inves
 import { ExploreWorkbench } from '../components/explore-workbench';
 import { useLogInvestigationController } from '../controller/use-log-investigation-controller';
 import { useTraceInvestigationController } from '../controller/use-trace-investigation-controller';
+import { focusedAlertReturn } from '../model/explore-return-path';
 import type { InvestigationLogRecord } from '../model/explore-investigation-contract';
 import {
   buildLogInvestigationMetricsPath,
@@ -81,6 +82,7 @@ export function ExploreFocusedTracePage({
       <OperationalResultRegion>
         {state.kind === 'ready' ? (
           <ExploreTraceInvestigationView
+            backToAlert={Boolean(focusedAlertReturn(query))}
             runtimeCommit={investigation.runtimeCommit}
             supportingEvidence={investigation.supportingEvidence}
             drawerPresentation={common.embedded === true}
@@ -134,6 +136,7 @@ export function ExploreFocusedLogPage({
             <OperationalResultRegion>
               {state.kind === 'ready' ? (
                 <ExploreLogInvestigationView
+                  backToAlert={Boolean(focusedAlertReturn(query))}
                   state={state}
                   evidenceCurrent={investigation.evidenceCurrent}
                   onBack={() => common.openPath(backToResultsPath(query))}
@@ -154,7 +157,7 @@ export function ExploreFocusedLogPage({
 }
 
 function backToResultsPath(query: TraceExploreQuery | LogExploreQuery) {
-  const returnTo = normalizeExploreReturnTo(query.returnTo);
+  const returnTo = focusedAlertReturn(query) ?? normalizeExploreReturnTo(query.returnTo);
   if (returnTo) return returnTo;
   return buildExplorePath(
     mergeExploreQuery(query, {

@@ -25,11 +25,12 @@ import styles from './explore-trace-detail-context.module.css';
 
 type Props = {
   state: Extract<TraceInvestigationViewState, { kind: 'ready' }>;
+  backToAlert?: boolean | undefined;
   onBack: () => void;
   onRefresh: () => void;
 };
 
-export function ExploreTraceDetailContext({ state, onBack, onRefresh }: Props) {
+export function ExploreTraceDetailContext({ state, backToAlert, onBack, onRefresh }: Props) {
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const detail = state.perses.gantt?.outcome;
@@ -47,7 +48,12 @@ export function ExploreTraceDetailContext({ state, onBack, onRefresh }: Props) {
   }, []);
   return (
     <div ref={ref} className={styles.context} data-trace-detail-context>
-      <InvestigationContextBand window={state.route.window} onBack={onBack} onRefresh={onRefresh} />
+      <InvestigationContextBand
+        window={state.route.window}
+        backToAlert={backToAlert}
+        onBack={onBack}
+        onRefresh={onRefresh}
+      />
       {detail?.state === 'ready' ? (
         <TraceSummary detail={detail.data} partial={detail.truncated === true} compact />
       ) : (

@@ -39,7 +39,7 @@ import { canonicalSignalDashboardPath } from '@/shared/navigation/signal-dashboa
 import { normalizeInvestigationTimeZone, writeQueryContext } from '@/shared/query-context';
 
 import { parseExploreFilterParams, parseExploreAutoRefresh } from './explore-field-contract';
-import { canonicalExploreReturnPath, isAnalysisReturnPath } from './explore-return-path';
+import { canonicalExploreReturnPath, focusedAlertReturn, isAnalysisReturnPath } from './explore-return-path';
 import {
   metricQueryFields,
   enabledFilterValue,
@@ -58,7 +58,7 @@ export function parseExploreQuery(params: URLSearchParams): ExploreQuery {
   const time = parseUrlTime(params);
   return normalizeExploreQuery({
     savedView: normalizeSavedQueryKey(params.get('savedView')),
-    returnTo: normalizeExploreReturnTo(params.get('returnTo')),
+    returnTo: params.get('returnTo') ?? undefined,
     servicesReturnTo: exploreServicePath(params),
     dashboardReturnTo: canonicalSignalDashboardPath(params.get('dashboardReturnTo')),
     signal: readSignal(params.get('signal')),
@@ -228,8 +228,9 @@ export function normalizeExploreReturnTo(value: string | null | undefined): stri
 
 function focusedReturnTo(query: ExploreQueryPatch) {
   const identity = query.signal === 'traces' ? query.traceId : query.logRecordUid;
+  if (identity) return focusedAlertReturn(query) ?? normalizeExploreReturnTo(query.returnTo);
   const path = normalizeExploreReturnTo(query.returnTo);
-  return identity || (query.signal === 'logs' && isAnalysisReturnPath(path)) ? path : undefined;
+  return query.signal === 'logs' && isAnalysisReturnPath(path) ? path : undefined;
 }
 
 function normalizeExploreTimeEvidence(query: ExploreQueryPatch) {

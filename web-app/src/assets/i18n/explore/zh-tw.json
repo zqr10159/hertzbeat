@@ -202,6 +202,7 @@
       "noTraceContext": "此日誌沒有追蹤內容，未傳送追蹤查詢。"
     },
     "actions": {
+      "backToAlert": "返回告警調查",
       "backToResults": "返回結果",
       "openLogs": "開啟日誌",
       "openMetrics": "開啟指標",

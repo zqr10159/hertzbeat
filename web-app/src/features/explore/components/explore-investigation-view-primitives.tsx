@@ -32,10 +32,12 @@ export type AvailabilityItem = {
 
 export function InvestigationContextBand({
   window,
+  backToAlert,
   onBack,
   onRefresh
 }: {
   window: InvestigationTimeWindow;
+  backToAlert?: boolean | undefined;
   onBack: () => void;
   onRefresh: () => void;
 }) {
@@ -48,7 +50,9 @@ export function InvestigationContextBand({
         <time>{formatZonedTimeRange(window.from, window.to, { timeZone: window.timeZone, date: true })}</time>
       </div>
       <div className={styles.contextActions}>
-        <Button onClick={onBack}>{t('exploreInvestigation.actions.backToResults')}</Button>
+        <Button onClick={onBack}>
+          {t(backToAlert ? 'exploreInvestigation.actions.backToAlert' : 'exploreInvestigation.actions.backToResults')}
+        </Button>
         <Button onClick={onRefresh}>{t('common.refresh')}</Button>
       </div>
     </header>

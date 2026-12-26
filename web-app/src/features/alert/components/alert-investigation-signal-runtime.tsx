@@ -80,6 +80,7 @@ export function AlertLogsSection({
             </div>
           )}
           <HertzBeatLogsTableResult
+            preserveLogOrder
             title={t('alertInvestigation.sections.logs')}
             ariaLabel={t('alertInvestigation.logs.records')}
             messages={investigationPrimitiveMessages(t, messageScope)}

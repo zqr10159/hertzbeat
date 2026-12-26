@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { buildAlertInvestigationRoutePath, normalizeAlertCenterReturnTo } from '@/shared/navigation/app-paths';
+import { alertInvestigationPath, alertRoutePaths, normalizeAlertCenterReturnTo } from '@/shared/navigation/app-paths';
 import { normalizeInvestigationTimeZone, type InvestigationTimeWindow } from '@/shared/query-context';
 
 import type { AlertRecord } from './alert-model';
@@ -36,13 +36,13 @@ export function buildAlertInvestigationPath(
   if (!validAlertId(alert.id) || !validTimestamp(anchor) || !normalizedTimeZone) return undefined;
   const window = { from: anchor - halfWindowMilliseconds, to: anchor + halfWindowMilliseconds };
   if (!validWindow(window.from, window.to)) return undefined;
-  const params = new URLSearchParams({
-    start: String(window.from),
-    end: String(window.to),
+  return alertInvestigationPath({
+    alertId: alert.id,
+    start: window.from,
+    end: window.to,
     timeZone: normalizedTimeZone,
-    returnTo: normalizeAlertCenterReturnTo(returnTo) ?? '/alerts'
+    returnTo
   });
-  return `${buildAlertInvestigationRoutePath(alert.id)}?${params.toString()}`;
 }
 
 export function readAlertInvestigationRoute(
@@ -60,7 +60,7 @@ export function readAlertInvestigationRoute(
     kind: 'ready',
     alertId,
     window: { from, to, timeZone },
-    returnTo: normalizeAlertCenterReturnTo(params.get('returnTo')) ?? '/alerts'
+    returnTo: normalizeAlertCenterReturnTo(params.get('returnTo')) ?? alertRoutePaths.center
   };
 }
 

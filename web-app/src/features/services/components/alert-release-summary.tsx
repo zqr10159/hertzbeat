@@ -46,9 +46,8 @@ type Props = {
 };
 
 export function AlertReleaseSummary(props: Props) {
-  const { t, i18n } = useTranslation();
-  const { query, selected, finding, loading, traffic } = props;
-  const number = new Intl.NumberFormat(i18n.language);
+  const { t } = useTranslation();
+  const { query, selected, finding, loading } = props;
   return (
     <div className={styles.summary} aria-busy={loading} aria-live="polite">
       {selected ? (
@@ -62,14 +61,7 @@ export function AlertReleaseSummary(props: Props) {
           {finding?.kind === 'ERROR_RATE' && props.failedTrace && (
             <Link {...props.failedTrace}>{t('serviceMap.context.openFailedTrace')}</Link>
           )}
-          {!loading && !props.other && finding?.kind !== 'ERROR_RATE' && traffic && traffic.requests > 0 && (
-            <span>
-              {t('services.changes.windowRequests')}{' '}
-              <strong>
-                {number.format(traffic.errors)} / {number.format(traffic.requests)}
-              </strong>
-            </span>
-          )}
+          <WindowRequests {...props} />
           <CodeEvidence {...props} />
           {props.inspect && (
             <Link className={styles.inspect} {...props.inspect}>
@@ -87,6 +79,20 @@ export function AlertReleaseSummary(props: Props) {
         </div>
       )}
     </div>
+  );
+}
+
+function WindowRequests({ loading, finding, other, traffic }: Props) {
+  const { t, i18n } = useTranslation();
+  if (loading || other || finding?.kind === 'ERROR_RATE' || !traffic?.requests) return null;
+  const number = new Intl.NumberFormat(i18n.language);
+  return (
+    <span>
+      {t('services.changes.windowRequests')}{' '}
+      <strong>
+        {number.format(traffic.errors)} / {number.format(traffic.requests)}
+      </strong>
+    </span>
   );
 }
 

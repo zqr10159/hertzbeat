@@ -43,6 +43,7 @@ type Props = SpanFilterControls & {
   state: ReadyState;
   evidenceCurrent: boolean;
   evidenceIdentity?: string | undefined;
+  backToAlert?: boolean | undefined;
   onBack: () => void;
   onRefresh: () => void;
   onSelectSpan: (spanId: string | undefined) => void;
@@ -70,6 +71,7 @@ export function ExploreTraceInvestigationView(props: Props) {
       <TraceInvestigationContext
         state={state}
         drawerPresentation={props.drawerPresentation === true}
+        backToAlert={props.backToAlert}
         onBack={props.onBack}
         onRefresh={props.onRefresh}
         gantt={ganttState}
@@ -116,19 +118,27 @@ export function ExploreTraceInvestigationView(props: Props) {
 function TraceInvestigationContext({
   state,
   drawerPresentation,
+  backToAlert,
   onBack,
   onRefresh,
   gantt,
   logs,
   metrics
-}: Pick<Props, 'state' | 'drawerPresentation' | 'onBack' | 'onRefresh'> &
+}: Pick<Props, 'state' | 'drawerPresentation' | 'backToAlert' | 'onBack' | 'onRefresh'> &
   Record<'gantt' | 'logs' | 'metrics', InvestigationEvidenceState>) {
   return (
     <>
-      {drawerPresentation && <ExploreTraceDetailContext state={state} onBack={onBack} onRefresh={onRefresh} />}
+      {drawerPresentation && (
+        <ExploreTraceDetailContext state={state} backToAlert={backToAlert} onBack={onBack} onRefresh={onRefresh} />
+      )}
       <div className={workspaceStyles.contextStrip} data-trace-context-strip>
         {!drawerPresentation && (
-          <InvestigationContextBand window={state.route.window} onBack={onBack} onRefresh={onRefresh} />
+          <InvestigationContextBand
+            window={state.route.window}
+            backToAlert={backToAlert}
+            onBack={onBack}
+            onRefresh={onRefresh}
+          />
         )}
         <TraceAvailability gantt={gantt} logs={logs} metrics={metrics} topology={state.snapshot.dependencies.state} />
       </div>

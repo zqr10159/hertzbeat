@@ -71,6 +71,22 @@ export function buildAlertInvestigationRoutePath(alertId: number) {
   return alertRoutePaths.investigation.replace(':alertId', String(alertId));
 }
 
+export function alertInvestigationPath(origin: {
+  alertId: number;
+  start: number;
+  end: number;
+  timeZone: string;
+  returnTo?: string | undefined;
+}) {
+  const params = new URLSearchParams({
+    start: String(origin.start),
+    end: String(origin.end),
+    timeZone: origin.timeZone,
+    returnTo: normalizeAlertCenterReturnTo(origin.returnTo) ?? alertRoutePaths.center
+  });
+  return buildAlertInvestigationRoutePath(origin.alertId) + '?' + params.toString();
+}
+
 /** Builds the new-rule route only after the operator has selected its evaluation strategy. */
 export function buildAlertRuleNewPath(kind: 'realtime' | 'periodic') {
   return `${alertRoutePaths.ruleNew}?${new URLSearchParams({ kind }).toString()}`;

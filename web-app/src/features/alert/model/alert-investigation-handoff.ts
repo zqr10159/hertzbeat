@@ -17,6 +17,7 @@
 
 import { buildExplorePath } from '@/features/explore';
 import { buildTopologyInvestigationPath } from '@/features/topology/navigation';
+import { alertInvestigationPath } from '@/shared/navigation/app-paths';
 import { buildServicesPath, validServiceChangeHints } from '@/shared/navigation/services-path';
 import type { ServiceInvestigationOrigin } from '@/shared/navigation/use-catalog-location';
 
@@ -26,6 +27,7 @@ import type {
   AlertInvestigationSnapshot,
   AlertInvestigationTraceSummary
 } from './alert-investigation-contract';
+import { alertErrorSample } from './alert-error-sample';
 import type { AlertInvestigationRoute } from './alert-investigation-route';
 
 type ReadyRoute = Extract<AlertInvestigationRoute, { kind: 'ready' }>;
@@ -90,7 +92,12 @@ export function buildAlertInvestigationTracePath(
   if (snapshot.traces.state !== 'ready' || !snapshot.traces.traces.some(item => item.traceId === trace.traceId)) {
     return undefined;
   }
-  return buildSignalPath(route, 'traces', exploreContext(snapshot.identity.identity) ?? {}, { traceId: trace.traceId });
+  const sample = alertErrorSample(snapshot);
+  const span = sample?.trace?.traceId === trace.traceId ? sample.record.spanId : undefined;
+  return buildSignalPath(route, 'traces', exploreContext(snapshot.identity.identity) ?? {}, {
+    traceId: trace.traceId,
+    spanId: span && /^[0-9a-f]{16}$/u.test(span) && !/^0+$/u.test(span) ? span : undefined
+  });
 }
 
 export function buildAlertInvestigationTopologyPath(route: ReadyRoute, snapshot: AlertInvestigationSnapshot) {
@@ -117,13 +124,20 @@ function buildSignalPath(
   context: ReturnType<typeof exploreContext> extends infer Value ? NonNullable<Value> : never,
   selection: Record<string, string | undefined> = {}
 ) {
+  const { from: start, to: end, timeZone } = route.window;
+  const focused = signal !== 'metrics';
   return buildExplorePath({
     signal,
     timeRange: 'last-30m',
-    start: route.window.from,
-    end: route.window.to,
-    timeZone: route.window.timeZone,
+    start,
+    end,
+    timeZone,
     ...context,
+    // A monitor alone cannot scope the background results list in Explore.
+    monitorId: focused && !context.entityId ? undefined : context.monitorId,
+    returnTo: focused
+      ? alertInvestigationPath({ alertId: route.alertId, start, end, timeZone, returnTo: route.returnTo })
+      : undefined,
     ...selection
   });
 }

@@ -43,6 +43,7 @@ type ReadyState = Extract<LogInvestigationViewState, { kind: 'ready' }>;
 type Props = {
   state: ReadyState;
   evidenceCurrent: boolean;
+  backToAlert?: boolean | undefined;
   onBack: () => void;
   onRefresh: () => void;
   onFocusTrace: (target: 'trace' | 'span') => void;
@@ -61,7 +62,12 @@ export function ExploreLogInvestigationView(props: Props) {
       data-explore-investigation="true"
       aria-label={t('exploreInvestigation.title')}
     >
-      <InvestigationContextBand window={state.route.window} onBack={props.onBack} onRefresh={props.onRefresh} />
+      <InvestigationContextBand
+        window={state.route.window}
+        backToAlert={props.backToAlert}
+        onBack={props.onBack}
+        onRefresh={props.onRefresh}
+      />
       <LogAvailability
         logs={state.snapshot.selectedLog.state}
         traces={traceEvidenceState(state)}

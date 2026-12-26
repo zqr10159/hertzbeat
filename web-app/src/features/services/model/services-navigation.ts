@@ -19,9 +19,8 @@ import type { ServiceIdentity } from './service-observation';
 import { isLogRecordUid } from '@/shared/query-context/log-record-uid';
 import { entityMonitorReturnTo, safeEntityListPath } from '@/features/entity/navigation';
 import {
-  alertRoutePaths,
+  alertInvestigationPath,
   applicationRoutePaths,
-  buildAlertInvestigationRoutePath,
   buildEntityDetailPath,
   entityRoutePaths,
   monitorRoutePaths,
@@ -235,19 +234,8 @@ export function observedServiceOrigin(query: ServicesQuery, origin?: ServiceLoca
 }
 
 function investigationOrigin(query: ServicesQuery, origin: ServiceInvestigationOrigin) {
-  const { start, end, timeZone, returnTo } = origin;
-  if (origin.kind === 'alert') {
-    const params = new URLSearchParams({
-      start: String(start),
-      end: String(end),
-      timeZone,
-      returnTo: normalizeAlertCenterReturnTo(returnTo) ?? alertRoutePaths.center
-    });
-    return {
-      path: buildAlertInvestigationRoutePath(origin.alertId) + '?' + params.toString(),
-      label: 'alertInvestigation.title'
-    };
-  }
+  if (origin.kind === 'alert') return { path: alertInvestigationPath(origin), label: 'alertInvestigation.title' };
+  const { returnTo } = origin;
   if (query.monitorId && query.monitorId !== String(origin.monitorId)) return;
   const serviceInvestigation = { ...origin, returnTo: monitorParent(returnTo) };
   return {

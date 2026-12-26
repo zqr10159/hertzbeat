@@ -146,7 +146,9 @@ function validTraceId(value: string | undefined) {
   return typeof value === 'string' && TRACE_ID_PATTERN.test(value);
 }
 
-function validFocusedWindow(query: ExploreQuery) {
+export function validFocusedWindow(
+  query: Pick<ExploreQuery, 'start' | 'end' | 'timeZone'>
+): query is { start: number; end: number; timeZone: string } {
   return (
     validExactWindow(query.start, query.end) &&
     query.end! - query.start! <= 24 * 60 * 60_000 &&

@@ -18,6 +18,7 @@
 import { applicationRoutePaths } from '@/shared/navigation/app-paths';
 import { canonicalServicesReturnPath } from '@/shared/navigation/services-path';
 import { servicePathQuery } from '@/shared/navigation/service-visit';
+import { focusedAlertReturn } from './explore-return-path';
 import { exploreInvestigationRoute } from './explore-investigation-model';
 import { buildExplorePath, mergeExploreQuery, normalizeExploreReturnTo, parseExploreQuery } from './explore-model';
 import { createTraceNavigation } from './explore-trace-navigation';
@@ -47,6 +48,8 @@ export function traceBackgroundQuery(query: ExploreQuery): ExploreQuery {
 }
 
 export function traceBackgroundPath(query: ExploreQuery) {
+  const alert = query.signal === 'traces' && query.traceId && focusedAlertReturn(query);
+  if (alert) return alert;
   const source = normalizeExploreReturnTo(query.returnTo);
   if (query.signal === 'traces' && query.traceId && source?.startsWith(applicationRoutePaths.topology + '?'))
     return source;
