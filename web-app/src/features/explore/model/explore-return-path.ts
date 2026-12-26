@@ -19,7 +19,7 @@ import { parseLogAnalysis, validLogAnalysis } from '@/platform/perses';
 import { safeTopologyContext } from '@/features/topology/navigation';
 import { alertInvestigationPath, alertRoutePaths, parseInternalRouteUrl } from '@/shared/navigation/app-paths';
 import { canonicalServicesReturnPath } from '@/shared/navigation/services-path';
-import { validFocusedWindow } from './explore-query';
+import { validFocusedWindow } from './explore-field-contract';
 import type { ExploreQueryPatch } from './explore-query-patch';
 
 // A deployment key is encoded once for Services and a second time inside Explore.

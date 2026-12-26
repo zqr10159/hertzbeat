@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { BugOutlined, DeploymentUnitOutlined } from '@ant-design/icons';
+import { DeploymentUnitOutlined, FileSearchOutlined } from '@ant-design/icons';
 import { Link, type LinkProps } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { ServicesQuery } from '@/shared/navigation/services-path';
@@ -65,7 +65,7 @@ export function AlertReleaseSummary(props: Props) {
           <CodeEvidence {...props} />
           {props.inspect && (
             <Link className={styles.inspect} {...props.inspect}>
-              <BugOutlined aria-hidden /> {t('services.changes.inspectCommit')}
+              <FileSearchOutlined aria-hidden /> {t('services.changes.inspectCommit')}
             </Link>
           )}
         </div>

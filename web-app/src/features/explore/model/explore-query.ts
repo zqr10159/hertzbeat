@@ -20,7 +20,7 @@ import { validTelemetrySelection } from './explore-source';
 import { validLogExploreModes } from './explore-log-calculated-v2';
 import { validLogNumericRange } from '@/shared/log-numeric-range';
 import { validLogSort } from './explore-log-order';
-import { isLogRecordUid, validExploreTimeZone, traceLookupError } from './explore-field-contract';
+import { isLogRecordUid, validExactWindow, validFocusedWindow, traceLookupError } from './explore-field-contract';
 import { parseTraceStructure } from './explore-trace-structure';
 
 import { validTraceOperationScope } from './explore-trace-operation';
@@ -146,16 +146,6 @@ function validTraceId(value: string | undefined) {
   return typeof value === 'string' && TRACE_ID_PATTERN.test(value);
 }
 
-export function validFocusedWindow(
-  query: Pick<ExploreQuery, 'start' | 'end' | 'timeZone'>
-): query is { start: number; end: number; timeZone: string } {
-  return (
-    validExactWindow(query.start, query.end) &&
-    query.end! - query.start! <= 24 * 60 * 60_000 &&
-    validExploreTimeZone(query.timeZone)
-  );
-}
-
 function entityInvestigationHandoffState(query: ExploreQuery): 'scoped' | 'invalid' | undefined {
   if (!isPresent(query.entityId) || isPresent(query.monitorId)) return undefined;
   if (query.windowMode === 'preset') return validEntityPreset(query) ? 'scoped' : 'invalid';
@@ -203,12 +193,6 @@ export function exploreUsesExactWindow(query: ExploreQuery) {
 
 function isPresent(value: unknown) {
   return value != null;
-}
-
-function validExactWindow(start: number | undefined, end: number | undefined) {
-  return (
-    start != null && end != null && Number.isSafeInteger(start) && Number.isSafeInteger(end) && start > 0 && start < end
-  );
 }
 
 export const LOG_SEVERITY_CATEGORIES = ['TRACE', 'DEBUG', 'INFO', 'WARN', 'ERROR', 'FATAL'] as const;

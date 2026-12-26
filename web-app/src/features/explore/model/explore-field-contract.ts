@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 
+import type { ExploreQueryPatch } from './explore-query-patch';
+
 export {
   EXPLORE_METRIC_AGGREGATIONS,
   parseMetricAggregation,
@@ -75,6 +77,22 @@ function normalizeOptionalText(value: string | null | undefined) {
 }
 
 export { LOG_RECORD_UID_PATTERN, isLogRecordUid } from '@/shared/query-context/log-record-uid';
+
+export function validExactWindow(start: number | undefined, end: number | undefined) {
+  return (
+    start != null && end != null && Number.isSafeInteger(start) && Number.isSafeInteger(end) && start > 0 && start < end
+  );
+}
+
+export function validFocusedWindow(
+  query: Pick<ExploreQueryPatch, 'start' | 'end' | 'timeZone'>
+): query is { start: number; end: number; timeZone: string } {
+  return (
+    validExactWindow(query.start, query.end) &&
+    query.end! - query.start! <= 24 * 60 * 60_000 &&
+    validExploreTimeZone(query.timeZone)
+  );
+}
 
 export function validExploreTimeZone(value: string | undefined) {
   if (!value) return false;
