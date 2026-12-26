@@ -53,10 +53,19 @@ async function openAlerts(page: Page, grouped: boolean) {
   await expect(page.getByText(name, { exact: true })).toBeVisible();
 }
 
+async function checkAlertTable(page: Page) {
+  const result = await new AxeBuilder({ page }).include('[data-alert-workbench]').analyze();
+  expect(
+    result.violations.flatMap(rule => rule.nodes.map(node => [rule.id, node.target, node.failureSummary]))
+  ).toEqual([]);
+}
+
 for (const width of [360, 1360]) {
   test(
     'alert center exposes a named single investigation and a deliberate group choice at ' + width,
     async ({ page }) => {
+      const theme = width === 360 ? 'default' : 'dark';
+      await page.addInitScript(mode => localStorage.setItem('hertzbeat.theme', mode), theme);
       await page.setViewportSize({ width, height: 920 });
       await openAlerts(page, false);
       const main = page.locator('main');
@@ -74,6 +83,8 @@ for (const width of [360, 1360]) {
         await expect(main.getByText('CRITICAL', { exact: true }).last()).toBeVisible();
         await expect(main.getByText('2026-07-17 08:09:10', { exact: true })).toBeVisible();
       }
+      await direct.hover();
+      await checkAlertTable(page);
       await openAlerts(page, true);
       const choose = main.getByRole('button', { name: name + ' · Investigate (2)' });
       await expect(choose).toBeVisible();
@@ -86,10 +97,7 @@ for (const width of [360, 1360]) {
       await expect(child).toBeInViewport({ ratio: 0.99 });
       const table = main.locator('[data-alert-workbench]');
       expect(await table.evaluate(node => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
-      const result = await new AxeBuilder({ page }).include('[data-alert-workbench]').analyze();
-      expect(
-        result.violations.flatMap(rule => rule.nodes.map(node => [rule.id, node.target, node.failureSummary]))
-      ).toEqual([]);
+      await checkAlertTable(page);
       await choose.press('Space');
       await expect(choose).toHaveAttribute('aria-expanded', 'false');
       await expect(child).toBeHidden();

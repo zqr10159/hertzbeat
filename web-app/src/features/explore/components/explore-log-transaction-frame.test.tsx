@@ -33,6 +33,9 @@ it('uses the existing modal Drawer focus boundary on narrow screens and preserve
     <>
       <button>Behind</button>
       <TransactionRailFrame label="Transaction" onClose={close}>
+        <header>
+          <h2>Selected failure</h2>
+        </header>
         <button>First detail action</button>
         <button>Last detail action</button>
       </TransactionRailFrame>
@@ -40,6 +43,7 @@ it('uses the existing modal Drawer focus boundary on narrow screens and preserve
   );
   const dialog = await screen.findByRole('dialog');
   expect(dialog).toHaveAttribute('aria-modal', 'true');
+  expect(screen.getByRole('heading', { name: 'Selected failure' }).closest('section')).toBeInTheDocument();
   screen.getByRole('button', { name: 'Last detail action' }).focus();
   const end = document.querySelector<HTMLElement>('[data-sentinel="end"]')!;
   end.focus();

@@ -113,5 +113,5 @@
 }
 
 .members a {
-  color: var(--ant-color-link);
+  color: color-mix(in srgb, var(--hb-brand-accent) 64%, var(--hb-text-primary));
 }

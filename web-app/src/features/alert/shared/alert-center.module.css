@@ -359,7 +359,7 @@
 .alertScope {
   display: flex;
   flex-wrap: wrap;
-  color: var(--hb-text-muted);
+  color: var(--hb-text-secondary);
   font-size: 12px;
   line-height: 18px;
 }
@@ -368,7 +368,7 @@
   content: '·';
 }
 .updatedCell {
-  color: var(--hb-text-muted);
+  color: var(--hb-text-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }

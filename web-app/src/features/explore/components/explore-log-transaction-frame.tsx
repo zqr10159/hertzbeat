@@ -48,7 +48,7 @@ export function TransactionRailFrame({
         onClose={onClose}
         styles={{ body: { padding: 'var(--hb-space-3)' } }}
       >
-        <div className={frameStyles.detail}>{children}</div>
+        <section className={frameStyles.detail}>{children}</section>
       </Drawer>
     );
   return (
