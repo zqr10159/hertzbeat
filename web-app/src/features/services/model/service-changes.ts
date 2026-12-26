@@ -106,9 +106,7 @@ export function selectRelease(rows: Release[], anchor: number, selected?: string
   if (selected !== undefined) return rows.find(item => item.key === selected);
   const latest = rows.find(row => row.time <= anchor && row.status === 'SUCCESS');
   if (!latest || (truncated && latest.previous)) return;
-  const conflict = rows.some(
-    row => row.time === latest.time && row.status === 'SUCCESS' && row.version !== latest.version
-  );
+  const conflict = rows.some(row => row.time === latest.time && row.status === 'SUCCESS' && row.key !== latest.key);
   return conflict ? undefined : latest;
 }
 

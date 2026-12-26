@@ -86,6 +86,17 @@ describe('release investigation', () => {
     expect(selectRelease(rows, 500)).toBeUndefined();
     expect(selectRelease(rows, 500, rows[1]!.key)?.event).toEqual(other);
   });
+  it('requires an explicit choice for simultaneous releases even if their version tags match', () => {
+    const rebuild = { ...deployed, eventId: 'rebuild', commitSha: 'f'.repeat(40), runUrl: pipeline + '/45' };
+    for (const events of [
+      [deployed, rebuild],
+      [rebuild, deployed]
+    ]) {
+      const rows = releases({ ...context, events });
+      expect(selectRelease(rows, deployed.time)).toBeUndefined();
+      expect(selectRelease(rows, deployed.time, rows[0]!.key)?.event).toEqual(events[0]);
+    }
+  });
   it('keeps OTLP events navigable and separate from span observations', () => {
     const rows = releases({
       ...context,

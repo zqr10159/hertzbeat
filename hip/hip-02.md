@@ -55,8 +55,9 @@ The CI system submits one immutable record per deployment transition. The
 manager resolves the service in the authenticated workspace and reads
 deployment history for the selected interval plus the preceding successful
 deployment. If the latest successes before the window share one timestamp,
-the API leaves the preceding deployment unset. The warehouse supplies observations and the service's request,
-error and latency trend. The UI overlays the release markers, keeps the alert
+the API leaves the preceding deployment unset. For a tie within the window,
+the user chooses a record even if the version tags match. The warehouse
+supplies observations and the service's request, error and latency trend. The UI overlays the release markers, keeps the alert
 instant visible, and loads detailed evidence on demand.
 
 For example, suppose v1 succeeds at 10:00, a v2 rollout fails at 10:06, v2
