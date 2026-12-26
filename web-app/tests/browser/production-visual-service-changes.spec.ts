@@ -445,6 +445,21 @@ async function expectFitsHorizontally(target: Locator) {
     .toBe(true);
 }
 
+test('long localized measure names stay inside the narrow timeline', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('hertzbeat.locale', 'pt-BR'));
+  await page.setViewportSize({ width: 390, height: 901 });
+  await installChanges(page);
+  await page.goto(url);
+  const chart = page.getByRole('region', { name: 'Linha do tempo' });
+  await expectFitsHorizontally(chart);
+  for (const name of ['Taxa de erros', 'Solicitações observadas', 'Latência P95']) {
+    const label = chart.getByText(name, { exact: true });
+    await expectFitsHorizontally(label);
+    await label.click();
+    await expect(chart.getByRole('radio', { name })).toBeChecked();
+  }
+});
+
 for (const width of [390, 900, 1331]) {
   test('keeps release controls and four comparison columns readable at ' + width + 'px', async ({ page }) => {
     await page.setViewportSize({ width, height: 901 });

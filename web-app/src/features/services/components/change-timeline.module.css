@@ -164,7 +164,16 @@
   .plot {
     height: 88px;
   }
+  .tools :global(.ant-segmented) {
+    max-width: 100%;
+  }
   .tools :global(.ant-segmented-item-label) {
+    display: grid;
+    align-items: center;
+    height: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: var(--hb-line-height-body);
     font-size: var(--hb-font-size-secondary);
     padding-inline: var(--hb-space-2);
   }
