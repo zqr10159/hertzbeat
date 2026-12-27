@@ -16,6 +16,7 @@
  */
 
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { AlertCapabilities } from '../model/alert-capability-model';
@@ -42,8 +43,8 @@ const group: AlertGroup = {
       content: 'Checkout latency is above threshold.',
       status: 'firing',
       triggerTimes: 1,
-      startAt: 1,
-      activeAt: 2,
+      startAt: 1_784_250_000_000,
+      activeAt: 1_784_250_060_000,
       endAt: null
     }
   ],
@@ -64,6 +65,10 @@ describe('Alert Center presentation action access', () => {
     renderResults(capabilities);
 
     expect(screen.getByText('Latency')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Latency · alert.investigate' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/alerts/70/investigate?')
+    );
     expect(screen.queryByRole('checkbox', { name: 'common.tableSelection.selectAll' }) !== null).toBe(
       capabilities.canSelect
     );
@@ -188,6 +193,7 @@ function renderResults(capabilities: AlertCapabilities) {
       onUnacknowledge={vi.fn()}
       onSelectIds={vi.fn()}
       retry={vi.fn()}
-    />
+    />,
+    { wrapper: MemoryRouter }
   );
 }
