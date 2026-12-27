@@ -538,7 +538,7 @@ test('offers registration only for an unassigned, observed deployment without a 
   await expect(deployments(page).getByRole('button', { pressed: true })).toHaveText('2.1');
 });
 
-async function installAlert(page: Page, resolvedAt?: number, monitorId: number | null = null) {
+async function installAlert(page: Page, resolvedAt?: number, monitorId: number | null = null, longMessage?: string) {
   const endpoint = '/api/alerts/7/investigation';
   const snapshot = signalBody(endpoint, new URLSearchParams(range), 'alert-investigation');
   if (!snapshot || !('alertId' in snapshot)) throw new Error('Missing alert investigation fixture');
@@ -567,7 +567,17 @@ async function installAlert(page: Page, resolvedAt?: number, monitorId: number |
     alert: resolvedAt ? { ...snapshot.alert, status: 'resolved', endAt: resolvedAt } : snapshot.alert,
     window: { start, end, anchor },
     identity: { ...snapshot.identity, identity: service },
-    logs: { ...snapshot.logs, state: 'ready', reason: 'observed', records: [log] }
+    logs: {
+      ...snapshot.logs,
+      state: 'ready',
+      reason: 'observed',
+      records: longMessage
+        ? [
+            { ...log, body: longMessage },
+            { ...log, logRecordUid: 'earlier-checkout', timeUnixNano: String(minute(7)) + '123456' }
+          ]
+        : [log]
+    }
   };
   await page.route('**' + endpoint + '?*', route => {
     const params = new URL(route.request().url()).searchParams;
@@ -788,6 +798,50 @@ test('keeps the trigger window and keyboard focus while live checks change and t
   expect(checks).toBe(3);
   expect(details).toBe(2);
   expect(page.url()).toBe(initial);
+});
+
+test('alert evidence rows keep long exceptions clear of adjacent times and copy controls on narrow screens', async ({
+  page
+}) => {
+  const message =
+    'java.lang.NullPointerException: ' + 'Cannot invoke method because the return value is null. '.repeat(4);
+  await installChanges(page);
+  await installAlert(page, undefined, null, message);
+  await page.goto(
+    '/alerts/7/investigate?' + new URLSearchParams({ ...range, timeZone: investigation.timeZone }).toString()
+  );
+  const rows = page.getByRole('region', { name: 'Alert log records' }).getByRole('row');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText(message.trim());
+  for (const width of [390, 421, 480, 708]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect
+      .poll(
+        () =>
+          rows.evaluateAll(([first, next]) => {
+            const text = first?.querySelector('p');
+            const button = first?.querySelector('button');
+            if (!first || !next || !text || !button) return false;
+            const row = first.getBoundingClientRect();
+            const box = text.getBoundingClientRect();
+            const copy = button.getBoundingClientRect();
+            const bottom = getComputedStyle(text).overflowY === 'visible' ? box.top + text.scrollHeight : box.bottom;
+            return (
+              box.width >= 128 &&
+              box.right <= copy.left + 1 &&
+              copy.right <= row.right + 1 &&
+              Math.max(bottom, copy.bottom) <= next.getBoundingClientRect().top + 1
+            );
+          }),
+        { message: 'Log row overlap or clipping at width ' + width }
+      )
+      .toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await rows.first().press('Enter');
+  await expect(page).toHaveURL(
+    url => url.pathname === '/explore' && url.searchParams.get('logRecordUid') === 'failed-checkout'
+  );
 });
 
 test('alert evidence tabs stay visible and keyboard accessible together at 390px', async ({ page }) => {

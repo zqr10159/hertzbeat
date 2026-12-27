@@ -140,6 +140,12 @@
   }
 }
 
+@container alert-history (max-width: 509px) {
+  .frame {
+    max-height: min(340px, 42dvh);
+  }
+}
+
 @container alert-history (min-width: 510px) {
   .frame tbody tr {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
