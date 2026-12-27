@@ -168,7 +168,7 @@ describe('SystemConfigPage', () => {
     expect(controller.retryTimezones).toHaveBeenCalledTimes(1);
   });
 
-  it('locks every editor action and auxiliary retry while a save is pending', async () => {
+  it('locks every editor action and auxiliary retry while a save is pending', () => {
     controller.useSystemConfigResourceController.mockReturnValue(
       buildController({
         dirty: true,
@@ -221,7 +221,7 @@ describe('SystemConfigPage', () => {
     expect(controller.retrySave).not.toHaveBeenCalled();
   });
 
-  it.each([['USER'], ['GUEST']] as const)('keeps settings readable but hides every write action for %s', async () => {
+  it.each([['USER'], ['GUEST']] as const)('keeps settings readable but hides every write action for %s', () => {
     controller.useSystemConfigResourceController.mockReturnValue(buildController({ canConfigure: false }));
     renderPage();
 

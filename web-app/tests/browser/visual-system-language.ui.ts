@@ -27,7 +27,7 @@ const config = '**/api/config/system';
 test('keeps the actual interface, the server draft and each saved language independent', async ({ page }) => {
   await installVisualFixtures(page, 'system-settings');
   const writes: unknown[] = [];
-  let server = { locale: 'en_US', timeZoneId: 'UTC', theme: 'light-ops' };
+  let server: unknown = { locale: 'en_US', timeZoneId: 'UTC', theme: 'light-ops' };
   await page.route(config, async route => {
     if (route.request().method() === 'POST') {
       server = route.request().postDataJSON();
