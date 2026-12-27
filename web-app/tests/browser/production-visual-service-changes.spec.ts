@@ -637,7 +637,7 @@ test('keeps the trigger window and keyboard focus while live checks change and t
   expect(await root.locator('header dl').innerText()).toBe(fixed);
   await installAlert(page, minute(123), 42);
   await page.clock.fastForward(10_100);
-  await expect(root.locator('header')).toContainText('Resolved');
+  await expect(root.locator(':scope > header')).toContainText('Resolved');
   await expect(status).toHaveCount(0);
   await page.clock.fastForward(61_000);
   expect(checks).toBe(3);
