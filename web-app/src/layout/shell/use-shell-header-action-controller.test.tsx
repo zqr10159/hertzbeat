@@ -50,15 +50,10 @@ vi.mock('@/shared/time', () => ({
     manualRefreshOwner: 'active_queries'
   })
 }));
-vi.mock('@/shared/navigation/app-paths', () => ({
-  alertRoutePaths: { center: '/canonical-alerts' },
-  applicationRoutePaths: {
-    lock: '/passport/lock',
-    explore: '/explore',
-    services: '/observability/services',
-    topology: '/topology'
-  }
-}));
+vi.mock('@/shared/navigation/app-paths', async importOriginal => {
+  const paths = await importOriginal<typeof import('@/shared/navigation/app-paths')>();
+  return { ...paths, alertRoutePaths: { ...paths.alertRoutePaths, center: '/canonical-alerts' } };
+});
 vi.mock('@/shared/settings/settings-routes', () => ({
   settingsPaths: { system: '/canonical-settings' }
 }));
@@ -94,6 +89,7 @@ describe('useShellHeaderActionController', () => {
   );
 
   it.each([
+    ['/alerts/7/investigate', '?start=1000&end=2000&timeZone=Asia%2FSeoul'],
     ['/observability/services', ''],
     ['/observability/services', '?start=1000&end=2000'],
     ['/observability/services', '?entityId=7&start=1000&end=2000'],

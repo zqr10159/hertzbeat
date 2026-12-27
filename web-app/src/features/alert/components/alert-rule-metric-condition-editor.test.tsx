@@ -85,7 +85,8 @@ describe('Alert Rule metric condition editor', () => {
     );
     expect(editorStyles).toMatch(/\.conditionModeControl,\s*\.conditionAuthoringControl\s*\{[^}]*grid-column:\s*2;/s);
     expect(editorStyles).toMatch(/\.conditionGroupHeader\s*\{[^}]*justify-content:\s*space-between;/s);
-    expect(editorStyles).toMatch(/\.conditionNested\s*\{[^}]*padding-left:\s*48px;/s);
+    expect(editorStyles).toMatch(/\.conditionNested\s*\{[^}]*padding-inline-start:\s*48px;/s);
+    expect(editorStyles).not.toMatch(/\.conditionNested\s*\{[^}]*border-(?:left|inline-start):/s);
     expect(editorStyles).toMatch(/\.conditionGroup > \.conditionRow\s*\{[^}]*margin-left:\s*48px;/s);
     expect(editorStyles).toMatch(
       /\.conditionRow\s*\{[^}]*grid-template-columns:\s*minmax\(80px, 0\.7fr\) minmax\(56px, 0\.5fr\) minmax\(160px, 1\.5fr\) 32px;/s
