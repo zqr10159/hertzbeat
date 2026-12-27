@@ -48,6 +48,7 @@ type Props = ChangeMonitorSlot &
     selectedVersion: string | undefined;
     sourceFor?: IssueSourceResolver | undefined;
     inspectCommit?: boolean | undefined;
+    onDismiss?: (() => void) | undefined;
     insights: {
       scope: { params: string } | undefined;
       result: ServiceRead<ServiceInsights>;
@@ -138,6 +139,7 @@ function SignalTools({
   RuntimeMetrics,
   LogIssues,
   sourceFor,
+  onDismiss,
   inspectCommit
 }: Props & { source: Exclude<Source, 'monitors'> }) {
   const { t } = useTranslation();
@@ -168,6 +170,7 @@ function SignalTools({
         revision={revision}
         release={release}
         inspectCommit={inspectCommit}
+        onDismiss={onDismiss}
         sourceFor={sourceFor}
       />
     </Suspense>

@@ -97,7 +97,8 @@ export function ServiceChangeWorkspace(props: Props) {
       />
       <ChangeHistory {...{ query, rows, selected, select, settings }} truncated={data.truncated} />
       <ChangeEvidence
-        key={`${inspection.inspectionId}:${query.insightSource ?? ''}`}
+        key={`${inspection.inspectionId}:${inspectCommit ? 'logs' : query.insightSource}`}
+        onDismiss={query.inspect && selected ? () => select(selected.key) : undefined}
         {...{ query, insights, MonitorEvidence, RuntimeMetrics, LogIssues, data, inspectCommit }}
         sourceFor={inspection.compared.sourceFor}
         selectedVersion={version}

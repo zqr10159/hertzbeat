@@ -726,6 +726,54 @@ test('opens a verified line from an alert and keeps the deployed revision separa
   expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual(alert);
 });
 
+test('returning from a failed request leaves a dismissed suspect panel closed and preserves the rollback', async ({
+  page
+}) => {
+  const revisions = [{ repositoryUrl, commitSha: deployed.commitSha, signals: ['logs'] }];
+  const versions = ready.versions.map(row =>
+    row.version === deployed.version ? { ...row, signals: ['logs', 'traces'], revisions } : row
+  );
+  const restored = { ...release(baseline.version, 16, 'a'), rollback: true };
+  const context = { ...ready, versions, events: [restored, failed, deployed, baseline] };
+  await installChanges(page, context);
+  await installIssue(page);
+  await page.route('**/observations/context/changes?*', route => {
+    const params = new URL(route.request().url()).searchParams;
+    if (params.get('start') !== String(deployed.time + 1)) return route.fallback();
+    const phase = phaseResponse(context, params, false);
+    const requestGroups = [{ ...phase.requestGroups[0], sample: { ...sample, sampleTime: minute(7) } }];
+    return route.fulfill({ json: { code: 0, data: { ...phase, requestGroups } } });
+  });
+  const deploymentEvent = JSON.stringify([deployed.source, deployed.eventId]);
+  const releaseQuery = { ...investigation, ...identity, deploymentEvent };
+  const inspect = { ...releaseQuery, inspect: 'commit', insightSource: 'logs' };
+  await page.goto('/observability/services?' + new URLSearchParams(inspect).toString());
+  const panel = page.getByRole('dialog');
+  await expect(panel.getByText('This release changed the failing line')).toBeVisible();
+  const sampleLink = panel.locator('a[href*="logRecordUid="]').first();
+  const sampleUrl = new URL((await sampleLink.getAttribute('href'))!, page.url());
+  const issueReturn = new URL(sampleUrl.searchParams.get('servicesReturnTo')!, page.url());
+  expect(Object.fromEntries(issueReturn.searchParams)).toEqual(inspect);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(page).not.toHaveURL(/[?&]inspect=/u);
+  await expect(page.getByRole('region', { name: 'Related evidence' }).locator('tbody button').first()).toBeFocused();
+  const review = page.getByRole('region', { name: 'Rollback verification' });
+  const trace = review.getByRole('link', { name: /Open failed trace/u });
+  await expect(trace).toBeVisible();
+  await expect(trace).not.toHaveAttribute('href', /%26inspect%3Dcommit/u);
+  const request = new URL((await trace.getAttribute('href'))!, page.url());
+  const back = new URL(request.searchParams.get('servicesReturnTo')!, page.url());
+  expect(Object.fromEntries(back.searchParams)).toEqual(releaseQuery);
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual(releaseQuery);
+  await page.goto(back.href);
+  await expect(review.getByRole('listitem').nth(1)).toHaveAttribute('aria-current', 'true');
+  await expect(review.getByRole('listitem').last().getByRole('link')).toHaveAttribute('href', pipeline.url + '/16');
+  await expect(panel).toHaveCount(0);
+  await page.getByRole('button', { name: 'Find suspect commit' }).press('Enter');
+  await expect(panel.getByText('This release changed the failing line')).toBeVisible();
+});
+
 test('link editors restore the exact action after cancellation and keep Escape inside the drawer', async ({ page }) => {
   await installChanges(page);
   await page.goto(url);

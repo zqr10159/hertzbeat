@@ -43,6 +43,7 @@ export type ChangeLogSlot = {
         release?: string | undefined;
         sourceFor?: IssueSourceResolver | undefined;
         inspectCommit?: boolean | undefined;
+        onDismiss?: (() => void) | undefined;
       }>
     | undefined;
 };

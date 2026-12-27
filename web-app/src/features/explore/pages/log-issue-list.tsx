@@ -35,9 +35,10 @@ type Props = {
   release?: string | undefined;
   sourceFor?: IssueSourceResolver | undefined;
   inspectCommit: boolean;
+  onDismiss?: (() => void) | undefined;
 };
 const initial: IssueFilters = { order: 'users', release: '', filter: '' };
-export function IssueList({ request, query, release = '', sourceFor, inspectCommit }: Props) {
+export function IssueList({ request, query, release = '', sourceFor, inspectCommit, onDismiss }: Props) {
   const [filters, setFilters] = useState({ ...initial, release }),
     [page, setPage] = useState(0);
   const [choice, setSelected] = useState<ReturnType<typeof selectIssue> | null>();
@@ -72,6 +73,7 @@ export function IssueList({ request, query, release = '', sourceFor, inspectComm
           {...{ request, filters, query, sourceFor, inspectCommit }}
           close={() => {
             setSelected(null);
+            onDismiss?.();
             requestAnimationFrame(choice?.restoreFocus ?? focusFirst);
           }}
         />

@@ -295,6 +295,8 @@ In **Releases & changes**, select the successful rollback or the success immedia
 
 For a successful deployment with observed logs, choose **Find suspect commit**. One matching issue opens directly. If several issues match, select the one whose error and stack trace correspond to the failed request.
 
+When a link from an alert opens one issue, **View error sample** takes you to the original log. Return to the service to resume the issue. To check the rollback instead, close the details with **Esc** or **Close**. You can now follow a failed trace and return to the selected deployment without reopening the issue.
+
 You can also open **Related evidence → Logs → Error issues**. Check the **Release** filter against the selected version. This panel filters error records by the resource's `service.version`. Without a version, or if the version exceeds the panel's 256-character limit, check the filter before interpreting the results. Other service findings can cover the whole window.
 
 **Suspect commit** in the issue details uses the first retained occurrence of the issue, which may predate the selection. To enable line attribution, an administrator must separately provide Git and a trusted, complete local repository of the original application on the HertzBeat server. Confirming a web link does not clone, update or authorize a local repository.

@@ -56,9 +56,10 @@ function useEarlierRelease(query: ServicesQuery, selected: Release | undefined) 
 }
 
 function useIssueShortcut(data: ChangeContext, key: string | undefined, version: string | undefined, target: boolean) {
-  const [inspection, setInspection] = useState({ key, target, open: target, sequence: 0 });
-  if (inspection.key !== key || inspection.target !== target)
-    setInspection({ key, target, open: target, sequence: inspection.sequence + 1 });
+  // Closing the detail consumes the deep link. Keep the current issue list and its focus until the release changes.
+  const [inspection, setInspection] = useState({ key, open: target, sequence: 0 });
+  if (inspection.key !== key || (target && !inspection.open))
+    setInspection({ key, open: target, sequence: inspection.sequence + 1 });
   const hasLogs =
     !!version &&
     version.length <= 256 &&
@@ -66,8 +67,6 @@ function useIssueShortcut(data: ChangeContext, key: string | undefined, version:
   return {
     inspectCommit: hasLogs && inspection.open && inspection.key === key,
     inspectionId: inspection.sequence,
-    inspect: hasLogs
-      ? () => setInspection(current => ({ key, target, open: true, sequence: current.sequence + 1 }))
-      : undefined
+    inspect: hasLogs ? () => setInspection({ key, open: true, sequence: inspection.sequence + 1 }) : undefined
   };
 }

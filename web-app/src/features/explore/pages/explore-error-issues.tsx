@@ -32,6 +32,7 @@ export function ExploreErrorIssues({
   revision,
   release,
   sourceFor,
+  onDismiss,
   inspectCommit = false
 }: {
   query: LogExploreQuery;
@@ -40,6 +41,7 @@ export function ExploreErrorIssues({
   release?: string | undefined;
   sourceFor?: IssueSourceResolver | undefined;
   inspectCommit?: boolean | undefined;
+  onDismiss?: (() => void) | undefined;
 }) {
   const { t } = useTranslation();
   const actor = useLogPreferenceScope();
@@ -63,6 +65,7 @@ export function ExploreErrorIssues({
           release={release}
           sourceFor={sourceFor}
           inspectCommit={inspectCommit}
+          onDismiss={onDismiss}
         />
       </Suspense>
     </LogIssueDisclosure>

@@ -67,7 +67,16 @@ export function useServiceChanges(query: ServicesQuery) {
   return {
     ...useServiceChangeRead(query),
     open,
-    select: (deploymentEvent: string) => open({ ...query, deploymentEvent, inspect: undefined }, true)
+    select: (deploymentEvent: string) =>
+      open(
+        {
+          ...query,
+          deploymentEvent,
+          inspect: undefined,
+          insightSource: query.inspect ? undefined : query.insightSource
+        },
+        true
+      )
   };
 }
 
