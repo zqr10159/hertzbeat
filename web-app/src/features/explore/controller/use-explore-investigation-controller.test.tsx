@@ -20,10 +20,11 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { PropsWithChildren } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import * as services from '@/features/services';
 import { loadLogInvestigation, loadTraceInvestigation } from '../api/explore-investigation-api';
 import { ExploreInvestigationContractError } from '../api/explore-investigation-schema';
 import { parseExploreQuery } from '../model/explore-model';
-import { useLogInvestigationController } from './use-log-investigation-controller';
+import { useFocusedLogInvestigation, useLogInvestigationController } from './use-log-investigation-controller';
 import { useTraceInvestigationController } from './use-trace-investigation-controller';
 
 vi.mock('../api/explore-investigation-api', () => ({
@@ -167,6 +168,59 @@ describe('Explore focused investigation controllers', () => {
     loadLog.mockRejectedValueOnce(new ExploreInvestigationContractError());
     await act(() => result.current.refetch());
     await waitFor(() => expect(result.current.state.kind).toBe('contract_error'));
+  });
+
+  it('requests release evidence only for the focused external log, never for inline context or self telemetry', async () => {
+    const verify = vi.spyOn(services, 'useRuntimeCommit').mockReturnValue({ state: 'loading' });
+    const query = logQuery('signal=logs&logRecordUid=event-7&start=1000&end=2000&timeZone=UTC');
+    const snapshot = logSnapshot();
+    const resourceAttributes = {
+      'service.version': '2.3',
+      'vcs.repository.url.full': 'https://git.example.org/shop/checkout',
+      'git.commit.sha': 'a'.repeat(40)
+    };
+    loadLog.mockResolvedValue({
+      ...snapshot,
+      selectedLog: {
+        state: 'ready',
+        source: 'greptime_logs',
+        reason: 'observed',
+        log: {
+          logRecordUid: 'event-7',
+          timeUnixNano: '1500000000',
+          observedTimeUnixNano: null,
+          severityNumber: 17,
+          severityText: 'ERROR',
+          body: 'timeout',
+          traceId,
+          spanId,
+          attributes: {},
+          resourceAttributes,
+          identity: {
+            workspaceId: 'default',
+            entityId: '7',
+            entityType: 'service',
+            serviceName: 'checkout',
+            serviceNamespace: 'shop',
+            deploymentEnvironment: 'prod'
+          }
+        }
+      }
+    });
+    const inline = renderHook(() => useLogInvestigationController(query), { wrapper: wrapper() });
+    await waitFor(() => expect(inline.result.current.state.kind).toBe('ready'));
+    expect(verify).not.toHaveBeenCalled();
+    const focused = renderHook((source: 'external' | 'self') => useFocusedLogInvestigation({ ...query, source }), {
+      wrapper: wrapper(),
+      initialProps: 'external' as 'external' | 'self'
+    });
+    await waitFor(() => expect(focused.result.current.runtimeCommit?.state).toBe('loading'));
+    expect(verify).toHaveBeenLastCalledWith(expect.objectContaining({ signal: 'logs', sampleTime: 1500 }));
+    verify.mockClear();
+    focused.rerender('self');
+    await waitFor(() => expect(focused.result.current.state.kind).toBe('ready'));
+    expect(focused.result.current.runtimeCommit).toBeUndefined();
+    expect(verify.mock.calls.every(([scope]) => scope === undefined)).toBe(true);
   });
 
   it.each(['source', 'workspaceId', 'username'] as const)(

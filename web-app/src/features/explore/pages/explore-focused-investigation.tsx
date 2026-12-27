@@ -29,7 +29,7 @@ import { ExploreLogInvestigationView } from '../components/explore-log-investiga
 import { InvestigationRequestState } from '../components/explore-investigation-request-state';
 import { ExploreTraceInvestigationView } from '../components/explore-trace-investigation-view';
 import { ExploreWorkbench } from '../components/explore-workbench';
-import { useLogInvestigationController } from '../controller/use-log-investigation-controller';
+import { useFocusedLogInvestigation } from '../controller/use-log-investigation-controller';
 import { useTraceInvestigationController } from '../controller/use-trace-investigation-controller';
 import { focusedAlertReturn } from '../model/explore-return-path';
 import type { InvestigationLogRecord } from '../model/explore-investigation-contract';
@@ -109,7 +109,7 @@ export function ExploreFocusedLogPage({
   savedQueries,
   ...common
 }: CommonProps & { query: LogExploreQuery; savedQueries?: SavedQueriesViewModel }) {
-  const { state, evidenceCurrent, refetch, runtimeCommit } = useLogInvestigationController(query);
+  const { state, evidenceCurrent, refetch, runtimeCommit } = useFocusedLogInvestigation(query);
   const metricsPath = state.kind === 'ready' ? buildLogInvestigationMetricsPath(query, state.snapshot) : undefined;
   const topologyPath =
     state.kind === 'ready' && query.source !== 'self'

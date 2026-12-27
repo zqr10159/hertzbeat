@@ -41,7 +41,7 @@ vi.mock('../controller/use-trace-investigation-controller', () => ({
   useTraceInvestigationController: controllers.trace
 }));
 vi.mock('../controller/use-log-investigation-controller', () => ({
-  useLogInvestigationController: controllers.log
+  useFocusedLogInvestigation: controllers.log
 }));
 vi.mock('../components/explore-trace-investigation-view', () => ({
   ExploreTraceInvestigationView: (props: {

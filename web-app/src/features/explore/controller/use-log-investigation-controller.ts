@@ -30,6 +30,13 @@ import { logCommitScope } from '../model/trace-span-runtime';
 import { exploreQueryKeys } from './explore-query-keys';
 import { useLogPreferenceScope } from './use-log-preference-scope';
 
+export function useFocusedLogInvestigation(query: LogExploreQuery) {
+  const detail = useLogInvestigationController(query);
+  const scope = detail.evidenceCurrent && query.source !== 'self' ? logCommitScope(detail.state) : undefined;
+  const runtime = useRuntimeCommit(scope);
+  return { ...detail, runtimeCommit: scope ? runtime : undefined };
+}
+
 export function useLogInvestigationController(query: LogExploreQuery) {
   const route = exploreInvestigationRoute(query);
   const reader = useLogPreferenceScope();
@@ -53,14 +60,9 @@ export function useLogInvestigationController(query: LogExploreQuery) {
     refetchOnWindowFocus: false,
     staleTime: 30_000
   });
-  const state = logInvestigationState(query, route, request);
-  const evidenceCurrent = active && !request.isPlaceholderData && !request.isFetching && !request.error;
-  const scope = evidenceCurrent && query.source !== 'self' ? logCommitScope(state) : undefined;
-  const runtime = useRuntimeCommit(scope);
   return {
-    state,
-    evidenceCurrent,
-    runtimeCommit: scope ? runtime : undefined,
+    state: logInvestigationState(query, route, request),
+    evidenceCurrent: active && !request.isPlaceholderData && !request.isFetching && !request.error,
     refetch: () => (active ? request.refetch().then(() => undefined) : Promise.resolve())
   };
 }
