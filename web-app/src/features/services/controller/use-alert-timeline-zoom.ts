@@ -17,7 +17,7 @@
 
 import { useState } from 'react';
 import type { ExactTimeWindow, InvestigationTimeWindow } from '@/shared/query-context';
-import type { Measure } from '../model/change-timeline';
+import type { Measure, TimelineZoom } from '../model/change-timeline';
 
 type Scope = { alertId: number; window: InvestigationTimeWindow };
 type Selection = {
@@ -26,12 +26,6 @@ type Selection = {
   original: ExactTimeWindow;
   range: ExactTimeWindow;
   measure: Measure;
-};
-
-export type TimelineZoom = {
-  onZoom: (range: ExactTimeWindow, measure: Measure) => void;
-  onReset: (() => void) | undefined;
-  measure: Measure | undefined;
 };
 
 export function useAlertTimelineZoom(

@@ -15,10 +15,17 @@
  * limitations under the License.
  */
 
+import type { ExactTimeWindow } from '@/shared/query-context';
 import type { ChangePoint } from './service-changes';
 
 export const measures = ['errorRate', 'requests', 'latencyP95'] as const;
 export type Measure = (typeof measures)[number];
+
+export type TimelineZoom = {
+  onZoom: (range: ExactTimeWindow, measure: Measure) => void;
+  onReset: (() => void) | undefined;
+  measure: Measure | undefined;
+};
 
 function valueOf(row: ChangePoint, metric: Measure) {
   if (metric === 'latencyP95') return row.latencyP95Ms;

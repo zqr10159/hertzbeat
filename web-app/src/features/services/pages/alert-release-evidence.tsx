@@ -15,12 +15,12 @@
  * limitations under the License.
  */
 
-import type { TimelineZoom } from '../controller/use-alert-timeline-zoom';
 import type { ExactTimeWindow } from '@/shared/query-context';
 import { useTranslation } from 'react-i18next';
 import { buildServicesPath, type ServicesQuery } from '@/shared/navigation/services-path';
 import { serviceEvidenceTarget } from '@/shared/navigation/service-return-state';
 import { serviceEntryState, type ServiceLocation } from '@/shared/navigation/service-visit';
+import type { TimelineZoom } from '../model/change-timeline';
 import { buildResourceSamplePath } from '../model/services-navigation';
 import type { ServiceInsight } from '../model/service-insights';
 import { useServiceChangeRead } from '../controller/use-service-changes';
