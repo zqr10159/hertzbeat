@@ -15,11 +15,11 @@
  * limitations under the License.
  */
 
-import packageMetadata from '../../package.json';
+import { version } from '../../package.json';
 
 export const appMetadata = {
   name: 'HertzBeat',
-  version: packageMetadata.version,
+  version,
   website: 'https://hertzbeat.apache.org/',
   documentation: 'https://hertzbeat.apache.org/docs/',
   repository: 'https://github.com/apache/hertzbeat',
