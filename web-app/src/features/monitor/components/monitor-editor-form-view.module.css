@@ -15,6 +15,21 @@
  * limitations under the License.
  */
 
+.editor {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  max-height: var(--hb-shell-body-height);
+}
+
+.scroll {
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--hb-space-5);
+  padding: var(--hb-space-5) var(--hb-space-1);
+  overflow-y: auto;
+}
+
 .formRail {
   width: 100%;
   max-width: var(--hb-form-rail-width);

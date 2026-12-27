@@ -77,12 +77,20 @@ describe('InstrumentationPage immersive onboarding shell', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'instrumentation.v2.title' })).toBeInTheDocument();
     expect(screen.getByText('HertzBeat')).toBeVisible();
     expect(screen.getAllByText(/^instrumentation\.v2\.guided\.shortStage\./)).toHaveLength(4);
-    expect(styles).toMatch(/\.onboardingHeader\s*\{[^}]*position:\s*(?!fixed)/);
-    expect(styles).toMatch(/\.onboardingHeader\s*\{[^}]*background:\s*var\(--hb-bg-shell\)/);
-    expect(styles).toMatch(/\.flowRail\s*\{[^}]*background:\s*var\(--hb-bg-shell\)/);
+    expect(screen.getByRole('complementary').querySelector('[aria-current="step"]')).toHaveTextContent(
+      'instrumentation.v2.guided.shortStage.source'
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'instrumentation.action.exit' }));
     expect(screen.getByText('dashboard destination')).toBeVisible();
+  });
+
+  it('uses the operational surface edge to edge and keeps navigation actions lightweight', () => {
+    renderPage();
+    expect(styles).toMatch(/\.page\s*\{[^}]*background:\s*var\(--hb-bg-navigation\)/);
+    expect(styles).not.toMatch(/var\(--hb-(bg-shell|page-inset-inline)\)/);
+    const header = screen.getByRole('banner');
+    for (const button of header.querySelectorAll('button')) expect(button).toHaveClass('ant-btn-text');
   });
 
   it('uses the header Back action inside a started flow without leaving onboarding', () => {

@@ -31,7 +31,9 @@ for (const width of [1331, 900, 390]) {
     const initial = await navigation.boundingBox();
     expect(initial?.height).toBeGreaterThan(0);
     // Translated header actions wrap on narrow screens. Scroll past the actual sticky threshold.
-    await page.evaluate(y => window.scrollTo(0, y), initial!.y + initial!.height);
+    const content = page.getByRole('main');
+    await content.evaluate((el, y) => el.scrollTo(0, y), initial!.y + initial!.height);
+    expect(await content.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
     await settleVisualPage(page);
     const headerGap = () =>
       navigation.evaluate(
@@ -50,7 +52,7 @@ for (const width of [1331, 900, 390]) {
     expect(Math.abs(await headerGap())).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1);
 
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await content.evaluate(el => el.scrollTo(0, 0));
     await settleVisualPage(page);
     await expect.poll(async () => (await navigation.boundingBox())?.y).toBeCloseTo(initial!.y, 0);
     await expect(actions.first()).toHaveAttribute('aria-current', 'location');

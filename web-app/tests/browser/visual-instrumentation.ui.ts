@@ -134,6 +134,70 @@ async function checkPrivate(page: Page) {
   expect(leaks).toEqual([]);
 }
 
+async function expectWizardLayout(page: Page) {
+  const header = await rect(page.getByRole('banner'));
+  const step = await rect(page.locator('aside [aria-current="step"]'));
+  const main = await rect(page.getByRole('main'));
+  const brand = await rect(page.getByRole('banner').getByRole('img', { name: 'HertzBeat' }));
+  expect.soft(step.y - header.bottom).toBeGreaterThanOrEqual(8);
+  expect.soft(main.y - step.bottom).toBeGreaterThanOrEqual(12);
+  expect.soft(Math.abs(main.x - brand.x)).toBeLessThanOrEqual(1);
+  const { clientWidth, scrollWidth } = await page.evaluate(() => ({
+    clientWidth: document.documentElement.clientWidth,
+    scrollWidth: document.documentElement.scrollWidth
+  }));
+  expect.soft(scrollWidth).toBeLessThanOrEqual(clientWidth);
+  expect.soft(Math.min(main.x, clientWidth - main.right)).toBeGreaterThanOrEqual(12);
+  return main.width;
+}
+
+for (const [width, locale, theme] of [
+  [1309, 'zh-CN', 'default'],
+  [1058, 'en-US', 'dark'],
+  [390, 'zh-CN', 'dark'],
+  [390, 'en-US', 'default']
+] as const) {
+  test(`source selection uses one surface at ${width}px in ${locale} ${theme}`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 881 });
+    await openVisualPage(page, 'instrumentation', locale, theme);
+    const workspace = await expectWizardLayout(page);
+    const surfaces = await page.locator('html, header, aside:has([aria-current="step"]), main').evaluateAll(nodes =>
+      nodes.map(node => {
+        for (let el: Element | null = node; el; el = el.parentElement) {
+          const color = getComputedStyle(el).backgroundColor;
+          if (color !== 'rgba(0, 0, 0, 0)') return color;
+        }
+        return 'transparent';
+      })
+    );
+    expect.soft(surfaces).toEqual([surfaces[0], surfaces[0], surfaces[0], surfaces[0]]);
+    const heading = await rect(page.locator('main h2').first());
+    const categories = await rect(page.getByRole('main').getByRole('navigation'));
+    expect.soft(Math.abs(heading.x - categories.x)).toBeLessThanOrEqual(1);
+    expect.soft(Math.abs(categories.width - workspace)).toBeLessThanOrEqual(1);
+    const edges = await page.locator('header button, main [data-source-id]').evaluateAll(nodes =>
+      nodes.map(node => {
+        const { left, right } = node.getBoundingClientRect();
+        return Math.min(left, document.documentElement.clientWidth - right);
+      })
+    );
+    expect(Math.min(...edges)).toBeGreaterThanOrEqual(8);
+  });
+}
+
+test('settings, access and the generated guide retain the same workspace at 1058px', async ({ page }) => {
+  await page.setViewportSize({ width: 1058, height: 881 });
+  await openForm(page, route =>
+    route.fulfill({ json: { code: 0, data: guide(route.request().postDataJSON() as RenderRequest) } })
+  );
+  const width = await expectWizardLayout(page);
+  const submit = await destination(page);
+  expect(await expectWizardLayout(page)).toBeCloseTo(width, 0);
+  await submit.click();
+  await expect(page.locator('[data-guide-block="send"]')).toBeVisible();
+  expect(await expectWizardLayout(page)).toBeCloseTo(width, 0);
+});
+
 test('D03 D05 invalid then corrected script keeps its scroll position above the enabled footer', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 580 });
   await openForm(page, route => route.abort());

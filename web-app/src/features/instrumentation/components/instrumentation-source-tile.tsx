@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { ArrowRightOutlined } from '@ant-design/icons';
 import { Tooltip, Typography } from 'antd';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -29,9 +30,9 @@ const sourceDetails: Record<string, string> = {
   quick_start: 'telemetrygen',
   java: 'Spring Boot · JAR',
   dotnet: 'ASP.NET Core',
-  nodejs: 'Node.js · Express',
+  nodejs: 'Express',
   python: 'Django · Flask',
-  php: 'PHP · Laravel',
+  php: 'Laravel',
   go: 'SDK',
   other_languages: 'OTEL_*',
   cpp: 'C++17',
@@ -72,10 +73,14 @@ function SourceStatus({ source }: { source: SourceEntry }) {
   ));
 }
 
-export function InstrumentationSourceTile(props: { source: SourceEntry; onSelect: (sourceId: string) => void }) {
-  const { t } = useTranslation();
-  const source = props.source;
+type SourceTileProps = {
+  source: SourceEntry;
+  onSelect: (sourceId: string) => void;
+  featured?: boolean;
+};
 
+export function InstrumentationSourceTile({ source, onSelect, featured }: SourceTileProps) {
+  const { t } = useTranslation();
   const description = useId();
   const collector = forwardingCollector(source.id);
   const hybrid = collector === 'hertzbeat_hybrid_collector';
@@ -107,20 +112,23 @@ export function InstrumentationSourceTile(props: { source: SourceEntry; onSelect
           aria-label={name}
           aria-describedby={description}
           data-source-id={source.id}
-          onClick={() => props.onSelect(source.id)}
+          onClick={() => onSelect(source.id)}
         >
           <InstrumentationSourceIcon source={source} />
           <span className={styles.sourceInfo}>
-            <span className={styles.sourceName}>
-              {name}
-              <SourceStatus source={source} />
+            <span className={styles.sourceSummary}>
+              <span className={styles.sourceName}>
+                {name}
+                <SourceStatus source={source} />
+              </span>
+              <span className={styles.sourceDetail}>{sourceDetails[source.id]}</span>
             </span>
-            <span className={styles.sourceDetail}>{sourceDetails[source.id]}</span>
-            <span className={styles.sourceDetail}>
+            <span className={styles.sourceSignals}>
               {!hybrid && <>{via} · </>}
               {signalText}
             </span>
           </span>
+          {featured && <ArrowRightOutlined className={styles.sourceArrow} aria-hidden />}
           <span id={description} className={styles.sourceAssistiveText}>
             {path}. {detail} {statuses}
           </span>
@@ -135,7 +143,7 @@ export function HybridTasks({ sources, onSource }: { sources: SourceEntry[]; onS
   if (!sources.length) return null;
   return (
     <section
-      className={directoryStyles.hybrid}
+      className={styles.sourceGroup}
       aria-label={t('instrumentation.v2.directory.source.hertzbeat_hybrid_collector')}
     >
       <div className={directoryStyles.hybridHeader}>
@@ -144,7 +152,7 @@ export function HybridTasks({ sources, onSource }: { sources: SourceEntry[]; onS
         </Typography.Title>
         <Typography.Text type="secondary">{t('instrumentation.v2.directory.hybridTasks')}</Typography.Text>
       </div>
-      <div className={directoryStyles.tasks}>
+      <div className={styles.sourceGrid} data-source-group="hybrid">
         {sources.map(source => (
           <InstrumentationSourceTile key={source.id} source={source} onSelect={onSource} />
         ))}

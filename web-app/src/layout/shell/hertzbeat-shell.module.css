@@ -18,12 +18,19 @@
 @import './hertzbeat-shell-notifications.css';
 @import './hertzbeat-shell-actions.css';
 
+/* The page scrolls inside the shell, so the viewport needs no extra scrollbar gutter. */
+:global(html):has(.shell) {
+  scrollbar-gutter: auto;
+}
+
 .shell {
   --hb-shell-header-height: 52px;
+  --hb-shell-status-height: 24px;
+  --hb-shell-body-height: calc(100dvh - var(--hb-shell-header-height) - var(--hb-shell-status-height));
   --hb-shell-sidebar-width: 220px;
   width: 100%;
   max-width: 100vw;
-  min-height: 100vh;
+  min-height: 100dvh;
   color: var(--hb-text-primary);
   background: var(--hb-bg-canvas);
   overflow-x: clip;
@@ -89,7 +96,7 @@
   grid-template-columns: var(--hb-shell-sidebar-width) minmax(0, 1fr);
   width: 100%;
   min-width: 0;
-  min-height: calc(100vh - var(--hb-shell-header-height));
+  height: var(--hb-shell-body-height);
   overflow-x: clip;
   overflow-y: visible;
   transition: grid-template-columns 160ms ease;
@@ -100,7 +107,7 @@
   top: var(--hb-shell-header-height);
   display: grid;
   grid-template-rows: minmax(0, 1fr) 40px;
-  height: calc(100vh - var(--hb-shell-header-height));
+  height: var(--hb-shell-body-height);
   border-right: 1px solid var(--hb-border-subtle);
   background: var(--hb-bg-navigation);
   overflow: hidden;
@@ -383,36 +390,48 @@
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  min-height: calc(100vh - var(--hb-shell-header-height));
-  padding: 22px 28px 40px;
+  height: var(--hb-shell-body-height);
   background: var(--hb-bg-navigation);
   overflow-x: auto;
+  overflow-y: auto;
 }
 
-.content:has([data-ai-workspace='true']) {
+/* Keep page padding out of the scrollport so sticky controls meet its edges. */
+.routeContent {
+  display: grid;
+  padding: 22px 28px 40px;
+}
+
+.routeContent:has([data-ai-workspace='true']) {
   padding-bottom: 0;
 }
 
-:where(.content > *) {
+.routeContent:has([data-monitor-editor-scroll]) {
+  padding-block: 0;
+}
+
+.content [data-ai-workspace='true'] {
+  max-height: calc(var(--hb-shell-body-height) - 22px);
+}
+
+@media (width > 768px) {
+  .content [data-explore-workspace='true'] {
+    max-height: calc(var(--hb-shell-body-height) - var(--hb-space-4));
+  }
+}
+
+:where(.content > *, .routeContent > *) {
   grid-template-columns: minmax(0, 1fr);
   width: 100%;
   min-width: 0;
-}
-
-/* Keep these sticky controls anchored to the document scrollport. */
-.content:has([data-hb-operational-page][data-mode='form'] [data-hb-operational-form-actions]),
-.content:has([data-monitor-sticky-toolbar]),
-.content:has([data-entity-detail-navigation]) {
-  overflow-x: clip;
-  overflow-y: visible;
 }
 
 .content:has([data-monitor-sticky-toolbar]) [data-hb-operational-result-region] {
   overflow-x: auto;
 }
 
-.content:has([data-hb-operational-page][data-inset='compact']),
-.content:has([data-explore-investigation='true']) {
+.routeContent:has([data-hb-operational-page][data-inset='compact']),
+.routeContent:has([data-explore-investigation='true']) {
   padding: 0 16px 16px;
 }
 
@@ -454,8 +473,8 @@
 }
 
 @media (max-width: 700px) {
-  .content:has([data-hb-operational-page][data-inset='compact']),
-  .content:has([data-explore-investigation='true']) {
+  .routeContent:has([data-hb-operational-page][data-inset='compact']),
+  .routeContent:has([data-explore-investigation='true']) {
     padding-inline: 12px;
   }
 
@@ -489,11 +508,6 @@
 
   .headerSpine > * {
     flex: 0 0 auto;
-  }
-
-  .headerSpine > :first-child {
-    grid-area: 1 / 2;
-    justify-self: end;
   }
 
   .headerSpine .headerTime {

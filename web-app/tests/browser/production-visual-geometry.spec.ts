@@ -46,6 +46,61 @@ test('geometry checker distinguishes alternative densities from drift in one row
   );
 });
 
+test('a padded affix wrapper cannot hide a full-height search input drifting below its icon', async ({ page }) => {
+  await page.setContent(`<style>
+    .ant-input-affix-wrapper{box-sizing:border-box;display:inline-flex;height:32px;border:1px solid;padding:4.5px 8px}
+    .ant-input-prefix{display:flex;align-items:center}
+    input{appearance:none;box-sizing:border-box;border:0;padding:0;font:13px/20px sans-serif}
+  </style>
+  <span class="ant-input-affix-wrapper">
+    <span class="ant-input-prefix"><svg aria-hidden="true" width="14" height="14"></svg></span>
+    <input class="ant-input" type="search" placeholder="Search filter fields">
+  </span>`);
+  const clean = await inspectGeometry(page);
+  expect(clean.checks).toMatchObject({ controls: 1, inputs: 1, affixes: 1 });
+  expect(clean.issues).toEqual([]);
+  await page.addStyleTag({ content: 'input.ant-input{height:32px}' });
+  expect((await inspectGeometry(page)).issues).toEqual([
+    expect.objectContaining({ rule: 'input-center', target: 'Search filter fields', deltaPx: 5.5 })
+  ]);
+});
+
+test('affix checks follow visible icons and skip multiline and hidden fields', async ({ page }) => {
+  await page.setContent(`<style>
+    .ant-input-affix-wrapper{display:flex;width:260px;height:36px}
+    .ant-input-prefix,.ant-input-suffix{display:flex;align-items:center}
+    svg{display:block;width:14px;height:14px}
+    .ant-input-clear-icon-hidden{appearance:none;padding:0;border:0;visibility:hidden}
+    .ant-input-suffix{transform:translateY(4px)}
+    input{transform:translateY(1px)}
+  </style>
+  <div class="ant-input-affix-wrapper">
+    <span class="ant-input-prefix"><span aria-hidden="true"><svg></svg></span></span>
+    <input class="ant-input" aria-label="Filter" value="query">
+    <span class="ant-input-suffix">
+      <button class="ant-input-clear-icon-hidden" aria-label="Clear"><svg></svg></button>
+    </span>
+  </div>
+  <div class="ant-input-affix-wrapper ant-input-textarea-affix-wrapper">
+    <textarea class="ant-input"></textarea><span class="ant-input-suffix">10/50</span>
+  </div>
+  <div class="ant-input-affix-wrapper">
+    <input class="ant-input" style="opacity:0"><span class="ant-input-suffix"><svg></svg></span>
+  </div>`);
+  const clean = await inspectGeometry(page);
+  expect(clean.checks).toMatchObject({ inputs: 1, affixes: 1 });
+  expect(clean.issues).toEqual([]);
+  await page.addStyleTag({
+    content: '.ant-input-prefix svg{transform:translateY(-3px)} .ant-input-clear-icon-hidden{visibility:visible}'
+  });
+  const broken = await inspectGeometry(page);
+  expect(broken.checks).toMatchObject({ inputs: 1, affixes: 2 });
+  expect(broken.issues).toEqual([
+    expect.objectContaining({ rule: 'input-prefix-center', target: 'Filter', deltaPx: -3 }),
+    expect.objectContaining({ rule: 'input-suffix-center', target: 'Filter', deltaPx: 4 })
+  ]);
+});
+
 test('geometry checker reports detached controls even when a result view omitted its toolbar', async ({ page }) => {
   await page.setContent(`<div data-explore-logs-region="result" style="display:flex;flex-direction:column">
     <button style="height:32px"><span data-facet-toggle-label>Hide filters</span></button>

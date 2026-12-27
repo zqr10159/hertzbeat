@@ -19,6 +19,9 @@
     },
     "status": {
       "summary": "執行狀態",
+      "healthy": "執行正常",
+      "issue": "執行異常",
+      "failed": "無法取得狀態",
       "server": "伺服器",
       "greptime": "GreptimeDB",
       "collector": "採集器",
@@ -48,6 +51,7 @@
         "error": "無法載入執行狀態"
       },
       "reason": {
+        "unknown": "未提供具體原因",
         "server_unavailable": "伺服器無法使用",
         "storage_unavailable": "儲存空間無法使用",
         "storage_query_failed": "儲存空間查詢失敗",

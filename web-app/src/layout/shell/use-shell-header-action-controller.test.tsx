@@ -21,13 +21,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sessionLockStorageKey } from '@/core/auth/session-lock-storage';
 
 const runtime = vi.hoisted(() => ({
-  changeLocale: vi.fn<(locale: string, options?: { signal?: AbortSignal }) => Promise<boolean>>(),
   fullscreenToggle: vi.fn(),
   go: vi.fn(),
   logout: vi.fn(),
   messageError: vi.fn(),
-  persistPreferences: vi.fn(),
-  readLocale: vi.fn(),
   replaceIdentity: vi.fn(),
   setTheme: vi.fn()
 }));
@@ -35,7 +32,7 @@ const runtime = vi.hoisted(() => ({
 vi.mock('@refinedev/core', () => ({ useGo: () => runtime.go }));
 vi.mock('antd', () => ({ App: { useApp: () => ({ message: { error: runtime.messageError } }) } }));
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string) => key, i18n: { resolvedLanguage: 'en-US' } })
+  useTranslation: () => ({ t: (key: string) => key })
 }));
 vi.mock('@/core/auth/session-api', () => ({
   anonymousSession: { authenticated: false },
@@ -43,14 +40,6 @@ vi.mock('@/core/auth/session-api', () => ({
 }));
 vi.mock('@/core/auth/session-identity-context', () => ({
   useSessionIdentityBoundary: () => runtime.replaceIdentity
-}));
-vi.mock('@/core/i18n/i18n', () => ({
-  loadLocale: runtime.changeLocale,
-  resolveLocale: () => 'en-US'
-}));
-vi.mock('@/core/runtime-preferences', () => ({
-  persistSystemPreferences: runtime.persistPreferences,
-  readRuntimeLocale: runtime.readLocale
 }));
 vi.mock('@/core/runtime-theme-context', () => ({
   useRuntimeTheme: () => ({ theme: 'dark', setTheme: runtime.setTheme })
@@ -86,8 +75,6 @@ describe('useShellHeaderActionController', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.sessionStorage.clear();
-    runtime.readLocale.mockReturnValue('en-US');
-    runtime.changeLocale.mockResolvedValue(true);
     runtime.fullscreenToggle.mockResolvedValue('changed');
     runtime.logout.mockResolvedValue(undefined);
   });
@@ -133,18 +120,16 @@ describe('useShellHeaderActionController', () => {
     expect(result.current.showTimeControl).toBe(true);
   });
 
-  it('coordinates theme, explicit language selection, and route actions', async () => {
+  it('coordinates theme and route actions', async () => {
     const { result } = renderHook(() => useShellHeaderActionController());
 
     act(() => result.current.setDarkTheme(false));
-    await act(() => result.current.changeLanguage('ja-JP'));
     await act(() => result.current.openAlerts());
     await act(() => result.current.openSettings());
 
     expect(result.current).not.toHaveProperty('refresh');
+    expect(result.current).not.toHaveProperty('changeLanguage');
     expect(runtime.setTheme).toHaveBeenCalledWith('default');
-    expect(runtime.persistPreferences).toHaveBeenCalledWith({ locale: 'ja-JP', theme: 'dark' });
-    expect(runtime.changeLocale).toHaveBeenCalledWith('ja-JP', { signal: expect.any(AbortSignal) });
     expect(runtime.go).toHaveBeenCalledWith({ to: '/canonical-alerts', type: 'push' });
     expect(runtime.go).toHaveBeenCalledWith({ to: '/canonical-settings', type: 'push' });
   });
@@ -167,100 +152,6 @@ describe('useShellHeaderActionController', () => {
 
     expect(runtime.messageError).toHaveBeenCalledOnce();
     expect(runtime.messageError).toHaveBeenCalledWith('shell.actions.fullscreenFailed');
-  });
-
-  it('publishes and persists only the latest rapid locale selection', async () => {
-    let storedLocale = 'en-US';
-    let publishedLocale = 'en-US';
-    const older = deferred<void>();
-    runtime.readLocale.mockImplementation(() => storedLocale);
-    runtime.persistPreferences.mockImplementation(({ locale }: { locale: string }) => {
-      storedLocale = locale;
-    });
-    runtime.changeLocale
-      .mockImplementationOnce(async (locale: string, options?: { signal?: AbortSignal }) => {
-        await older.promise;
-        if (options?.signal?.aborted) return false;
-        publishedLocale = locale;
-        return true;
-      })
-      .mockImplementationOnce((locale: string, options?: { signal?: AbortSignal }) => {
-        if (options?.signal?.aborted) return Promise.resolve(false);
-        publishedLocale = locale;
-        return Promise.resolve(true);
-      });
-    const { result } = renderHook(() => useShellHeaderActionController());
-
-    let first!: Promise<boolean>;
-    let second!: Promise<boolean>;
-    act(() => {
-      first = result.current.changeLanguage();
-      second = result.current.changeLanguage();
-    });
-
-    await expect(second).resolves.toBe(true);
-    expect(publishedLocale).toBe('zh-TW');
-    expect(storedLocale).toBe('zh-TW');
-    expect(runtime.persistPreferences).toHaveBeenCalledTimes(1);
-
-    older.resolve();
-    await expect(first).resolves.toBe(false);
-    expect(publishedLocale).toBe('zh-TW');
-    expect(storedLocale).toBe('zh-TW');
-    expect(runtime.persistPreferences).toHaveBeenCalledTimes(1);
-  });
-
-  it('does not publish or persist a locale after the controller unmounts', async () => {
-    const pending = deferred<void>();
-    let published = false;
-    runtime.changeLocale.mockImplementationOnce(async (_locale: string, options?: { signal?: AbortSignal }) => {
-      await pending.promise;
-      if (options?.signal?.aborted) return false;
-      published = true;
-      return true;
-    });
-    const { result, unmount } = renderHook(() => useShellHeaderActionController());
-
-    const command = result.current.changeLanguage();
-    unmount();
-    pending.resolve();
-
-    await expect(command).resolves.toBe(false);
-    expect(published).toBe(false);
-    expect(runtime.persistPreferences).not.toHaveBeenCalled();
-  });
-
-  it('ignores an older locale failure after a newer selection succeeds', async () => {
-    const older = deferred<void>();
-    runtime.changeLocale
-      .mockImplementationOnce(async () => {
-        await older.promise;
-        throw new Error('stale locale failure');
-      })
-      .mockResolvedValueOnce(true);
-    const { result } = renderHook(() => useShellHeaderActionController());
-
-    const first = result.current.changeLanguage();
-    const second = result.current.changeLanguage();
-    await expect(second).resolves.toBe(true);
-    older.resolve();
-
-    await expect(first).resolves.toBe(false);
-    expect(runtime.persistPreferences).toHaveBeenCalledTimes(1);
-    expect(runtime.persistPreferences).toHaveBeenLastCalledWith({ locale: 'zh-TW', theme: 'dark' });
-  });
-
-  it('does not persist a current locale failure and retries the same selection', async () => {
-    runtime.changeLocale.mockRejectedValueOnce(new Error('current locale failure')).mockResolvedValueOnce(true);
-    const { result } = renderHook(() => useShellHeaderActionController());
-
-    await expect(result.current.changeLanguage()).resolves.toBe(false);
-    expect(runtime.persistPreferences).not.toHaveBeenCalled();
-
-    await expect(result.current.changeLanguage()).resolves.toBe(true);
-    expect(runtime.changeLocale).toHaveBeenNthCalledWith(2, 'zh-CN', { signal: expect.any(AbortSignal) });
-    expect(runtime.persistPreferences).toHaveBeenCalledOnce();
-    expect(runtime.persistPreferences).toHaveBeenCalledWith({ locale: 'zh-CN', theme: 'dark' });
   });
 
   it('replaces the client identity only after logout succeeds', async () => {

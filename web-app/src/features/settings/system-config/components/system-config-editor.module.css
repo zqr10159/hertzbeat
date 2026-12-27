@@ -15,6 +15,32 @@
  * limitations under the License.
  */
 
+.interfaceLanguage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(180px, 32%);
+  align-items: center;
+  gap: var(--hb-space-3);
+  width: min(100%, 680px);
+  padding-bottom: var(--hb-space-5);
+  border-bottom: 1px solid var(--ant-color-border-secondary);
+  color: var(--hb-text-secondary);
+}
+
+.interfaceLanguage label {
+  color: var(--hb-text-primary);
+  font-weight: var(--hb-font-weight-medium);
+}
+
+.interfaceLanguage [role='alert'] {
+  color: var(--ant-color-error-text);
+}
+
+@media (max-width: 600px) {
+  .interfaceLanguage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .section {
   display: grid;
   gap: var(--hb-space-4);

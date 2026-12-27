@@ -21,7 +21,7 @@ import { ExploreLogGroupingControls } from './explore-log-grouping-controls';
 import { ExploreLogMeasureControls } from './explore-log-measure-controls';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { AnalysisRanking } from './explore-log-analysis-ranking';
-import { Button, type RefSelectProps } from 'antd';
+import { Button, Space, type RefSelectProps } from 'antd';
 import {
   PieChartOutlined,
   AppstoreOutlined,
@@ -135,22 +135,22 @@ export function ExploreLogAnalysisRepresentations({
   const views: LogAnalysisState['representation'][] = ['logs', 'timeseries'];
   if (groupedViews && !comparison && !transform) views.push('table', 'toplist', 'pie', 'treemap');
   return (
-    <div
-      className={representationStyles.representations}
-      data-log-representations
-      role="group"
-      aria-label={t('explore.logAnalysis.representation')}
-    >
-      <span className={representationStyles.representationLabel} aria-hidden="true">
-        {t('explore.logAnalysis.representation')}
-      </span>
-      <div className={representationStyles.segmented}>
+    <div className={representationStyles.representations} data-log-representations>
+      <Space.Compact
+        className={representationStyles.segmented}
+        role="group"
+        aria-label={t('explore.logAnalysis.representation')}
+      >
+        <span className={representationStyles.representationLabel} aria-hidden="true">
+          {t('explore.logAnalysis.representation')}
+        </span>
         {views.map(kind => {
           const reason = representationReason(kind, comparison, transform, multipleDimensions);
           return (
             <Button
               key={kind}
               icon={representationIcons[kind]}
+              type={value === kind ? 'primary' : 'default'}
               disabled={disabled || Boolean(reason)}
               title={reason ? t(reason) : undefined}
               aria-pressed={value === kind}
@@ -160,7 +160,7 @@ export function ExploreLogAnalysisRepresentations({
             </Button>
           );
         })}
-      </div>
+      </Space.Compact>
       {settingsAction && <div className={representationStyles.settingsAction}>{settingsAction}</div>}
     </div>
   );

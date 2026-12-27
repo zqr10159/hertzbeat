@@ -104,22 +104,35 @@ test(
       expect(await urls()).toEqual(endpoints);
     });
     const change = async (field: string, option: string, save: string | RegExp) => {
-      await chooseOption(page, page.getByRole('combobox', { name: field }), option);
-      const saved = await exchange(page, 'POST', config, () => button(page, save).click());
+      await chooseOption(page, page.getByRole('combobox', { name: field, exact: true }), option);
+      const [saved] = await Promise.all([
+        exchange(page, 'POST', config, () => button(page, save).click()),
+        page.waitForEvent(
+          'framenavigated',
+          frame => frame === page.mainFrame() && new URL(frame.url()).pathname === system
+        )
+      ]);
       expect(saved.status()).toBe(200);
     };
     try {
-      await test.step('Persist Chinese, reload the same language and keep the time zone', async () => {
-        await change('Language', 'Simplified Chinese', 'Save');
+      await test.step('Keep the interface in Chinese across reloads without changing server defaults', async () => {
+        await chooseOption(page, page.getByRole('combobox', { name: 'Interface language' }), 'Simplified Chinese');
         await expect(page.locator('html')).toHaveAttribute('lang', 'zh-CN');
         await expect(page.getByRole('heading', { name: '系统设置' })).toBeVisible();
         await page.reload();
-        await expect(page.getByRole('combobox', { name: '语言' })).toBeVisible();
-        expect(await read()).toEqual({ ...first, locale: 'zh_CN' });
+        await expect(page.getByRole('combobox', { name: '界面语言' })).toBeVisible();
+        expect(await read()).toEqual(first);
         await capture(page, tag + '-chinese');
       });
+      await test.step('Persist the server language independently of the browser', async () => {
+        await change('服务端语言', '简体中文', /^保\s*存$/u);
+        await expect(page.getByRole('combobox', { name: '服务端语言', exact: true })).toBeVisible();
+        expect(await read()).toEqual({ ...first, locale: 'zh_CN' });
+      });
       await test.step('Restore English through the UI and compare every persisted field', async () => {
-        await change('语言', 'English', /^保\s*存$/u);
+        await change('服务端语言', 'English', /^保\s*存$/u);
+        await expect(page.getByRole('combobox', { name: '界面语言' })).toBeVisible();
+        await chooseOption(page, page.getByRole('combobox', { name: '界面语言' }), 'English');
         await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
         await expect(page.getByRole('heading', { name: 'System settings' })).toBeVisible();
         const last = await read();

@@ -162,6 +162,41 @@ function alertInvestigation(start: number, end: number) {
   };
 }
 
+function alertServiceContext(path: string, params: URLSearchParams, start: number, end: number) {
+  const changes = '/api/entities/services/observations/context/changes';
+  const insights = '/api/entities/services/observations/context/insights';
+  if (path !== changes && path !== insights) return;
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start <= 0 || end <= start) return;
+  const service = alertInvestigation(start, end).identity.identity;
+  const { serviceName, serviceNamespace, deploymentEnvironment: environment, entityId } = service;
+  const identity = { serviceName, serviceNamespace, environment };
+  const scope = Object.entries({
+    start: String(start),
+    end: String(end),
+    ...identity,
+    ...(path === changes ? { entityId: String(entityId), resolve: 'true' } : {})
+  });
+  if (params.size !== scope.length || scope.some(([key, value]) => params.get(key) !== value)) return;
+  if (path === insights) return { start, end, requests: 0, comparableGroups: 0, totalFindings: 0, findings: [] };
+  return {
+    workspaceId: 'default',
+    start,
+    end,
+    state: 'ready',
+    entityId: String(entityId),
+    identity,
+    candidates: [],
+    events: [],
+    previous: null,
+    versions: [],
+    telemetry: 'ready',
+    deployments: [],
+    truncated: false,
+    trend: [],
+    monitors: []
+  };
+}
+
 function logCount(id: string) {
   if (id === 'explore-patterns') return 51;
   if (['explore-timeseries', 'explore-table', 'explore-toplist'].includes(id)) return 65415;
@@ -208,4 +243,5 @@ export function signalBody(path: string, params: URLSearchParams, id: string) {
   if (['/api/traces/stats/histogram', '/api/traces/facets/values'].includes(path))
     return traceSummary(path, params, start, end);
   if (path.startsWith('/api/logs/')) return logSummary(path, params, start, end, logCount(id));
+  if (id === 'alert-investigation') return alertServiceContext(path, params, start, end);
 }

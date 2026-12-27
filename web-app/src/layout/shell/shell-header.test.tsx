@@ -164,12 +164,15 @@ describe('ShellHeader logout', () => {
     document.documentElement.scrollTop = 0;
   });
 
-  it('does not scroll the header spine when focus bubbles from a portaled language menu', async () => {
+  it('does not scroll the header spine when focus bubbles from the portaled account menu', async () => {
     renderFocusedHeader();
-    const strip = screen.getByRole('button', { name: i18n.t('shell.actions.user') }).closest('[class*=headerSpine]')!;
+    const account = screen.getByRole('button', { name: i18n.t('shell.actions.user') });
+    const strip = account.closest('[class*=headerSpine]')!;
     Object.defineProperties(strip, { clientWidth: { value: 100 }, scrollWidth: { value: 200 } });
-    fireEvent.click(screen.getByRole('button', { name: i18n.t('shell.actions.language') }));
-    const item = await screen.findByRole('menuitem', { name: i18n.t('systemConfig.locale.ja_JP') });
+    fireEvent.click(account);
+    const item = await screen.findByRole('menuitem', {
+      name: label => label.endsWith(i18n.t('shell.account.settings'))
+    });
     expect(strip.contains(item)).toBe(false);
     const reveal = vi.fn();
     item.scrollIntoView = reveal;

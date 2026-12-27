@@ -16,21 +16,35 @@
  */
 
 import { Button } from 'antd';
+import type { PropsWithChildren } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { OperationalStatePanel } from '@/shared/operational-page';
 
 import { MonitorEditorAppPicker } from './monitor-editor-app-picker';
 import type { MonitorEditorFormController } from './monitor-editor-form-model';
-import { ReadyMonitorEditorForm } from './monitor-editor-ready-form';
+import styles from './monitor-editor-form-view.module.css';
+import { MonitorEditorActions, ReadyMonitorEditorForm } from './monitor-editor-ready-form';
 
-export function MonitorEditorFormView({
-  mode,
-  controller
-}: {
+type MonitorEditorProps = {
   mode: 'new' | 'edit';
   controller: MonitorEditorFormController;
-}) {
+};
+
+export function MonitorEditorFormView({ children, ...props }: PropsWithChildren<MonitorEditorProps>) {
+  const { evidence, draft } = props.controller.state;
+  return (
+    <div className={styles.editor}>
+      <div className={styles.scroll} data-monitor-editor-scroll="">
+        {children}
+        <MonitorEditorContent {...props} />
+      </div>
+      {evidence.kind === 'ready' && draft && <MonitorEditorActions controller={props.controller} />}
+    </div>
+  );
+}
+
+function MonitorEditorContent({ mode, controller }: MonitorEditorProps) {
   const { t } = useTranslation();
   const { evidence, draft, apps } = controller.state;
   if (evidence.kind === 'loading') return <OperationalStatePanel kind="loading" title={t('monitor.loading')} />;

@@ -17,7 +17,7 @@
 
 .stickyToolbar {
   position: sticky;
-  top: var(--hb-shell-header-height, 52px);
+  top: 0;
   z-index: 5;
   min-width: 0;
   display: grid;

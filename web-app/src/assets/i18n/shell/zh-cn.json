@@ -19,6 +19,9 @@
     },
     "status": {
       "summary": "运行状态",
+      "healthy": "运行正常",
+      "issue": "运行异常",
+      "failed": "状态获取失败",
       "server": "服务端",
       "greptime": "GreptimeDB",
       "collector": "采集器",
@@ -48,6 +51,7 @@
         "error": "无法加载运行状态"
       },
       "reason": {
+        "unknown": "未提供具体原因",
         "server_unavailable": "服务端不可用",
         "storage_unavailable": "存储不可用",
         "storage_query_failed": "存储查询失败",

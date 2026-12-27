@@ -59,7 +59,7 @@ export function SystemConfigEditor(props: SystemConfigEditorProps) {
     >
       <TimezoneFailure {...props} />
       <div className={formLayout.fields}>
-        <Form.Item name="locale" label={t('systemConfig.locale.label')}>
+        <Form.Item name="locale" label={t('systemConfig.locale.label')} extra={t('systemConfig.locale.help')}>
           <Select<SystemLocale>
             options={systemLocales.map(locale => ({ value: locale, label: t(`systemConfig.locale.${locale}`) }))}
             onChange={value => props.onUpdate('locale', value)}

@@ -1220,8 +1220,8 @@
     "description": "公式の OpenTelemetry を設定し、指定範囲のシグナル受信を確認してから Explore で調査します。",
     "v2": {
       "title": "テレメトリを接続",
-      "description": "Linux のデータソースを選択します。アプリがなくてもクイックスタートでデモデータを送信できます。",
-      "connectTitle": "何を接続しますか？",
+      "description": "Linux 上のアプリやコレクターを接続します。まずはデモデータを送信することもできます。",
+      "connectTitle": "データソースを選択",
       "contextTitle": "サービスと送信先",
       "configureTitle": "設定",
       "configureDescription": "サービス名と送信先を設定し、正確な接続手順を生成します。",
@@ -1486,12 +1486,12 @@
           "nginx": "NGINX",
           "nginx_description": "HertzBeat Hybrid Collector で新しい NGINX アクセスログを読み取ります。"
         },
-        "commonPaths": "よく使う接続方法",
+        "commonPaths": "よく使うデータソース",
         "agentlessBoundary": "アプリケーションエージェントを使わずにデータベース、ホスト、ネットワーク機器を監視する場合は、アクティブ監視を使用してください。",
         "noAvailableMatches": "この選択に一致する利用可能なセットアップガイドはありません。",
         "instrumented": "すでにテレメトリーを生成し、OTEL_* 変数を読む OTLP エクスポーターが必要です。この手順は送信の設定のみで、3 つのシグナルはすべてプレビューです。",
         "clear": "絞り込みを解除",
-        "hybridTasks": "同じコレクターで行うタスクを選択します。Java が管理し、Go が収集と転送を行います。",
+        "hybridTasks": "収集または転送するデータを選択してください。",
         "destination": "OTLP 送信先（既定は HertzBeat）",
         "direct": "直接送信",
         "task": {
@@ -3468,10 +3468,10 @@
     }
   },
   "systemConfig": {
-    "description": "公開アクセス、言語、タイムゾーンを設定します。",
+    "description": "表示言語の選択とサーバーの設定を行います。",
     "title": "システム設定",
     "loading": "システム設定を読み込んでいます…",
-    "readOnly": "システム設定を変更できるのは管理者のみです。",
+    "readOnly": "サーバー設定を変更できるのは管理者のみです。",
     "recovery": "保存した設定を確認できませんでした。続行する前に現在のサーバー設定を確認してください。",
     "missing": "システム設定はまだ構成されていません。",
     "permission": "システム設定を読み取る権限がありません。",
@@ -3503,13 +3503,19 @@
       "intakeChanged": "編集中に公開アドレスが更新されました。最新の設定を確認してから再度入力してください。",
       "invalidGrpc": "gRPC のホストを http:// または https:// から入力します。ポートは任意です。/api/otlp などのパスは削除してください。"
     },
+    "interfaceLanguage": {
+      "label": "表示言語",
+      "help": "このブラウザーにのみ即時反映されます。",
+      "failed": "言語を切り替えられませんでした。もう一度お試しください。"
+    },
     "locale": {
-      "label": "言語",
+      "label": "サーバーの言語",
       "en_US": "English",
       "zh_CN": "简体中文",
       "zh_TW": "繁體中文",
       "ja_JP": "日本語",
-      "pt_BR": "Português (Brasil)"
+      "pt_BR": "Português (Brasil)",
+      "help": "サーバーが生成するメッセージに使用します。"
     },
     "timezone": {
       "label": "タイムゾーン",

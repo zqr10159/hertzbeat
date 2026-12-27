@@ -27,6 +27,7 @@ import {
 } from '@/shared/operational-page';
 
 import { SystemConfigEditor } from '../components/system-config-editor';
+import { InterfaceLanguage } from '../components/interface-language';
 import { PublicAccessConfigSection } from '../components/public-access-config-section';
 import { RetryButton, SystemConfigReadFailure } from '../components/system-config-state';
 import { useSystemConfigResourceController } from '../controller/system-config-resource-controller';
@@ -40,6 +41,7 @@ export function SystemConfigPage() {
     <OperationalPage mode="form">
       <OperationalPageHeader title={t('systemConfig.title')} description={t('systemConfig.description')} />
       <OperationalResultRegion>
+        <InterfaceLanguage />
         <SystemConfigContent controller={controller} />
       </OperationalResultRegion>
     </OperationalPage>

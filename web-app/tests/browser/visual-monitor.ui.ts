@@ -211,13 +211,14 @@ test('the interval under the monitor footer can be reached by pointer and keyboa
   const interval = page.getByRole('spinbutton', { name: '采集间隔（秒）' });
   const actions = page.locator('[data-hb-operational-form-actions]');
   await expect(interval).toHaveCount(1);
-  const initial = await page.evaluate(() => window.scrollY);
+  const content = page.locator('[data-monitor-editor-scroll]');
+  const initial = await content.evaluate(el => el.scrollTop);
   const report = await inspectGeometry(page);
   expect(report.issues).toEqual([]);
-  expect(await page.evaluate(() => window.scrollY)).toBe(initial);
+  expect(await content.evaluate(el => el.scrollTop)).toBe(initial);
   await interval.focus();
   await page.keyboard.press('Shift+Tab');
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+  await content.evaluate(el => el.scrollTo({ top: 0, behavior: 'instant' }));
   await page.keyboard.press('Tab');
   await expect(interval).toBeFocused();
   await expectReachable(interval);
@@ -231,13 +232,15 @@ for (const [width, height] of [
   [900, 540],
   [390, 600]
 ] as const) {
-  test('monitor edit actions stay on screen while the document scrolls at ' + width, async ({ page }) => {
+  test('monitor edit actions stay above runtime status while the page scrolls at ' + width, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await openVisualPage(page, 'monitor-edit', 'en-US');
     const actions = page.locator('[data-hb-operational-form-actions]');
     const save = actions.getByRole('button', { name: 'Save', exact: true });
     await expect(save).toBeVisible();
-    expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(55);
+    const content = page.locator('[data-monitor-editor-scroll]');
+    const statusBar = page.getByRole('contentinfo', { name: 'Runtime status' });
+    expect(await content.evaluate(el => el.scrollHeight - el.clientHeight)).toBeGreaterThan(55);
     const host = page.getByPlaceholder('example.test');
     await host.focus();
     await page.keyboard.press('Tab');
@@ -247,14 +250,15 @@ for (const [width, height] of [
     const focused = await rect(next);
     expect(focused.bottom).toBeLessThanOrEqual((await rect(actions)).y);
     for (const fraction of [0, 0.5, 1]) {
-      await page.evaluate(
-        n => window.scrollTo({ top: (document.documentElement.scrollHeight - innerHeight) * n, behavior: 'instant' }),
+      await content.evaluate(
+        (el, n) => el.scrollTo({ top: (el.scrollHeight - el.clientHeight) * n, behavior: 'instant' }),
         fraction
       );
       await settleVisualPage(page);
       await expectReachable(save);
       const box = await rect(actions);
-      expect(box.bottom).toBeLessThanOrEqual(height + 1);
+      expect((await rect(content)).bottom).toBeLessThanOrEqual(box.y + 1);
+      expect(box.bottom).toBeLessThanOrEqual((await rect(statusBar)).y + 1);
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.right).toBeLessThanOrEqual(width + 1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
@@ -271,7 +275,7 @@ for (const [width, height] of [
   [390, 600]
 ] as const) {
   test(
-    'monitor command band follows document scrolling without horizontal page scroll at ' + width,
+    'monitor command band follows content scrolling without horizontal page scroll at ' + width,
     async ({ page }) => {
       await page.setViewportSize({ width, height });
       const data = Array.from({ length: 30 }, (_, i) => monitor(i + 1, 'checkout-service-' + String(i + 1).repeat(16)));
@@ -282,14 +286,15 @@ for (const [width, height] of [
       const input = page.getByRole('search').getByRole('textbox').first();
       await expect(page.locator(rows).first()).toBeVisible();
       const initial = await rect(toolbar);
-      await page.evaluate(() =>
-        window.scrollTo({
-          top: Math.min(300, document.documentElement.scrollHeight - innerHeight),
+      const content = page.getByRole('main');
+      await content.evaluate(el =>
+        el.scrollTo({
+          top: Math.min(300, el.scrollHeight - el.clientHeight),
           behavior: 'instant'
         })
       );
       await settleVisualPage(page);
-      expect(await page.evaluate(() => scrollY)).toBeGreaterThan(40);
+      expect(await content.evaluate(el => el.scrollTop)).toBeGreaterThan(40);
       const stuck = await rect(toolbar);
       expect(stuck.y).toBeGreaterThanOrEqual(0);
       expect(Math.abs(stuck.y - initial.y)).toBeLessThanOrEqual(1);

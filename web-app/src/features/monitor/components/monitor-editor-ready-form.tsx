@@ -73,7 +73,6 @@ export function ReadyMonitorEditorForm({
         toggle={() => setMetadataVisible(value => !value)}
       />
       <MonitorEditorCommandResult feedback={controller.state.feedback} />
-      <MonitorEditorActions controller={controller} />
       <MonitorEditorApplicationPicker
         mode={mode}
         controller={controller}
@@ -122,7 +121,7 @@ function hasMonitorMetadata(draft: MonitorEditorDraft) {
   );
 }
 
-function MonitorEditorActions({ controller }: { controller: MonitorEditorFormController }) {
+export function MonitorEditorActions({ controller }: { controller: MonitorEditorFormController }) {
   const { t } = useTranslation();
   const { busy, command } = controller.state;
   return (

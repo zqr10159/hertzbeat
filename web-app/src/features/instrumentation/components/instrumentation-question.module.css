@@ -18,13 +18,13 @@
 .questionSection {
   display: grid;
   align-content: start;
-  gap: 18px;
+  gap: var(--hb-space-5);
 }
 
 .questionSection h2 {
   margin: 0;
-  font-size: var(--hb-dialog-title-size);
-  line-height: 1.5;
+  font-size: var(--guide-heading);
+  line-height: var(--hb-line-height-body);
 }
 
 .questionGroup {

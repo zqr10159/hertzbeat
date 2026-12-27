@@ -178,6 +178,47 @@ function sampleControls(elements: Element[], rules: typeof selectors) {
     });
 }
 
+export function measureAffixInputs(page: Page | Locator) {
+  const wrappers = page.locator('.ant-input-affix-wrapper:not(.ant-input-textarea-affix-wrapper)');
+  return wrappers.evaluateAll(elements => {
+    function visibleBox(el: Element) {
+      const box = el.getBoundingClientRect();
+      if (Math.min(box.width, box.height) <= 1 || el.closest('[hidden],[inert],details:not([open]) > :not(summary)'))
+        return null;
+      return el.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: true })
+        ? box
+        : null;
+    }
+    function affixes(wrapper: Element, center: number) {
+      const parts = [];
+      for (const side of ['prefix', 'suffix'] as const) {
+        const slot = wrapper.querySelector(':scope > .ant-input-' + side);
+        if (!slot) continue;
+        // A stretched slot can contain a shifted decorative SVG or only a hidden clear button.
+        const icons = Array.from(slot.querySelectorAll('svg'));
+        for (const part of icons.length ? icons : [slot]) {
+          const box = visibleBox(part);
+          if (box) parts.push({ side, dy: box.y + box.height / 2 - center });
+        }
+      }
+      return parts;
+    }
+    return elements.flatMap(wrapper => {
+      const input = wrapper.querySelector<HTMLInputElement>(':scope > input:not([type=hidden])');
+      if (!input || input.closest('[aria-hidden=true],[aria-multiline=true]')) return [];
+      if (!['text', 'search', 'email', 'tel', 'url', 'password', 'number'].includes(input.type)) return [];
+      const box = visibleBox(wrapper);
+      const field = visibleBox(input);
+      if (!box || !field || box.height < 24 || box.height > 48) return [];
+      const { x, y, height } = box;
+      const center = y + height / 2;
+      const target = input.getAttribute('aria-label') || input.placeholder || input.id || input.localName;
+      const dy = field.y + field.height / 2 - center;
+      return [{ x, y, target: target.slice(0, 48), dy, parts: affixes(wrapper, center) }];
+    });
+  });
+}
+
 export function measureText(page: Page | Locator) {
   return page.locator('label,.ant-btn').evaluateAll(elements => {
     function textLine(el: Element) {

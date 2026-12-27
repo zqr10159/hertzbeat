@@ -19,8 +19,6 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { TFunction } from 'i18next';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { supportedLocales } from '@/core/i18n/locale';
-
 import { ShellBrand, ShellHeaderActions } from './shell-header-presentation';
 
 const t = ((key: string, options?: Record<string, unknown>) =>
@@ -45,14 +43,12 @@ describe('ShellHeaderActions account menu', () => {
         }}
         fullscreen={{ available: true, active: false, busy: false }}
         loggingOut={false}
-        activeLocale="en-US"
         t={t}
         onOpenAlerts={vi.fn()}
         onOpenSettings={vi.fn()}
         theme="dark"
         onThemeChange={vi.fn()}
         onToggleFullscreen={vi.fn()}
-        onChangeLanguage={vi.fn()}
         onLock={onLock}
         onLogout={onLogout}
       />
@@ -84,14 +80,12 @@ describe('ShellHeaderActions account menu', () => {
         toggleSound: vi.fn()
       },
       loggingOut: false,
-      activeLocale: 'en-US' as const,
       t,
       onOpenAlerts: vi.fn(),
       onOpenSettings: vi.fn(),
       theme: 'dark' as const,
       onThemeChange: vi.fn(),
       onToggleFullscreen,
-      onChangeLanguage: vi.fn(),
       onLock: vi.fn(),
       onLogout: vi.fn()
     };
@@ -146,17 +140,15 @@ describe('ShellHeaderActions account menu', () => {
     expect(screen.getByRole('img', { name: 'HertzBeat' })).toHaveAttribute('src', '/assets/hertzbeat-brand-white.svg');
   });
 
-  it('opens every supported locale and dispatches the selected locale explicitly', async () => {
-    const onChangeLanguage = vi.fn();
-    render(<ShellHeaderActions {...createProps({ activeLocale: 'en-US', onChangeLanguage })} />);
+  it('keeps settings in the account menu without a separate language button', async () => {
+    const onOpenSettings = vi.fn();
+    render(<ShellHeaderActions {...createProps({ onOpenSettings })} />);
 
     expect(screen.queryByRole('button', { name: 'shell.actions.refresh' })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'shell.actions.language' }));
-    for (const locale of supportedLocales) {
-      expect(await screen.findByText(`systemConfig.locale.${locale.replace('-', '_')}`)).toBeInTheDocument();
-    }
-    fireEvent.click(screen.getByText('systemConfig.locale.ja_JP'));
-    expect(onChangeLanguage).toHaveBeenCalledWith('ja-JP');
+    expect(screen.queryByRole('button', { name: 'shell.actions.language' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'shell.actions.user' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /shell\.account\.settings$/ }));
+    expect(onOpenSettings).toHaveBeenCalledOnce();
   });
 
   it('opens a context-bound investigation from an operational page', () => {
@@ -188,14 +180,12 @@ function createProps(overrides: Partial<React.ComponentProps<typeof ShellHeaderA
     },
     fullscreen: { available: false, active: false, busy: false },
     loggingOut: false,
-    activeLocale: 'en-US' as const,
     t,
     theme: 'dark' as const,
     onOpenAlerts: vi.fn(),
     onOpenSettings: vi.fn(),
     onThemeChange: vi.fn(),
     onToggleFullscreen: vi.fn(),
-    onChangeLanguage: vi.fn(),
     onLock: vi.fn(),
     onLogout: vi.fn(),
     ...overrides

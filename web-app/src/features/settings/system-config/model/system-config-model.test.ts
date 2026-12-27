@@ -25,7 +25,6 @@ import {
   localeToRuntime,
   runtimeThemeToSystemTheme,
   systemConfigResourceId,
-  systemThemeToRuntimeTheme,
   systemTimezonesResourceId,
   validateSystemConfigDraft
 } from './system-config-model';
@@ -54,9 +53,6 @@ describe('system configuration model', () => {
   it('maps persisted locale and theme identifiers to separate runtime catalogs', () => {
     expect(localeToRuntime('ja_JP')).toBe('ja-JP');
     expect(localeToRuntime('unsupported')).toBe('en-US');
-    expect(systemThemeToRuntimeTheme('light-ops')).toBe('default');
-    expect(systemThemeToRuntimeTheme('dark-ops')).toBe('dark');
-    expect(systemThemeToRuntimeTheme('compact')).toBe('compact');
     expect(runtimeThemeToSystemTheme('default')).toBe('light-ops');
     expect(runtimeThemeToSystemTheme('dark')).toBe('dark-ops');
     expect(runtimeThemeToSystemTheme('compact')).toBe('compact');

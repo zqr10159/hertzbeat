@@ -18,15 +18,13 @@
 import {
   FullscreenExitOutlined,
   FullscreenOutlined,
-  GlobalOutlined,
   MoonOutlined,
   RobotOutlined,
   SunOutlined
 } from '@ant-design/icons';
-import { Button, Dropdown, Switch, Tooltip, type MenuProps } from 'antd';
+import { Switch, Tooltip } from 'antd';
 import type { TFunction } from 'i18next';
 
-import { supportedLocales, type SupportedLocale } from '@/core/i18n/locale';
 import type { RuntimeTheme } from '@/core/runtime-preferences';
 import type { ShellAlertNotificationState } from '@/features/alert/shell';
 
@@ -39,7 +37,6 @@ import type { ShellFullscreenState } from './use-shell-fullscreen-action';
 type ShellHeaderActionsProps = {
   accountName: string;
   alertNotifications: ShellAlertNotificationState;
-  activeLocale: SupportedLocale;
   fullscreen: ShellFullscreenState;
   loggingOut: boolean;
   investigation?: { label: string; onOpen: () => void } | undefined;
@@ -48,7 +45,6 @@ type ShellHeaderActionsProps = {
   onOpenAlerts: () => void;
   onThemeChange: (dark: boolean) => void;
   onToggleFullscreen: () => void;
-  onChangeLanguage: (locale: SupportedLocale) => void;
   onOpenSettings: () => void;
   onLock: () => void;
   onLogout: () => void;
@@ -57,7 +53,6 @@ type ShellHeaderActionsProps = {
 export function ShellHeaderActions({
   accountName,
   alertNotifications,
-  activeLocale,
   fullscreen,
   loggingOut,
   investigation,
@@ -66,7 +61,6 @@ export function ShellHeaderActions({
   onOpenAlerts,
   onThemeChange,
   onToggleFullscreen,
-  onChangeLanguage,
   onOpenSettings,
   onLock,
   onLogout
@@ -86,7 +80,6 @@ export function ShellHeaderActions({
           onClick={onToggleFullscreen}
         />
       ) : null}
-      <ShellLanguageMenu activeLocale={activeLocale} t={t} onChange={onChangeLanguage} />
       <ShellAccountMenu
         accountName={accountName}
         loggingOut={loggingOut}
@@ -102,32 +95,6 @@ export function ShellHeaderActions({
 export function ShellBrand({ theme }: { theme: RuntimeTheme }) {
   const source = theme === 'default' ? '/assets/hertzbeat-brand.svg' : '/assets/hertzbeat-brand-white.svg';
   return <img className={styles.brandLogo} src={source} alt="HertzBeat" width={144} height={36} />;
-}
-
-function ShellLanguageMenu({
-  activeLocale,
-  t,
-  onChange
-}: {
-  activeLocale: SupportedLocale;
-  t: TFunction;
-  onChange: (locale: SupportedLocale) => void;
-}) {
-  const items: NonNullable<MenuProps['items']> = supportedLocales.map(locale => ({
-    key: locale,
-    label: t(`systemConfig.locale.${locale.replace('-', '_')}`),
-    disabled: locale === activeLocale
-  }));
-  return (
-    <Dropdown menu={{ items, onClick: info => onChange(info.key as SupportedLocale) }} trigger={['click']}>
-      <Button
-        aria-label={t('shell.actions.language')}
-        className={styles.headerAction ?? ''}
-        icon={<GlobalOutlined />}
-        type="text"
-      />
-    </Dropdown>
-  );
 }
 
 function ShellThemeSwitch({

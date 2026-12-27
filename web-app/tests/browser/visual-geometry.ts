@@ -20,7 +20,14 @@ import type { Locator, Page } from '@playwright/test';
 import tokens from '../../src/shared/theme/visual-tokens.json' with { type: 'json' };
 import { measureConsistency } from './visual-consistency';
 import { measureButtons, measureGlyphs } from './visual-ink';
-import { measureControls, measureDocument, measureResults, measureText, unnamedActions } from './visual-measurements';
+import {
+  measureAffixInputs,
+  measureControls,
+  measureDocument,
+  measureResults,
+  measureText,
+  unnamedActions
+} from './visual-measurements';
 
 type Target = { x: number; y: number; target: string };
 type Control = Awaited<ReturnType<typeof measureControls>>[number];
@@ -35,6 +42,8 @@ function createReport() {
   const issues: LayoutFinding[] = [];
   const checks = {
     controls: 0,
+    inputs: 0,
+    affixes: 0,
     hits: 0,
     glyphs: 0,
     typography: 0,
@@ -66,6 +75,17 @@ function checkControl(el: Control, { checks, report }: Report) {
   if (el.hit !== null) checks.hits++;
   if (el.clipped > 1) report(el, 'control-clipped', el.clipped);
   if (el.hit === false) report(el, 'covered-target', 0);
+}
+
+function checkAffixInputs(inputs: Awaited<ReturnType<typeof measureAffixInputs>>, { checks, report }: Report) {
+  for (const input of inputs) {
+    checks.inputs++;
+    if (Math.abs(input.dy) > 1) report(input, 'input-center', input.dy);
+    for (const { side, dy } of input.parts) {
+      checks.affixes++;
+      if (Math.abs(dy) > 1) report(input, 'input-' + side + '-center', dy);
+    }
+  }
 }
 
 function checkButton(el: Awaited<ReturnType<typeof measureButtons>>[number], { checks, report }: Report) {
@@ -216,9 +236,10 @@ export async function inspectGeometry(page: Page) {
     .locator('[role=dialog][aria-modal=true]:visible,[role=alertdialog][aria-modal=true]:visible')
     .last();
   const surface = (await modal.count()) ? modal : page;
-  const [doc, controls, fields, results, unnamed, glyphs, buttons, gaps, consistency] = await Promise.all([
+  const [doc, controls, inputs, fields, results, unnamed, glyphs, buttons, gaps, consistency] = await Promise.all([
     measureDocument(page),
     measureControls(surface),
+    measureAffixInputs(surface),
     measureText(surface),
     measureResults(page),
     unnamedActions(surface),
@@ -232,6 +253,7 @@ export async function inspectGeometry(page: Page) {
   if (doc.overflow > 1) report({ target: 'document', x: 0, y: 0 }, 'page-overflow', doc.overflow);
   for (const el of unnamed) report(el, 'unnamed-icon', 0);
   for (const button of buttons) checkButton(button, result);
+  checkAffixInputs(inputs, result);
   checkText(glyphs, fields, result);
   const groups = new Map<number, Control[]>();
   for (const el of controls) {

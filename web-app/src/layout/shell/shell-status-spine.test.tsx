@@ -15,263 +15,184 @@
  * limitations under the License.
  */
 
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { TFunction } from 'i18next';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 
+import type { RuntimeStatusViewModel } from '@/features/runtime-status';
 import { ShellStatusSpine } from './shell-status-spine';
 
 const t = ((key: string, options?: Record<string, unknown>) =>
   options ? `${key}:${Object.values(options).join('|')}` : key) as TFunction;
 
+type Snapshot = NonNullable<RuntimeStatusViewModel['snapshot']>;
+const healthy: Snapshot = {
+  observedAt: '2026-07-22T01:02:03Z',
+  server: { status: 'available', errorCode: null },
+  storage: { kind: 'greptime', status: 'available', errorCode: null },
+  collectors: {
+    status: 'available',
+    total: 3,
+    online: 3,
+    runtimeHealthy: 1,
+    lastReportedAt: '2026-07-22T01:02:00Z',
+    errorCode: null
+  }
+};
+
+function status(runtime: RuntimeStatusViewModel) {
+  return (
+    <MemoryRouter>
+      <ShellStatusSpine locale="en-US" t={t} runtime={runtime} />
+    </MemoryRouter>
+  );
+}
+
+function details(id: string) {
+  return screen.getByRole('group', { name: 'shell.status.details:shell.status.' + id });
+}
+
 describe('ShellStatusSpine', () => {
   afterEach(cleanup);
 
-  it('keeps the current state visible and moves detailed evidence into the accessible description', () => {
-    render(
-      <ShellStatusSpine
-        locale="en-US"
-        t={t}
-        runtime={{
-          state: 'ready',
-          snapshot: {
-            observedAt: '2026-07-22T01:02:03Z',
-            server: { status: 'available', errorCode: null },
-            storage: { kind: 'greptime', status: 'degraded', errorCode: 'storage_query_failed' },
-            collectors: {
-              status: 'available',
-              total: 3,
-              online: 3,
-              runtimeHealthy: 1,
-              lastReportedAt: '2026-07-22T01:02:00Z',
-              errorCode: null
-            }
-          }
-        }}
-      />
-    );
+  it('shows one pending summary in the footer before the first snapshot', () => {
+    render(<ShellStatusSpine locale="en-US" t={t} runtime={{ state: 'loading', snapshot: null }} />);
+    const trigger = within(screen.getByRole('contentinfo')).getByRole('button');
+    expect(trigger).toHaveAttribute('data-status', 'loading');
+    expect(trigger).toHaveTextContent('shell.status.state.loading');
+  });
 
-    const server = screen.getByTestId('shell-status-server');
-    const greptime = screen.getByTestId('shell-status-greptime');
-    const collector = screen.getByTestId('shell-status-collector');
-    expect(server).toHaveAttribute('data-status', 'available');
-    expect(greptime).toHaveAttribute('data-status', 'degraded');
-    expect(greptime).toHaveTextContent('shell.status.state.degraded');
-    expect(greptime).not.toHaveTextContent('shell.status.reason.storage_query_failed');
-    expect(greptime).toHaveAttribute('aria-label', expect.stringContaining('shell.status.reason.storage_query_failed'));
-    expect(greptime).toHaveAttribute('title', expect.stringContaining('shell.status.currentStatusObservedAt:'));
-    expect(server).not.toHaveAttribute('title', expect.stringContaining('shell.status.collectorLastReportedAt:'));
-    expect(collector).toHaveAttribute('title', expect.stringContaining('shell.status.collectorLastReportedAt:'));
-    expect(collector).toHaveAttribute('title', expect.stringContaining('shell.status.collectorOnlineCount:3|3'));
-    expect(collector).toHaveAttribute('title', expect.stringContaining('shell.status.collectorRuntimeHealthyCount:1'));
+  it('shows green only for three confirmed available components and updates the open details', () => {
+    const { rerender } = render(status({ state: 'ready', snapshot: healthy }));
+    const trigger = screen.getByRole('button');
+    expect(trigger).toHaveAttribute('data-status', 'available');
+    expect(trigger).toHaveTextContent('shell.status.healthy');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    fireEvent.mouseEnter(trigger);
+    expect(screen.getByRole('dialog')).toHaveTextContent('shell.status.currentStatusObservedAt:');
+    expect(details('collector')).toHaveTextContent('shell.status.collectorLastReportedAt:');
+    expect(details('collector')).toHaveTextContent('shell.status.collectorOnlineCount:3|3');
+    expect(details('collector')).toHaveTextContent('shell.status.collectorRuntimeHealthyCount:1');
+    expect(details('server')).not.toHaveTextContent('shell.status.collectorLastReportedAt:');
+
+    rerender(status({ state: 'ready', snapshot: { ...healthy, server: { status: 'unknown', errorCode: null } } }));
+    expect(trigger).toHaveAttribute('data-status', 'unknown');
+    expect(trigger).toHaveTextContent('shell.status.state.unknown');
+    expect(details('server')).toHaveTextContent('shell.status.state.unknown');
+    expect(details('server')).toHaveTextContent('shell.status.reason.unknown');
+    expect(details('greptime')).not.toHaveTextContent('shell.status.reason.unknown');
+    fireEvent.mouseLeave(trigger);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps touch activation open through synthesized hover and focus, then closes on the next tap', () => {
+    render(status({ state: 'ready', snapshot: healthy }));
+    const trigger = screen.getByRole('button');
+    function tap() {
+      fireEvent.touchStart(trigger);
+      fireEvent.touchEnd(trigger);
+      fireEvent.mouseEnter(trigger);
+      act(() => trigger.focus());
+      fireEvent.click(trigger);
+      fireEvent.mouseLeave(trigger);
+    }
+    tap();
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(screen.getAllByRole('group')).toHaveLength(3);
+    tap();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it.each([
     ['server', '/settings/system'],
     ['greptime', '/settings/deployment'],
     ['collector', '/settings/collectors']
-  ])('opens truthful %s evidence with its management entry point', async (statusId, managementPath) => {
-    render(
-      <MemoryRouter>
-        <ShellStatusSpine
-          locale="en-US"
-          t={t}
-          runtime={{
-            state: 'ready',
-            snapshot: {
-              observedAt: '2026-07-22T01:02:03Z',
-              server: { status: 'available', errorCode: null },
-              storage: { kind: 'greptime', status: 'degraded', errorCode: 'storage_query_failed' },
-              collectors: {
-                status: 'degraded',
-                total: 3,
-                online: 2,
-                runtimeHealthy: 1,
-                lastReportedAt: '2026-07-22T01:02:00Z',
-                errorCode: 'collector_status_unavailable'
-              }
-            }
-          }}
-        />
-      </MemoryRouter>
-    );
-
-    const trigger = screen.getByTestId(`shell-status-${statusId}`);
-    expect(trigger).toHaveRole('button');
+  ])('keeps the %s management link reachable on focus and activation', (id, path) => {
+    const snapshot: Snapshot = {
+      ...healthy,
+      storage: { ...healthy.storage, status: 'degraded', errorCode: 'storage_query_failed' }
+    };
+    render(status({ state: 'ready', snapshot }));
+    const trigger = screen.getByRole('button');
+    expect(trigger).toHaveAttribute('data-status', 'degraded');
+    expect(trigger).toHaveTextContent('shell.status.issue');
+    act(() => trigger.focus());
+    expect(trigger).toHaveFocus();
+    expect(details('greptime')).toHaveTextContent('shell.status.reason.storage_query_failed');
+    expect(details('server')).toHaveTextContent('shell.status.state.available');
+    const link = within(details(id)).getByRole('link');
+    expect(link).toHaveAttribute('href', path);
     fireEvent.click(trigger);
-
-    const details = await screen.findByRole('dialog', { name: `shell.status.details:shell.status.${statusId}` });
-    expect(details).toHaveTextContent('shell.status.currentStatusObservedAt:');
-    expect(details).toHaveTextContent(`shell.status.state.${statusId === 'server' ? 'available' : 'degraded'}`);
-    expect(within(details).getByRole('link', { name: 'shell.status.openManagement' })).toHaveAttribute(
-      'href',
-      managementPath
-    );
+    expect(screen.getByRole('dialog')).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    act(() => link.focus());
+    fireEvent.keyDown(link, { key: 'Escape' });
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('shows a request failure without inventing backend evidence or counts', () => {
-    render(
-      <ShellStatusSpine
-        locale="en-US"
-        t={t}
-        runtime={{ state: 'request-failed', snapshot: null, failure: 'permission' }}
-      />
-    );
-
-    expect(screen.getByTestId('shell-status-server')).not.toHaveTextContent('shell.status.request.permission');
-    expect(screen.getByTestId('shell-status-greptime')).not.toHaveTextContent('shell.status.request.permission');
-    expect(screen.getByTestId('shell-status-collector')).not.toHaveTextContent('shell.status.request.permission');
-    expect(screen.getByTestId('shell-status-server')).toHaveAttribute(
-      'title',
-      expect.stringContaining('shell.status.request.permission')
-    );
-    expect(screen.queryByText(/shell\.status\.reason\./)).not.toBeInTheDocument();
-    expect(screen.getByTestId('shell-status-collector')).not.toHaveTextContent('shell.status.collectorNotReported');
-    expect(screen.queryByText('0')).not.toBeInTheDocument();
+  it('shows a server failure even when storage is unknown and closes when focus leaves', () => {
+    const snapshot: Snapshot = {
+      ...healthy,
+      server: { status: 'unavailable', errorCode: 'server_unavailable' },
+      storage: { ...healthy.storage, status: 'unknown' }
+    };
+    render(status({ state: 'ready', snapshot }));
+    const trigger = screen.getByRole('button');
+    expect(trigger).toHaveAttribute('data-status', 'unavailable');
+    fireEvent.click(trigger);
+    expect(details('server')).toHaveTextContent('shell.status.reason.server_unavailable');
+    expect(details('greptime')).toHaveTextContent('shell.status.state.unknown');
+    act(() => screen.getByRole('dialog').blur());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('exposes loading and authoritative unknown as distinct states', () => {
-    const { rerender } = render(
-      <ShellStatusSpine locale="en-US" t={t} runtime={{ state: 'loading', snapshot: null }} />
-    );
-    expect(screen.getByTestId('shell-status-server')).toHaveAttribute('data-status', 'loading');
+  it.each(['permission', 'contract', 'unavailable', 'error'] as const)(
+    'replaces a previously healthy reading on %s failure without claiming a component outage',
+    failure => {
+      const { rerender } = render(status({ state: 'ready', snapshot: healthy }));
+      const trigger = screen.getByRole('button');
+      fireEvent.click(trigger);
+      rerender(status({ state: 'request-failed', snapshot: null, failure }));
+      expect(trigger).toHaveAttribute('data-status', 'request-failed');
+      expect(trigger).toHaveTextContent('shell.status.failed');
+      expect(screen.getByRole('dialog')).toHaveTextContent('shell.status.request.' + failure);
+      expect(screen.getAllByText('shell.status.state.unknown')).toHaveLength(3);
+      expect(screen.queryByText(/shell\.status\.(reason|collectorOnlineCount|collectorNotReported)/)).toBeNull();
+      fireEvent.click(trigger);
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    }
+  );
 
-    rerender(
-      <ShellStatusSpine
-        locale="en-US"
-        t={t}
-        runtime={{
-          state: 'ready',
-          snapshot: {
-            observedAt: '2026-07-22T01:02:03Z',
-            server: { status: 'unknown', errorCode: null },
-            storage: { kind: 'greptime', status: 'unknown', errorCode: null },
-            collectors: {
-              status: 'unknown',
-              total: null,
-              online: null,
-              runtimeHealthy: null,
-              lastReportedAt: null,
-              errorCode: null
-            }
-          }
-        }}
-      />
-    );
+  it('explains partial and empty Collector inventories without inferring a missing report for an online runtime', () => {
+    const collectors: Snapshot['collectors'] = {
+      status: 'degraded',
+      total: 2,
+      online: 1,
+      runtimeHealthy: 1,
+      lastReportedAt: null,
+      errorCode: 'collector_status_unavailable'
+    };
+    const { rerender } = render(status({ state: 'ready', snapshot: { ...healthy, collectors } }));
+    const trigger = screen.getByRole('button');
+    expect(trigger).toHaveAttribute('data-status', 'degraded');
+    fireEvent.click(trigger);
+    expect(details('collector')).toHaveTextContent('shell.status.collectorOfflineCount:1');
+    expect(details('collector')).toHaveTextContent('shell.status.collectorOnlineCount:2|1');
+    expect(details('collector')).not.toHaveTextContent('shell.status.collectorNotReported');
+    expect(details('collector')).not.toHaveTextContent('shell.status.reason.collector_status_unavailable');
 
-    expect(screen.getByTestId('shell-status-server')).toHaveAttribute('data-status', 'unknown');
-    expect(screen.getByTestId('shell-status-collector')).not.toHaveTextContent('shell.status.collectorNotReported');
-    expect(screen.getByTestId('shell-status-collector')).not.toHaveTextContent('shell.status.collectorCounts:');
-  });
+    const empty = { ...collectors, total: 0, online: 0, runtimeHealthy: 0 };
+    rerender(status({ state: 'ready', snapshot: { ...healthy, collectors: empty } }));
+    expect(details('collector')).toHaveTextContent('shell.status.collectorNotReported');
+    expect(details('collector')).toHaveTextContent('shell.status.reason.collector_status_unavailable');
 
-  it('labels a missing report only when Collector counts were observed', () => {
-    render(
-      <ShellStatusSpine
-        locale="en-US"
-        t={t}
-        runtime={{
-          state: 'ready',
-          snapshot: {
-            observedAt: '2026-07-22T01:02:03Z',
-            server: { status: 'available', errorCode: null },
-            storage: { kind: 'greptime', status: 'available', errorCode: null },
-            collectors: {
-              status: 'degraded',
-              total: 0,
-              online: 0,
-              runtimeHealthy: 0,
-              lastReportedAt: null,
-              errorCode: 'collector_status_unavailable'
-            }
-          }
-        }}
-      />
-    );
-
-    expect(screen.getByTestId('shell-status-collector')).toHaveAttribute(
-      'title',
-      expect.stringContaining('shell.status.collectorNotReported')
-    );
-  });
-
-  it('scopes a partial Collector outage to the offline count instead of implying total failure', () => {
-    render(
-      <MemoryRouter>
-        <ShellStatusSpine
-          locale="en-US"
-          t={t}
-          runtime={{
-            state: 'ready',
-            snapshot: {
-              observedAt: '2026-07-22T01:02:03Z',
-              server: { status: 'available', errorCode: null },
-              storage: { kind: 'greptime', status: 'available', errorCode: null },
-              collectors: {
-                status: 'degraded',
-                total: 2,
-                online: 1,
-                runtimeHealthy: 1,
-                lastReportedAt: null,
-                errorCode: 'collector_status_unavailable'
-              }
-            }
-          }}
-        />
-      </MemoryRouter>
-    );
-
-    const collector = screen.getByTestId('shell-status-collector');
-    expect(collector).toHaveAttribute('title', expect.stringContaining('shell.status.collectorOnlineCount:2|1'));
-    expect(collector).toHaveAttribute('title', expect.stringContaining('shell.status.collectorRuntimeHealthyCount:1'));
-    expect(collector).toHaveAttribute('title', expect.stringContaining('shell.status.collectorOfflineCount:1'));
-    expect(collector).not.toHaveAttribute('title', expect.stringContaining('shell.status.collectorNotReported'));
-    expect(collector).not.toHaveAttribute(
-      'title',
-      expect.stringContaining('shell.status.reason.collector_status_unavailable')
-    );
-
-    fireEvent.click(collector);
-    const details = screen.getByRole('dialog', { name: 'shell.status.details:shell.status.collector' });
-    expect(
-      within(details)
-        .getAllByRole('listitem')
-        .map(item => item.textContent)
-    ).toEqual([
-      expect.stringContaining('shell.status.currentStatusObservedAt:'),
-      'shell.status.collectorOnlineCount:2|1',
-      'shell.status.collectorRuntimeHealthyCount:1',
-      'shell.status.collectorOfflineCount:1'
-    ]);
-  });
-
-  it('does not warn about a missing report when every observed Collector runtime is healthy', () => {
-    render(
-      <ShellStatusSpine
-        locale="en-US"
-        t={t}
-        runtime={{
-          state: 'ready',
-          snapshot: {
-            observedAt: '2026-07-22T01:02:03Z',
-            server: { status: 'available', errorCode: null },
-            storage: { kind: 'greptime', status: 'available', errorCode: null },
-            collectors: {
-              status: 'available',
-              total: 1,
-              online: 1,
-              runtimeHealthy: 1,
-              lastReportedAt: null,
-              errorCode: null
-            }
-          }
-        }}
-      />
-    );
-
-    expect(screen.getByTestId('shell-status-collector')).not.toHaveAttribute(
-      'title',
-      expect.stringContaining('shell.status.collectorNotReported')
-    );
+    const embedded = { ...healthy.collectors, total: 1, online: 1, lastReportedAt: null };
+    rerender(status({ state: 'ready', snapshot: { ...healthy, collectors: embedded } }));
+    expect(trigger).toHaveAttribute('data-status', 'available');
+    expect(details('collector')).not.toHaveTextContent('shell.status.collectorNotReported');
   });
 });

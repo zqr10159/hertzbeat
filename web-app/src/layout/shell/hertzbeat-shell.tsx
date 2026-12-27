@@ -29,6 +29,7 @@ import { GlobalTimeProvider, RouteTimeProvider, hasExactTimeWindowFields, type T
 import { ShellHeader } from './shell-header';
 import { ShellNavigation } from './shell-navigation';
 import { ShellQuickGraph } from './shell-quick-graph';
+import { ShellStatusBar } from './shell-status-spine';
 import { readShellResourceMeta, resolveShellTimePolicy } from './shell-navigation-model';
 import styles from './hertzbeat-shell.module.css';
 
@@ -55,7 +56,6 @@ function RouteOwnedShell() {
   };
   const location = useLocation();
   const narrowCollapsed = useShellMedia(NARROW_SHELL_QUERY);
-  const compactStatus = useShellMedia('(max-width: 1180px)');
   const collapsed = manualCollapsed || narrowCollapsed;
   const { action, resource } = useResourceParams();
   const entityEvidence =
@@ -75,7 +75,7 @@ function RouteOwnedShell() {
       <ShellInvestigationProvider>
         <ShellQuickGraph>
           <div className={`${styles.shell} ${collapsed ? styles.shellCollapsed : ''}`}>
-            <ShellHeader narrow={compactStatus} />
+            <ShellHeader />
             <div className={styles.shellBody}>
               <ShellNavigation
                 collapsed={collapsed}
@@ -83,9 +83,12 @@ function RouteOwnedShell() {
                 onCollapsedChange={changeCollapsed}
               />
               <main className={styles.content}>
-                <Outlet />
+                <div className={styles.routeContent}>
+                  <Outlet />
+                </div>
               </main>
             </div>
+            <ShellStatusBar />
           </div>
         </ShellQuickGraph>
       </ShellInvestigationProvider>

@@ -87,8 +87,25 @@ describe('SystemConfigPage', () => {
     );
     expect(await screen.findByText('UTC (UTC+00:00) UTC')).toBeInTheDocument();
     expect(results).toContainElement(screen.getByText('UTC (UTC+00:00) UTC'));
-    expect(screen.getByText('English')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Interface language' })).toBeEnabled();
+    expect(screen.getByRole('combobox', { name: 'Server language' })).toBeEnabled();
     expect(screen.queryByText('Dark')).not.toBeInTheDocument();
+  });
+
+  it('shows the actual UI locale independently of the server value and its draft', async () => {
+    await loadLocale('zh-CN');
+    try {
+      renderPage();
+      const local = screen.getByRole('combobox', { name: i18n.t('systemConfig.interfaceLanguage.label') });
+      const server = screen.getByRole('combobox', { name: i18n.t('systemConfig.locale.label') });
+      expect(local.closest('.ant-select')).toHaveTextContent(i18n.t('systemConfig.locale.zh_CN'));
+      expect(server.closest('.ant-select')).toHaveTextContent(i18n.t('systemConfig.locale.en_US'));
+      expect(controller.update).not.toHaveBeenCalled();
+      expect(controller.save).not.toHaveBeenCalled();
+    } finally {
+      cleanup();
+      await loadLocale('en-US');
+    }
   });
 
   it('keeps the clean editor free of dead actions and reveals them for a dirty draft', async () => {
@@ -162,9 +179,8 @@ describe('SystemConfigPage', () => {
     );
     renderPage();
 
-    const selects = await screen.findAllByRole('combobox');
-    expect(selects).toHaveLength(2);
-    selects.forEach(select => expect(select).toBeDisabled());
+    expect(screen.getByRole('combobox', { name: 'Server language' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Time zone' })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Save$/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Discard changes' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeDisabled();
@@ -183,8 +199,8 @@ describe('SystemConfigPage', () => {
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(controller.retrySave).toHaveBeenCalledTimes(1);
-    const selects = screen.getAllByRole('combobox');
-    selects.forEach(select => expect(select).toBeDisabled());
+    expect(screen.getByRole('combobox', { name: 'Server language' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Time zone' })).toBeDisabled();
     expect(screen.getByRole('button', { name: /Save$/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Discard changes' })).toBeDisabled();
   });
@@ -209,10 +225,10 @@ describe('SystemConfigPage', () => {
     controller.useSystemConfigResourceController.mockReturnValue(buildController({ canConfigure: false }));
     renderPage();
 
-    const selects = await screen.findAllByRole('combobox');
-    expect(selects).toHaveLength(2);
-    selects.forEach(select => expect(select).toBeDisabled());
-    expect(screen.getByText('Only administrators can change system settings.')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Interface language' })).toBeEnabled();
+    expect(screen.getByRole('combobox', { name: 'Server language' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: 'Time zone' })).toBeDisabled();
+    expect(screen.getByText('Only administrators can change server settings.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Save$/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Discard changes' })).not.toBeInTheDocument();
   });
@@ -223,7 +239,7 @@ describe('SystemConfigPage', () => {
     );
     renderPage();
 
-    await screen.findByText('English');
+    expect(await screen.findByRole('combobox', { name: 'Server language' })).toBeDisabled();
     expect(screen.queryByText('System settings are unavailable.')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Save$/ })).not.toBeInTheDocument();
   });

@@ -24,10 +24,8 @@ import { useLocation, useNavigate, type Location, type NavigateFunction } from '
 
 import { useSession } from '@/core/auth/session-context';
 import { safeRedirectTarget } from '@/core/auth/navigation';
-import { resolveLocale } from '@/core/i18n/locale';
 import { useShellAlertNotificationController } from '@/features/alert/shell';
 import { useShellMonitorImportTaskNotifications } from '@/features/monitor/shell';
-import { useRuntimeStatusController } from '@/features/runtime-status';
 import { materializeTopologyInvestigation } from '@/features/topology/navigation';
 import { useShellInvestigation } from '@/shared/investigation';
 import {
@@ -47,10 +45,9 @@ import styles from './hertzbeat-shell.module.css';
 import statusStyles from './hertzbeat-shell-status.module.css';
 import { ShellBrand, ShellHeaderActions } from './shell-header-presentation';
 import { exactWindowTimeZone } from './shell-time-ownership';
-import { ShellStatusSpine } from './shell-status-spine';
 import { useShellHeaderActionController } from './use-shell-header-action-controller';
 
-export function ShellHeader({ narrow = false }: { narrow?: boolean }) {
+export function ShellHeader() {
   const { t, i18n } = useTranslation();
   const { session } = useSession();
   const location = useLocation();
@@ -64,7 +61,6 @@ export function ShellHeader({ narrow = false }: { narrow?: boolean }) {
     onOpenAlerts: actions.openAlerts,
     roles: session?.roles ?? []
   });
-  const runtimeStatus = useRuntimeStatusController();
   const publishedInvestigation = useShellInvestigation();
   const accountName = session?.username ?? '';
   const investigationAvailable = hasShellInvestigation(location, actions.sharedTime.window, publishedInvestigation);
@@ -75,11 +71,9 @@ export function ShellHeader({ narrow = false }: { narrow?: boolean }) {
         <ShellBrand theme={actions.theme} />
       </div>
       <div className={styles.headerSpine} onFocusCapture={revealFocusedHeaderAction}>
-        <ShellStatusSpine compact={narrow} locale={i18n.resolvedLanguage} runtime={runtimeStatus} t={t} />
         {actions.showTimeControl && <ShellTimeControl time={actions.sharedTime} t={t} locale={i18n.resolvedLanguage} />}
         <ShellHeaderActions
           accountName={accountName}
-          activeLocale={resolveLocale(i18n.resolvedLanguage)}
           alertNotifications={alertNotifications}
           fullscreen={actions.fullscreen}
           loggingOut={actions.loggingOut}
@@ -97,7 +91,6 @@ export function ShellHeader({ narrow = false }: { narrow?: boolean }) {
           onOpenAlerts={actions.openAlerts}
           onThemeChange={actions.setDarkTheme}
           onToggleFullscreen={() => void actions.toggleFullscreen()}
-          onChangeLanguage={locale => void actions.changeLanguage(locale)}
           onOpenSettings={actions.openSettings}
           onLock={() => {
             if (session) actions.lock(session, `${location.pathname}${location.search}${location.hash}`);

@@ -75,10 +75,12 @@ for (const { width, route } of [
     await expect(status).toBeFocused();
     const statusWidth = (await status.boundingBox())!.width;
     const clip = (await page.locator('[class*="headerSpine"]').boundingBox())!;
-    const actions = page.locator('[class*="headerActions"]');
+    const actions = page.getByRole('banner').first().locator('[class*="headerActions"]');
+    await expect(actions.getByRole('button', { name: 'Switch language' })).toHaveCount(0);
+    await expect(actions.getByRole('switch', { name: /Use (dark|light) theme/ })).toBeVisible();
+    await expect(actions.getByRole('button', { name: /Open alerts/ })).toBeVisible();
     const controls = actions.locator('button:not([disabled]), a[href], [tabindex="0"]');
     const count = await controls.count();
-    expect(count).toBeGreaterThanOrEqual(4);
     await controls.first().focus();
     const visited = [];
     for (let index = 0; index < count; index++) {
@@ -103,9 +105,9 @@ for (const { width, route } of [
       visited.push({ label: await control.getAttribute('aria-label'), box });
       if (index + 1 < count) await page.keyboard.press('Tab');
     }
-    // Real keyboard activation also works once the last off-screen action is reached.
+    await expect(actions.getByRole('button', { name: 'User actions' })).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('menu')).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: /System settings$/ })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(controls.last()).toBeFocused();
     for (let index = count - 2; index >= 0; index--) {

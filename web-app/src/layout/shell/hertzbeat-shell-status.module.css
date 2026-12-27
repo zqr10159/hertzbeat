@@ -15,149 +15,122 @@
  * limitations under the License.
  */
 
-.statusSpine {
+.statusBar {
+  position: relative;
+  z-index: 18;
   display: flex;
-  flex: none;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
+  justify-content: flex-end;
+  height: var(--hb-shell-status-height);
+  padding-inline: var(--hb-space-3);
+  border-top: 1px solid var(--hb-border-subtle);
+  background: var(--hb-bg-canvas);
+  color: var(--hb-text-secondary);
+  font-size: var(--hb-font-size-secondary);
+  line-height: var(--hb-line-height-secondary);
+}
+
+.statusAnchor {
+  position: relative;
 }
 
 .statusSlot {
   display: flex;
   align-items: center;
-  flex: 0 0 auto;
-  gap: 5px;
-  height: 28px;
-  margin-right: 10px;
-  color: var(--hb-text-secondary);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-button.statusSlot {
-  padding: 0;
-  border-width: 0;
+  gap: 6px;
+  height: 100%;
+  padding: 0 var(--hb-space-1);
+  border: 0;
+  color: color-mix(in srgb, var(--status-color, var(--hb-text-secondary)) 70%, var(--hb-text-primary));
   background: transparent;
   font: inherit;
-  text-align: left;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-button.statusSlot:hover .statusLabel {
-  color: var(--hb-text-primary);
+.statusSlot:hover {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
-button.statusSlot:focus-visible {
+.statusSlot:focus-visible,
+.statusPopoverHeader a:focus-visible {
   outline: 2px solid var(--hb-focus-ring);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
-.statusLabel,
-.statusValue {
-  flex: none;
+.statusDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--status-color, var(--hb-status-unknown));
 }
 
-.statusValue {
-  color: var(--hb-text-muted);
-  font-size: 11px;
+.statusSlot[data-status='loading'] .statusDot {
+  border: 1px dashed var(--hb-status-loading);
+  background: transparent;
 }
 
-.statusSummary {
-  height: var(--hb-control-height-touch);
-  margin-inline-end: 0;
+.statusSlot[data-status='available'] {
+  --status-color: var(--hb-status-available);
 }
-.statusSummaryText {
-  display: grid;
-  line-height: var(--hb-line-height-secondary);
+
+.statusSlot[data-status='degraded'],
+.statusSlot[data-status='unavailable'],
+.statusSlot[data-status='unknown'],
+.statusSlot[data-status='request-failed'] {
+  --status-color: var(--hb-status-unavailable);
 }
+
 .statusOverview {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
   display: grid;
-  gap: var(--hb-space-4);
-  overflow-wrap: anywhere;
-}
-.statusOverview .statusPopover {
-  width: 100%;
-  gap: var(--hb-space-1);
-}
-
-.statusPopover {
-  display: grid;
-  gap: 10px;
+  gap: var(--hb-space-2);
   width: min(288px, calc(100vw - 40px));
+  max-height: calc(var(--hb-shell-body-height) - var(--hb-space-2));
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  padding: var(--hb-space-3);
+  border: 1px solid var(--hb-border-subtle);
+  border-radius: var(--hb-radius-control);
+  background: var(--hb-bg-raised);
+  box-shadow: var(--hb-shadow-control);
 }
 
 .statusPopoverHeader {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--hb-space-2);
 }
 
-.statusPopoverHeader > strong {
+.statusPopoverHeader a {
   color: var(--hb-text-primary);
-  font-size: 13px;
+  font-weight: var(--hb-font-weight-medium);
 }
 
-.statusPopoverHeader > span {
-  color: var(--hb-text-muted);
-  font-size: 12px;
+.statusPopoverHeader a:hover {
+  text-decoration: underline;
+}
+
+.statusPopover[data-status='degraded'] span,
+.statusPopover[data-status='unavailable'] span,
+.statusPopover[data-status='degraded'] li:first-child,
+.statusPopover[data-status='unavailable'] li:first-child {
+  color: var(--hb-status-unavailable);
 }
 
 .statusPopoverEvidence {
   display: grid;
-  gap: 4px;
   margin: 0;
   padding: 0;
-  color: var(--hb-text-muted);
-  font-size: 12px;
-  line-height: 1.45;
   list-style: none;
 }
 
-.statusPopoverLink {
-  justify-self: start;
-  font-size: 12px;
-  font-weight: 600;
-}
-
-.statusDot {
-  width: 8px;
-  height: 8px;
-  border: 1px solid var(--hb-status-unknown);
-  border-radius: 50%;
-  background: transparent;
-}
-
-.statusSlot[data-status='loading'] .statusDot {
-  border-color: var(--hb-status-loading);
-  border-style: dashed;
-}
-
-.statusSlot[data-status='available'] .statusDot {
-  border-color: var(--hb-status-available);
-  border-style: solid;
-  background: var(--hb-status-available);
-}
-
-.statusSlot[data-status='degraded'] .statusDot {
-  border-color: var(--hb-status-degraded);
-  border-style: solid;
-  background: var(--hb-status-degraded);
-}
-
-.statusSlot[data-status='unavailable'] .statusDot {
-  border-color: var(--hb-status-unavailable);
-  border-style: solid;
-  background: var(--hb-status-unavailable);
-}
-
-.statusSlot[data-status='unknown'] .statusDot {
-  border-color: var(--hb-status-unknown);
-  border-style: solid;
-  background: var(--hb-status-unknown);
+.statusOverview > span {
+  padding-top: var(--hb-space-2);
+  border-top: 1px solid var(--hb-border-subtle);
 }
 
 .timePolicy {
@@ -183,10 +156,4 @@ button.timePolicy {
 button.timePolicy:hover {
   color: var(--hb-text-primary) !important;
   background: var(--hb-bg-hover) !important;
-}
-
-@media (max-width: 1180px) {
-  .statusSlot {
-    padding-inline: 6px;
-  }
 }

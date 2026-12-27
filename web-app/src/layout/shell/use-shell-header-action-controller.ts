@@ -26,7 +26,6 @@ import { useSessionIdentityBoundary } from '@/core/auth/session-identity-context
 import { buildSessionLockMarker } from '@/core/auth/session-lock-model';
 import { persistSessionLockMarker } from '@/core/auth/session-lock-storage';
 import { useRuntimeTheme } from '@/core/runtime-theme-context';
-import { useLocaleChangeAction } from '@/shared/i18n/use-locale-change-action';
 import { alertRoutePaths, applicationRoutePaths } from '@/shared/navigation/app-paths';
 import { settingsPaths } from '@/shared/settings/settings-routes';
 import { useSharedTime } from '@/shared/time';
@@ -34,7 +33,7 @@ import { useSharedTime } from '@/shared/time';
 import { useShellFullscreenAction } from './use-shell-fullscreen-action';
 
 export function useShellHeaderActionController(location?: { pathname: string; search: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { message } = App.useApp();
   const { theme, setTheme } = useRuntimeTheme();
   const replaceSessionIdentity = useSessionIdentityBoundary();
@@ -48,7 +47,6 @@ export function useShellHeaderActionController(location?: { pathname: string; se
     void message.error(t('auth.logoutFailed'));
   }, [message, t]);
   const { loggingOut, logout } = useLogoutAction(completeLogout, reportLogoutFailure);
-  const changeLanguage = useLocaleChangeAction(i18n.resolvedLanguage, theme);
   const fullscreen = useShellFullscreenAction();
 
   const setDarkTheme = (dark: boolean) => setTheme(dark ? 'dark' : 'default');
@@ -75,7 +73,6 @@ export function useShellHeaderActionController(location?: { pathname: string; se
     theme,
     fullscreen: fullscreen.state,
     loggingOut,
-    changeLanguage,
     setDarkTheme,
     toggleFullscreen,
     openAlerts,

@@ -19,6 +19,30 @@ import { expect, test } from '@playwright/test';
 import { expectReachable, resize } from './visual-interactions';
 import { openVisualPage, prepareVisualPage, readyVisualPage } from './visual-page';
 
+for (const [width, height, id] of [
+  [390, 844, 'services'],
+  [900, 901, 'topology']
+] as const) {
+  test('keeps the whole scrollable page above the status bar at ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await openVisualPage(page, id, 'zh-CN');
+    const body = page.getByRole('main').first();
+    const footer = page.getByRole('contentinfo', { name: '运行状态' });
+    const trigger = footer.getByRole('button');
+    const box = await footer.boundingBox();
+    expect(box).toMatchObject({ x: 0, width, height: 24 });
+    // WebKit can round a dynamic viewport unit to a fractional CSS pixel.
+    expect(box!.y + box!.height).toBeCloseTo(height, 1);
+    await expect(footer.getByRole('button')).toHaveCount(1);
+    const area = await body.boundingBox();
+    expect(area!.y + area!.height).toBeCloseTo(box!.y, 0);
+    await body.evaluate(node => node.scrollTo(0, node.scrollHeight));
+    expect(await body.evaluate(node => node.scrollTop)).toBeGreaterThan(0);
+    expect(await footer.boundingBox()).toEqual(box);
+    await expectReachable(trigger);
+  });
+}
+
 test('preserves the desktop navigation choice when a narrow layout comes and goes', async ({ page }) => {
   await page.setViewportSize({ width: 1331, height: 901 });
   const missing = await prepareVisualPage(page, 'explore-logs', 'en-US', 'default', { preserveStorage: true });
@@ -68,8 +92,11 @@ for (const width of [320, 390, 768]) {
     await expectReachable(trigger);
     await expect(page.getByTestId('shell-navigation')).toHaveAttribute('data-collapsed', 'false');
     await resize(page, 1181);
-    await expect(trigger).toHaveCount(0);
-    await expect(page.getByTestId('shell-status-collector')).toHaveAttribute('data-status', 'degraded');
+    const footer = page.getByRole('contentinfo', { name: 'Runtime status' });
+    await expect(footer.getByRole('button')).toHaveAttribute('data-status', 'degraded');
+    await expectReachable(trigger);
+    await trigger.hover();
+    await expect(dialog.getByRole('group', { name: 'Collector status details' })).toContainText('Needs attention');
   });
 }
 
@@ -140,7 +167,7 @@ for (const id of ['explore-logs', 'monitors', 'entity-detail', 'entity-window'])
       await expect(page.getByTestId('shell-time-policy')).toContainText('Asia/Seoul');
     } else await openVisualPage(page, id, 'en-US');
     const header = page.getByRole('banner').first();
-    const account = header.locator('button').filter({ has: page.locator('.ant-avatar') });
+    const account = header.getByRole('button', { name: 'User actions' });
     for (const width of [320, 390, 440, 520, 700, 701, 768, 900, 961, 1024, 1181, 1331]) {
       await resize(page, width);
       const geometry = await header.evaluate(node => {
@@ -169,6 +196,8 @@ for (const id of ['explore-logs', 'monitors', 'entity-detail', 'entity-window'])
         };
       });
       expect(geometry, String(width)).toEqual({ overflow: 0, clipped: [], brand: 144 });
+      await expect(header.getByRole('button', { name: 'Switch language' })).toHaveCount(0);
+      await expect(header.getByRole('switch', { name: 'Use dark theme' })).toBeVisible();
       await expect(account.locator('.ant-avatar-string')).toBeVisible();
       await expect(account.locator('.ant-avatar-string')).toHaveText('O');
     }

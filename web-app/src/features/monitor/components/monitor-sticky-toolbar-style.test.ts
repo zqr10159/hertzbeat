@@ -34,18 +34,11 @@ describe('monitor sticky toolbar scroll ownership', () => {
   it('pins the complete command band below the existing shell header', () => {
     expect(toolbarCss).toMatch(/\.stickyToolbar\s*\{[^}]*position:\s*sticky/s);
     expect(toolbarCss).toMatch(/\.stickyToolbar\s*\{[^}]*row-gap:\s*var\(--hb-toolbar-gap\)/s);
-    expect(toolbarCss).toMatch(/top:\s*var\(--hb-shell-header-height,\s*52px\)/);
+    expect(toolbarCss).toMatch(/\.stickyToolbar\s*\{[^}]*top:\s*0;/);
     expect(toolbarCss).toMatch(/background:\s*var\(--hb-bg-canvas\)/);
   });
-  it('lets sticky form actions follow the document without changing other page modes', () => {
-    expect(shellCss).toContain(
-      ".content:has([data-hb-operational-page][data-mode='form'] [data-hb-operational-form-actions])"
-    );
-  });
-  it('shares the document scrollport with entity navigation but keeps table scrolling local to monitors', () => {
-    expect(shellCss).toMatch(
-      /\.content:has\(\[data-monitor-sticky-toolbar\]\),\s*\.content:has\(\[data-entity-detail-navigation\]\)\s*\{[^}]*overflow-x:\s*clip;[^}]*overflow-y:\s*visible/s
-    );
+  it('anchors sticky actions to shell content and keeps horizontal table scrolling local to monitors', () => {
+    expect(shellCss).toMatch(/\.content\s*\{[^}]*height:\s*var\(--hb-shell-body-height\);[^}]*overflow-y:\s*auto/s);
     expect(shellCss).toMatch(
       /\.content:has\(\[data-monitor-sticky-toolbar\]\)\s+\[data-hb-operational-result-region\]\s*\{[^}]*overflow-x:\s*auto/s
     );

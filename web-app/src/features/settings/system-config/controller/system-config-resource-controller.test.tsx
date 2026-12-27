@@ -127,7 +127,20 @@ describe('System Config resource controller', () => {
     expect(result.current.state.kind).toBe(kind);
   });
 
-  it('persists and reloads only the canonical successful response', () => {
+  it('keeps local display preferences when saving a server time zone', () => {
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    const { result } = renderHook(() => useSystemConfigResourceController());
+    act(() => result.current.update('timeZoneId', 'Asia/Shanghai'));
+    act(() => result.current.save());
+    const [request, callbacks] = refine.updateMutate.mock.calls[0]!;
+    expect(request.values).toEqual({ locale: 'en_US', theme: 'dark-ops', timeZoneId: 'Asia/Shanghai' });
+    act(() => void callbacks.onSuccess({ data: { ...serverRecord, timeZoneId: 'Asia/Shanghai' } }));
+    expect(preferences.persist).not.toHaveBeenCalled();
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it('reloads only after the canonical successful response', () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { reload });
     const { result } = renderHook(() => useSystemConfigResourceController());
@@ -140,16 +153,16 @@ describe('System Config resource controller', () => {
     act(() => {
       void callbacks?.onSuccess?.({ data: canonical });
     });
-    expect(preferences.persist).toHaveBeenCalledWith({ locale: 'en_US', theme: 'compact' });
+    expect(preferences.persist).not.toHaveBeenCalled();
     expect(reload).toHaveBeenCalledTimes(1);
     expect(refine.notification).toHaveBeenCalledWith({ message: 'systemConfig.saveSuccess', type: 'success' });
   });
 
-  it('releases the confirmed command and reloads when browser preference persistence fails', async () => {
+  it('releases the confirmed command if the browser cannot reload', async () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { reload });
-    preferences.persist.mockImplementationOnce(() => {
-      throw new Error('storage unavailable');
+    reload.mockImplementationOnce(() => {
+      throw new Error('reload unavailable');
     });
     const { result } = renderHook(() => useSystemConfigResourceController());
 
@@ -224,7 +237,7 @@ describe('System Config resource controller', () => {
       await waitFor(() => expect(api.loadSystemConfig).toHaveBeenCalledTimes(1));
       await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
       expect(refine.updateMutate).toHaveBeenCalledTimes(1);
-      expect(preferences.persist).toHaveBeenCalledWith({ locale: 'en_US', theme: 'compact' });
+      expect(preferences.persist).not.toHaveBeenCalled();
       expect(refine.notification).toHaveBeenCalledWith({ message: 'systemConfig.saveSuccess', type: 'success' });
     }
   );
@@ -283,7 +296,7 @@ describe('System Config resource controller', () => {
 
     expect(api.loadSystemConfig).toHaveBeenCalledTimes(2);
     expect(refine.updateMutate).toHaveBeenCalledTimes(1);
-    expect(preferences.persist).toHaveBeenCalledWith({ locale: 'en_US', theme: 'compact' });
+    expect(preferences.persist).not.toHaveBeenCalled();
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
@@ -348,7 +361,7 @@ describe('System Config resource controller', () => {
     act(() => hook.result.current.useCurrentServerSettings());
 
     expect(refine.updateMutate).toHaveBeenCalledTimes(1);
-    expect(preferences.persist).toHaveBeenCalledWith({ locale: 'en_US', theme: 'dark' });
+    expect(preferences.persist).not.toHaveBeenCalled();
     expect(reload).toHaveBeenCalledTimes(1);
     expect(refine.notification).not.toHaveBeenCalledWith({
       message: 'systemConfig.saveSuccess',
@@ -363,11 +376,11 @@ describe('System Config resource controller', () => {
     });
   });
 
-  it('keeps canonical proof locked when runtime adoption fails', async () => {
+  it('keeps canonical proof locked if reloading fails', async () => {
     const reload = vi.fn();
     vi.stubGlobal('location', { reload });
-    preferences.persist.mockImplementationOnce(() => {
-      throw new Error('storage unavailable');
+    reload.mockImplementationOnce(() => {
+      throw new Error('reload unavailable');
     });
     api.loadSystemConfig.mockResolvedValue(serverRecord);
     const hook = renderHook(() => useSystemConfigResourceController());
@@ -475,7 +488,7 @@ describe('System Config resource controller', () => {
     expect(hook.result.current.state).toMatchObject({ locked: true, canUseCurrentServerSettings: true });
 
     act(() => hook.result.current.useCurrentServerSettings());
-    expect(preferences.persist).toHaveBeenCalledWith({ locale: 'en_US', theme: 'dark' });
+    expect(preferences.persist).not.toHaveBeenCalled();
     expect(reload).toHaveBeenCalledOnce();
     expect(refine.updateMutate).toHaveBeenCalledTimes(2);
   });
@@ -535,7 +548,7 @@ describe('System Config resource controller', () => {
 
     expect(api.loadSystemConfig).toHaveBeenCalledTimes(1);
     expect(refine.updateMutate).toHaveBeenCalledTimes(1);
-    expect(preferences.persist).toHaveBeenCalledWith({ locale: 'en_US', theme: 'compact' });
+    expect(preferences.persist).not.toHaveBeenCalled();
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
@@ -681,7 +694,7 @@ describe('System Config resource controller', () => {
     const callbacks = refine.updateMutate.mock.calls[0]?.[1];
     act(() => void callbacks?.onSuccess?.({ data: { ...serverRecord, theme: 'light-ops' } }));
 
-    expect(preferences.persist).toHaveBeenCalledWith({ locale: 'en_US', theme: 'default' });
+    expect(preferences.persist).not.toHaveBeenCalled();
   });
 });
 

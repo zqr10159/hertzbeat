@@ -15,45 +15,53 @@
  * limitations under the License.
  */
 
-.hybrid {
-  display: grid;
-  min-width: 0;
-  gap: var(--hb-space-3);
+.categoryRail {
+  display: flex;
+  gap: clamp(var(--hb-space-4), 2vw, var(--hb-space-7));
+  border-block-end: 1px solid var(--hb-border-subtle);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
 }
+
+.categoryRail > button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--hb-space-2);
+  padding: 0;
+  min-height: calc(var(--hb-control-height-regular) + var(--hb-space-2));
+  font: inherit;
+  font-weight: var(--hb-font-weight-medium);
+  white-space: nowrap;
+}
+
+.categoryRail > button span {
+  font-size: var(--hb-font-size-secondary);
+  font-variant-numeric: tabular-nums;
+  color: var(--hb-text-muted);
+}
+
+.categoryRail > button:hover,
+.categoryRail > button[aria-current],
+.categoryRail > button[aria-current] span {
+  color: color-mix(in srgb, var(--hb-brand-accent) 65%, var(--hb-text-primary));
+}
+
+.categoryRail > button[aria-current]::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 2px solid var(--hb-brand-accent);
+}
+
 .hybridHeader {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 12px;
+  gap: var(--hb-space-1) var(--hb-space-3);
   font-size: var(--guide-label);
 }
 
-.hybridHeader h3 {
-  margin: 0;
-  font-size: 17px;
-  line-height: 1.45;
-}
-.tasks {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 196px), 1fr));
-  border: 1px solid var(--hb-border);
-  border-radius: var(--hb-radius-surface);
-  background: var(--hb-border);
-  gap: 1px;
-  overflow: hidden;
-}
-.tasks button[data-source-id] {
-  border-color: transparent;
-  border-radius: 0;
-}
-.tasks button[data-source-id]:focus-visible {
-  outline-offset: -3px;
-}
-@media (max-width: 600px) {
-  .tasks {
-    grid-template-columns: 1fr;
-  }
-}
 .agentlessEntry {
   display: flex;
   align-items: baseline;

@@ -1220,8 +1220,8 @@
     "description": "配置官方 OpenTelemetry，验证指定范围内的信号接收情况，然后在 Explore 中排查。",
     "v2": {
       "title": "接入遥测数据",
-      "description": "选择 Linux 上的数据来源。想先试一下？用快速开始发送演示数据，无需接入应用。",
-      "connectTitle": "要接入什么？",
+      "description": "接入 Linux 上的应用或采集器，也可以先发送演示数据。",
+      "connectTitle": "选择数据来源",
       "contextTitle": "服务与目标位置",
       "configureTitle": "配置",
       "configureDescription": "命名服务、选择遥测数据的目标位置，然后生成准确的接入步骤。",
@@ -1486,12 +1486,12 @@
           "nginx": "NGINX",
           "nginx_description": "使用 HertzBeat Hybrid Collector 读取新增的 NGINX 访问日志。"
         },
-        "commonPaths": "常用接入路径",
+        "commonPaths": "常用接入",
         "agentlessBoundary": "无需应用探针监控数据库、主机或网络设备？请使用主动监控。",
         "noAvailableMatches": "没有匹配此选择的可用接入指引。",
         "instrumented": "仅供已经产生遥测数据、支持 OTLP 导出并能读取 OTEL_* 环境变量的应用使用。这里只配置导出，不提供语言插桩。三个信号均为预览。",
         "clear": "清除筛选",
-        "hybridTasks": "同一个采集器，按任务选择配置。Java 负责管理，Go 负责采集和转发。",
+        "hybridTasks": "选择要采集或转发的数据。",
         "destination": "OTLP 接收端（默认 HertzBeat）",
         "direct": "直发",
         "task": {
@@ -3468,10 +3468,10 @@
     }
   },
   "systemConfig": {
-    "description": "管理公开访问、语言和时区设置。",
+    "description": "选择界面语言，管理服务端设置和对外地址。",
     "title": "系统设置",
     "loading": "正在加载系统设置…",
-    "readOnly": "只有管理员可以修改系统设置。",
+    "readOnly": "只有管理员可以修改服务端设置。",
     "recovery": "无法确认已保存的设置，请先核对服务器当前设置再继续。",
     "missing": "系统设置尚未配置。",
     "permission": "当前账号无权读取系统设置。",
@@ -3503,13 +3503,19 @@
       "intakeChanged": "编辑期间公共地址已更新。请检查最新配置后重新填写。",
       "invalidGrpc": "请输入带 http:// 或 https:// 的 gRPC 主机地址，端口可选。请移除 /api/otlp 等路径。"
     },
+    "interfaceLanguage": {
+      "label": "界面语言",
+      "help": "仅在当前浏览器生效，选择后立即切换。",
+      "failed": "语言切换失败，请重试。"
+    },
     "locale": {
-      "label": "语言",
+      "label": "服务端语言",
       "en_US": "English",
       "zh_CN": "简体中文",
       "zh_TW": "繁體中文",
       "ja_JP": "日本語",
-      "pt_BR": "Português (Brasil)"
+      "pt_BR": "Português (Brasil)",
+      "help": "用于服务端生成的消息。"
     },
     "timezone": {
       "label": "时区",

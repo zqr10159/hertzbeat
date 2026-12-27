@@ -69,16 +69,26 @@ describe('BasicLayout shell', () => {
     expect(screen.getAllByRole('img', { name: 'HertzBeat' })).toHaveLength(1);
   });
 
+  it.each([390, 1331])('keeps theme and account settings without a language button at %ipx', async width => {
+    vi.stubGlobal('matchMedia', controlledShellViewport(width).matchMedia);
+    renderLayout('/monitors');
+
+    const header = within(screen.getByRole('banner'));
+    expect(header.queryByRole('button', { name: 'Switch language' })).not.toBeInTheDocument();
+    expect(header.getByRole('switch', { name: 'Use light theme' })).toBeChecked();
+    fireEvent.click(header.getByRole('button', { name: 'User actions' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /System settings$/ }));
+    expect(await screen.findByText('System settings route')).toBeInTheDocument();
+  });
+
   it('renders authoritative runtime status without a global time claim the route API cannot honor', () => {
     renderLayout('/monitors/7');
 
-    expect(screen.getByTestId('shell-status-server')).toHaveTextContent('Available');
-    expect(screen.getByTestId('shell-status-greptime')).toHaveTextContent('Needs attention');
-    expect(screen.getByTestId('shell-status-greptime')).toHaveAttribute(
-      'aria-label',
-      expect.stringContaining('Storage query failed')
-    );
-    expect(screen.getByTestId('shell-status-collector')).toHaveTextContent('Available');
+    const footer = screen.getByRole('contentinfo', { name: 'Runtime status' });
+    expect(screen.getByRole('main').parentElement?.nextElementSibling).toBe(footer);
+    expect(within(footer).getByRole('button')).toHaveTextContent('Needs attention');
+    expect(screen.getByRole('banner')).not.toHaveTextContent(/Server|GreptimeDB|Collector|Needs attention/);
+    expect(screen.queryByText('Storage query failed')).not.toBeInTheDocument();
     expect(screen.queryByTestId('shell-time-policy')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Refresh active data' })).not.toBeInTheDocument();
   });
@@ -146,7 +156,7 @@ describe('BasicLayout shell', () => {
     const trigger = screen.getByRole('button', { name: 'Runtime status: Needs attention' });
     expect(trigger).toHaveTextContent('Needs attention');
     expect(trigger).toHaveAttribute('data-status', 'degraded');
-    expect(screen.queryByTestId('shell-status-greptime')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Runtime status' })).not.toBeInTheDocument();
     fireEvent.click(trigger);
     const status = await screen.findByRole('dialog', { name: 'Runtime status' });
     expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -162,8 +172,8 @@ describe('BasicLayout shell', () => {
     expect(screen.getByTestId('shell-navigation')).toHaveAttribute('data-collapsed', 'false');
     expect(status).toBeInTheDocument();
     act(() => viewport.setWidth(1181));
-    expect(screen.queryByRole('dialog', { name: 'Runtime status' })).not.toBeInTheDocument();
-    expect(screen.getByTestId('shell-status-greptime')).toHaveTextContent('Needs attention');
+    expect(within(screen.getByRole('contentinfo')).getByRole('button')).toBe(trigger);
+    expect(status).toBeVisible();
   });
 
   it('remembers the desktop navigation choice across remounts without recording a narrow viewport', () => {
@@ -311,6 +321,7 @@ function renderLayout(path = '/alerts', routeElement: React.ReactNode = <div>Rou
                   <Route path="/alerts" element={routeElement} />
                   <Route path="/explore" element={routeElement} />
                   <Route path="/observability/integration" element={routeElement} />
+                  <Route path="/settings/system" element={<div>System settings route</div>} />
                   <Route path="/settings/notifications/templates" element={routeElement} />
                 </Route>
               </Routes>

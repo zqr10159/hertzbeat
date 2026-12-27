@@ -74,22 +74,12 @@ const runtimeToSystemTheme: Record<RuntimeTheme, SystemTheme> = {
   compact: 'compact'
 };
 
-const systemToRuntimeTheme: Record<SystemTheme, RuntimeTheme> = {
-  'light-ops': 'default',
-  'dark-ops': 'dark',
-  compact: 'compact'
-};
-
 export function localeToRuntime(locale?: string | null): SupportedLocale {
   return isSystemLocale(locale) ? systemToRuntimeLocale[locale] : 'en-US';
 }
 
 export function runtimeThemeToSystemTheme(theme: RuntimeTheme): SystemTheme {
   return runtimeToSystemTheme[theme];
-}
-
-export function systemThemeToRuntimeTheme(theme: SystemTheme): RuntimeTheme {
-  return systemToRuntimeTheme[theme];
 }
 
 export function createSystemConfigDraft(

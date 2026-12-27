@@ -61,33 +61,31 @@ export function InstrumentationSourceDirectory(props: DirectoryProps) {
         {...(groupId ? { groupId } : {})}
         onGroup={id => change({ query, groupId: id })}
       />
-      <div className={styles.directory}>
-        <div className={styles.sourceList}>
+      <div className={styles.sourceList}>
+        <SourceGroup
+          title={t('instrumentation.v2.directory.commonPaths')}
+          groupId="common"
+          sources={common}
+          onSource={props.onSource}
+        />
+        <HybridTasks sources={hybrid} onSource={props.onSource} />
+        {available.groups.map(group => (
           <SourceGroup
-            title={t('instrumentation.v2.directory.commonPaths')}
-            groupId="common"
-            sources={common}
+            key={group.id}
+            groupId={group.id}
+            title={translateBackend(t, group.labelKey)}
+            sources={sourcesForGroup(entries, group.id, groupId)}
             onSource={props.onSource}
           />
-          <HybridTasks sources={hybrid} onSource={props.onSource} />
-          {available.groups.map(group => (
-            <SourceGroup
-              key={group.id}
-              groupId={group.id}
-              title={translateBackend(t, group.labelKey)}
-              sources={sourcesForGroup(entries, group.id, groupId)}
-              onSource={props.onSource}
-            />
-          ))}
-          {visible.length === 0 && (
-            <div role="status" className={directoryStyles.noMatches}>
-              <Typography.Text type="secondary">{t('instrumentation.v2.directory.noAvailableMatches')}</Typography.Text>
-              <Button type="link" onClick={() => change({ query: '' })}>
-                {t('instrumentation.v2.directory.clear')}
-              </Button>
-            </div>
-          )}
-        </div>
+        ))}
+        {visible.length === 0 && (
+          <div role="status" className={directoryStyles.noMatches}>
+            <Typography.Text type="secondary">{t('instrumentation.v2.directory.noAvailableMatches')}</Typography.Text>
+            <Button type="link" onClick={() => change({ query: '' })}>
+              {t('instrumentation.v2.directory.clear')}
+            </Button>
+          </div>
+        )}
       </div>
       {props.agentlessTarget && (
         <AgentlessEntry target={props.agentlessTarget} create={Boolean(props.canCreateMonitor)} />
@@ -152,7 +150,12 @@ function SourceGroup(props: {
       <Typography.Title level={3}>{props.title}</Typography.Title>
       <div className={styles.sourceGrid} data-source-group={props.groupId}>
         {props.sources.map(source => (
-          <InstrumentationSourceTile key={source.id} source={source} onSelect={props.onSource} />
+          <InstrumentationSourceTile
+            key={source.id}
+            source={source}
+            onSelect={props.onSource}
+            featured={props.groupId === 'common'}
+          />
         ))}
       </div>
     </section>

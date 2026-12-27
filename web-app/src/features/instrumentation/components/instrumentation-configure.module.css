@@ -62,7 +62,7 @@
 
 .configureIntro h2 {
   font-size: var(--guide-heading);
-  line-height: var(--hb-section-title-line-height);
+  line-height: var(--hb-line-height-body);
 }
 
 .tokenForm,
@@ -104,7 +104,7 @@
 .group h2 {
   font-size: var(--guide-heading);
   font-weight: var(--hb-font-weight-strong);
-  line-height: var(--hb-section-title-line-height);
+  line-height: var(--hb-line-height-body);
 }
 .group :global(.ant-form-item-explain),
 .group :global(.ant-form-item-extra),

@@ -19,6 +19,9 @@
     },
     "status": {
       "summary": "実行状態",
+      "healthy": "正常稼働中",
+      "issue": "異常あり",
+      "failed": "状態を取得できません",
       "server": "サーバー",
       "greptime": "GreptimeDB",
       "collector": "コレクター",
@@ -48,6 +51,7 @@
         "error": "実行状態を読み込めませんでした"
       },
       "reason": {
+        "unknown": "理由は提供されていません",
         "server_unavailable": "サーバーを利用できません",
         "storage_unavailable": "ストレージを利用できません",
         "storage_query_failed": "ストレージのクエリに失敗しました",

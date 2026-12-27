@@ -17,15 +17,7 @@
 
 import { useCallback, useState } from 'react';
 
-import { persistSystemPreferences } from '@/core/runtime-preferences';
-
-import {
-  isSystemConfigDirty,
-  systemThemeToRuntimeTheme,
-  validateSystemConfigDraft,
-  type SystemConfigDraft,
-  type SystemConfigResourceRecord
-} from '../model/system-config-model';
+import { isSystemConfigDirty, validateSystemConfigDraft, type SystemConfigDraft } from '../model/system-config-model';
 import {
   useSystemConfigSaveTransaction,
   type SystemConfigCanonicalRead,
@@ -54,9 +46,10 @@ export function useSystemConfigFormController(options: FormOptions) {
   const valid = validateSystemConfigDraft(current).length === 0;
   const transaction = useSystemConfigSaveTransaction(
     {
-      accept: record => {
+      accept: () => {
         setDraft(null);
-        applyCanonicalSystemConfig(record);
+        // Refresh confirmed server settings without replacing this browser's language or theme.
+        globalThis.location.reload();
       },
       mutation: options.mutation,
       reread: options.reread,
@@ -116,13 +109,4 @@ function projectSystemConfigFormState(
     timezonesPending: options.timezonesPending,
     valid
   };
-}
-
-/** Apply only the canonical backend response before reloading runtime locale and theme. */
-function applyCanonicalSystemConfig(record: SystemConfigResourceRecord) {
-  try {
-    persistSystemPreferences({ locale: record.locale, theme: systemThemeToRuntimeTheme(record.theme) });
-  } finally {
-    globalThis.location.reload();
-  }
 }

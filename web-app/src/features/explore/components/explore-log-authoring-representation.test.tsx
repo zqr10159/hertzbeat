@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { TFunction } from 'i18next';
 import { afterEach, expect, it, vi } from 'vitest';
 import { DEFAULT_LOG_ANALYSIS } from '@/platform/perses';
@@ -40,6 +40,14 @@ function setup(pending = false) {
   );
   return apply;
 }
+it('groups only the six display choices and exposes one pressed view', () => {
+  setup();
+  const views = within(screen.getByRole('group', { name: 'explore.logAnalysis.representation' }));
+  expect(views.getAllByRole('button')).toHaveLength(6);
+  expect(views.getByRole('button', { pressed: true })).toHaveAccessibleName('explore.logAnalysis.timeseries');
+  expect(screen.getByRole('button', { name: 'explore.logAnalysis.label' })).toBeEnabled();
+});
+
 it('keeps timeseries controls in settings without inserting an authoring row', () => {
   setup();
   expect(screen.queryByRole('combobox', { name: 'explore.logAnalysis.by' })).not.toBeInTheDocument();

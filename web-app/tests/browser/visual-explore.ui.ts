@@ -16,7 +16,7 @@
  */
 
 import { readFile } from 'node:fs/promises';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import tokens from '../../src/shared/theme/visual-tokens.json' with { type: 'json' };
 import { openMetric } from './production-metric-chart-fixture';
 import { longMetric, longName } from './production-workbench-layout-fixtures';
@@ -342,6 +342,67 @@ test('metric catalog, actual label centers and advanced options survive a resize
     expect(Math.abs(after.height - before.height)).toBeLessThanOrEqual(1);
   }
 });
+
+async function checkFacetSearch(rail: Locator, height: number, placeholder: string, noMatches: string) {
+  const page = rail.page();
+  const wrapper = rail
+    .locator('.ant-input-affix-wrapper')
+    .filter({ has: page.getByPlaceholder(placeholder, { exact: true }) });
+  const input = wrapper.locator('input');
+  const clear = wrapper.locator('.ant-input-clear-icon');
+  for (const value of ['', 'no-match']) {
+    if (value) {
+      await input.fill(value);
+      await expect(rail.getByText(noMatches, { exact: true })).toBeVisible();
+    }
+    await expect(input).toHaveValue(value);
+    await settleVisualPage(page);
+    const box = await rect(wrapper);
+    expect(box.height).toBe(height);
+    const field = await rect(input);
+    expect(field.height).toBeLessThan(box.height);
+    expect(Math.abs(field.center - box.center), 'input').toBeLessThanOrEqual(1);
+    const search = await rect(wrapper.locator('.ant-input-prefix svg'));
+    expect(Math.abs(search.center - box.center), 'search icon').toBeLessThanOrEqual(1);
+    if (value) {
+      const reset = await rect(clear.locator('svg'));
+      expect(Math.abs(reset.center - box.center), 'clear icon').toBeLessThanOrEqual(1);
+    }
+  }
+  await clear.click();
+  await expect(input).toHaveValue('');
+}
+
+for (const hasTouch of [false, true]) {
+  test.describe(hasTouch ? 'touch' : 'desktop', () => {
+    test.use({ hasTouch });
+    for (const locale of ['zh-CN', 'en-US']) {
+      test('trace facet searches center text and icons in ' + locale, async ({ page }) => {
+        const zh = locale === 'zh-CN';
+        await page.setViewportSize({ width: 1058, height: 881 });
+        await openVisualPage(page, 'explore-traces', locale);
+        const rail = page.locator('#explore-trace-filters');
+        const touch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+        for (const width of [1058, 390]) {
+          await resize(page, width, 881);
+          const height = tokens.length[touch || width <= 700 ? 'control-height-touch' : 'control-height-regular'];
+          await checkFacetSearch(
+            rail,
+            height,
+            zh ? '搜索筛选字段' : 'Find facets',
+            zh ? '没有匹配的字段' : 'No matching fields'
+          );
+          await checkFacetSearch(
+            rail,
+            height,
+            zh ? '查找值' : 'Find value',
+            zh ? '没有匹配的值' : 'No matching values'
+          );
+        }
+      });
+    }
+  });
+}
 
 for (const locale of ['zh-CN', 'en-US']) {
   test('trace filters keep labels and painted controls aligned across widths in ' + locale, async ({ page }) => {

@@ -50,6 +50,8 @@ describe('shell locale contract', () => {
       expect(flatten(locale.shell.status)).toEqual(expected);
     }
     expect(expected).toContain('reason.collector_status_unavailable');
+    expect(expected).toContain('reason.unknown');
+    expect(expected).toEqual(expect.arrayContaining(['healthy', 'issue', 'failed']));
     expect(expected).toContain('state.degraded');
     expect(expected).toContain('details');
     expect(expected).toContain('openManagement');

@@ -17,7 +17,7 @@
 
 .navigation {
   position: sticky;
-  top: var(--hb-shell-header-height, 0px);
+  top: 0;
   z-index: 2;
   align-self: start;
   display: flex;
@@ -51,7 +51,7 @@
 
 .chapter {
   min-width: 0;
-  scroll-margin-top: calc(var(--hb-shell-header-height, 0px) + 64px);
+  scroll-margin-top: 64px;
 }
 
 .context {

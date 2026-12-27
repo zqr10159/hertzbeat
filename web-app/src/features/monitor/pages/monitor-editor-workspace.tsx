@@ -28,12 +28,13 @@ export function MonitorEditorWorkspace({ mode }: { mode: 'new' | 'edit' }) {
   const controller = useMonitorEditorController(mode);
   return (
     <OperationalPage mode="form">
-      <OperationalPageHeader
-        title={t(mode === 'new' ? 'monitor.editor.newTitle' : 'monitor.editor.editTitle')}
-        description={t('monitor.editor.description')}
-        actions={<MonitorHelpLink href={controller.state.helpUrl} />}
-      />
-      <MonitorEditorFormView key={controller.state.sourceKey} mode={mode} controller={controller} />
+      <MonitorEditorFormView key={controller.state.sourceKey} mode={mode} controller={controller}>
+        <OperationalPageHeader
+          title={t(mode === 'new' ? 'monitor.editor.newTitle' : 'monitor.editor.editTitle')}
+          description={t('monitor.editor.description')}
+          actions={<MonitorHelpLink href={controller.state.helpUrl} />}
+        />
+      </MonitorEditorFormView>
     </OperationalPage>
   );
 }

@@ -15,8 +15,8 @@
  * limitations under the License.
  */
 
-import { ArrowLeftOutlined } from '@ant-design/icons';
-import { Button, Space } from 'antd';
+import { ArrowLeftOutlined, ReloadOutlined } from '@ant-design/icons';
+import { Button } from 'antd';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
@@ -33,39 +33,17 @@ import { InstrumentationStageContent } from './instrumentation-stage-content';
 
 export function InstrumentationPage() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const page = useInstrumentationPageController();
   const [inputStep, setConfigurePhase] = useState<Exclude<InstrumentationConfigurePhase, 'guide'>>('service');
   const configurePhase = page.guide ? 'guide' : inputStep;
-  const { hasBack, goBack, reset } = configureNavigation(page, configurePhase, setConfigurePhase);
+  const navigation = configureNavigation(page, configurePhase, setConfigurePhase);
   return (
     <div className={styles.page}>
-      <header className={styles.onboardingHeader}>
-        <Button
-          className={styles.backAction!}
-          icon={<ArrowLeftOutlined aria-hidden="true" />}
-          disabled={page.tokenAcknowledgementRequired}
-          onClick={() =>
-            hasBack ? goBack() : void navigate(page.catalogReturnPath ?? applicationRoutePaths.dashboard)
-          }
-        >
-          {t(hasBack ? 'common.back' : page.catalogReturnPath ? 'catalogIntake.back' : 'instrumentation.action.exit')}
-        </Button>
-        <div className={styles.brand}>
-          <img src="/assets/logo.svg" alt="HertzBeat" width={24} height={23} />
-          <strong>HertzBeat</strong>
-        </div>
-        <Space wrap className={styles.headerActions ?? ''}>
-          {page.catalogReturnPath && hasBack && (
-            <Button disabled={page.tokenAcknowledgementRequired} onClick={() => void navigate(page.catalogReturnPath!)}>
-              {t('catalogIntake.back')}
-            </Button>
-          )}
-          <Button disabled={page.tokenAcknowledgementRequired} onClick={reset}>
-            {t('instrumentation.v2.startOver')}
-          </Button>
-        </Space>
-      </header>
+      <OnboardingHeader
+        {...navigation}
+        returnPath={page.catalogReturnPath}
+        locked={page.tokenAcknowledgementRequired}
+      />
       <div className={styles.onboardingBody} data-stage={page.stage === 'source' ? 'source' : configurePhase}>
         <aside className={styles.flowRail} aria-label={t('instrumentation.progress')}>
           <InstrumentationProgress stage={page.stage} configurePhase={configurePhase} />
@@ -87,6 +65,45 @@ export function InstrumentationPage() {
         </main>
       </div>
     </div>
+  );
+}
+
+function OnboardingHeader({
+  hasBack,
+  goBack,
+  reset,
+  returnPath,
+  locked
+}: ReturnType<typeof configureNavigation> & { returnPath: string | undefined; locked: boolean }) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  return (
+    <header className={styles.onboardingHeader}>
+      <div className={styles.navigation}>
+        <div className={styles.brand}>
+          <img src="/assets/logo.svg" alt="HertzBeat" width={24} height={23} />
+          <strong aria-hidden="true">HertzBeat</strong>
+        </div>
+        <Button
+          type="text"
+          icon={<ArrowLeftOutlined aria-hidden />}
+          disabled={locked}
+          onClick={() => (hasBack ? goBack() : void navigate(returnPath ?? applicationRoutePaths.dashboard))}
+        >
+          {t(hasBack ? 'common.back' : returnPath ? 'catalogIntake.back' : 'instrumentation.action.exit')}
+        </Button>
+        <div className={styles.headerActions}>
+          {returnPath && hasBack && (
+            <Button type="text" disabled={locked} onClick={() => void navigate(returnPath)}>
+              {t('catalogIntake.back')}
+            </Button>
+          )}
+          <Button type="text" icon={<ReloadOutlined aria-hidden />} disabled={locked} onClick={reset}>
+            {t('instrumentation.v2.startOver')}
+          </Button>
+        </div>
+      </div>
+    </header>
   );
 }
 

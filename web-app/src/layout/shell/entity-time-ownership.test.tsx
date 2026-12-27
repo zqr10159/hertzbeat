@@ -42,6 +42,7 @@ vi.mock('@refinedev/core', () => ({
   })
 }));
 vi.mock('./shell-header', () => ({ ShellHeader: () => null }));
+vi.mock('./shell-status-spine', () => ({ ShellStatusBar: () => null }));
 vi.mock('./shell-navigation', () => ({ ShellNavigation: () => null }));
 vi.mock('@/shared/investigation', () => ({
   ShellInvestigationProvider: ({ children }: PropsWithChildren) => children

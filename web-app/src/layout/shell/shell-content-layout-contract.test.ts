@@ -20,10 +20,10 @@ import { describe, expect, it } from 'vitest';
 import shellStyles from './hertzbeat-shell.module.css?raw';
 
 describe('shell content layout contract', () => {
-  it('reserves a complete action row below the full brand and status on narrow screens', () => {
+  it('reserves a complete action row below the full brand on narrow screens', () => {
     const narrow = shellStyles.match(/@media \(max-width:\s*700px\)(?<body>[\s\S]*?)(?=@media|$)/)?.groups?.body;
     expect(narrow).toMatch(/\.brandSlot\s*\{\s*grid-area:\s*1 \/ 1;\s*\}/);
-    expect(narrow).toMatch(/\.headerSpine\s*>\s*:first-child\s*\{[^}]*grid-area:\s*1 \/ 2/);
+    expect(narrow).not.toContain('.headerSpine > :first-child');
     expect(narrow).toMatch(/\.headerActions\s*\{[^}]*grid-area:\s*3 \/ 1 \/ 4 \/ -1/);
     expect(narrow).toMatch(
       /\.headerActions\s*:is\(button, a\[href\], \[tabindex\]\)\s*\{[^}]*scroll-margin-inline:\s*8px/
@@ -43,12 +43,27 @@ describe('shell content layout contract', () => {
 
   it('gives focused investigations the same desktop and narrow gutters as compact workbenches', () => {
     expect(shellStyles).toMatch(
-      /\.content:has\(\[data-explore-investigation='true'\]\)\s*\{\s*padding:\s*0 16px 16px/s
+      /\.routeContent:has\(\[data-explore-investigation='true'\]\)\s*\{\s*padding:\s*0 16px 16px/s
     );
     expect(shellStyles).toMatch(
-      /@media \(max-width:\s*700px\)\s*\{[^}]*\.content:has\(\[data-explore-investigation='true'\]\)\s*\{\s*padding-inline:\s*12px/s
+      /@media \(max-width:\s*700px\)\s*\{[^}]*\.routeContent:has\(\[data-explore-investigation='true'\]\)\s*\{\s*padding-inline:\s*12px/s
     );
-    expect(shellStyles).toContain(".content:has([data-hb-operational-page][data-inset='compact'])");
+    expect(shellStyles).toContain(".routeContent:has([data-hb-operational-page][data-inset='compact'])");
+  });
+
+  it('reserves the footer below the navigation, content and full-height workspaces', () => {
+    expect(shellStyles).toContain('--hb-shell-status-height: 24px');
+    expect(shellStyles).toContain('calc(100dvh - var(--hb-shell-header-height) - var(--hb-shell-status-height))');
+    for (const selector of ['.shellBody', '.navigation', '.content']) {
+      const rule = shellStyles.split(selector + ' {')[1]?.split('}')[0];
+      expect(rule).toContain('height: var(--hb-shell-body-height)');
+    }
+    expect(shellStyles).toMatch(
+      /\[data-explore-workspace='true'\]\s*\{[^}]*max-height: calc\(var\(--hb-shell-body-height\)/
+    );
+    const content = shellStyles.split('.content {')[1]?.split('}')[0];
+    expect(content).toMatch(/\sheight: var\(--hb-shell-body-height\)/);
+    expect(content).toContain('overflow-y: auto');
   });
 
   it('does not turn shell wrappers into scroll containers around sticky navigation', () => {
@@ -68,7 +83,8 @@ describe('shell content layout contract', () => {
 
   it('constrains route content before the shell fallback overflow boundary', () => {
     const contentRule = shellStyles.match(/\.content\s*\{(?<body>[^}]*)\}/)?.groups?.body;
-    const routeChildRule = shellStyles.match(/:where\(\.content\s*>\s*\*\)\s*\{(?<body>[^}]*)\}/)?.groups?.body;
+    const routeChildRule = shellStyles.match(/:where\(\.content > \*, \.routeContent > \*\)\s*\{(?<body>[^}]*)\}/)
+      ?.groups?.body;
 
     expect(contentRule).toBeDefined();
     expect(contentRule).toMatch(/display:\s*grid/);

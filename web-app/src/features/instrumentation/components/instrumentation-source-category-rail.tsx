@@ -15,12 +15,11 @@
  * limitations under the License.
  */
 
-import { Button } from 'antd';
 import { useTranslation } from 'react-i18next';
 
 import type { CatalogResponse } from '../model/instrumentation-v2-contract';
 import { translateBackend } from './instrumentation-i18n';
-import styles from './instrumentation-shell.module.css';
+import styles from './instrumentation-source-directory.module.css';
 
 export function InstrumentationSourceCategoryRail(props: {
   catalog: CatalogResponse;
@@ -29,26 +28,20 @@ export function InstrumentationSourceCategoryRail(props: {
 }) {
   const { t } = useTranslation();
   return (
-    <nav className={styles.categoryRail} aria-label={t('instrumentation.v2.directory.categories')}>
-      <Button
-        className={`${styles.categoryAction} ${props.groupId ? '' : styles.categoryActionSelected}`}
-        type="text"
-        aria-current={props.groupId ? undefined : 'true'}
-        onClick={() => props.onGroup(undefined)}
-      >
+    <nav className={styles.categoryRail} data-hb-line-tabs="" aria-label={t('instrumentation.v2.directory.categories')}>
+      <button type="button" aria-current={props.groupId ? undefined : 'true'} onClick={() => props.onGroup(undefined)}>
         {t('instrumentation.v2.directory.all')} <span>{props.catalog.sources.length}</span>
-      </Button>
+      </button>
       {props.catalog.groups.map(group => (
-        <Button
+        <button
           key={group.id}
-          className={`${styles.categoryAction} ${props.groupId === group.id ? styles.categoryActionSelected : ''}`}
-          type="text"
+          type="button"
           aria-current={props.groupId === group.id ? 'true' : undefined}
           onClick={() => props.onGroup(group.id)}
         >
           {translateBackend(t, group.labelKey)}{' '}
           <span>{props.catalog.sources.filter(source => source.groupIds.includes(group.id)).length}</span>
-        </Button>
+        </button>
       ))}
     </nav>
   );

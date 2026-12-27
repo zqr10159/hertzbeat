@@ -19,6 +19,9 @@
     },
     "status": {
       "summary": "Runtime status",
+      "healthy": "All systems operational",
+      "issue": "Needs attention",
+      "failed": "Status unavailable",
       "server": "Server",
       "greptime": "GreptimeDB",
       "collector": "Collector",
@@ -48,6 +51,7 @@
         "error": "Runtime status could not be loaded"
       },
       "reason": {
+        "unknown": "No reason reported",
         "server_unavailable": "Server unavailable",
         "storage_unavailable": "Storage unavailable",
         "storage_query_failed": "Storage query failed",

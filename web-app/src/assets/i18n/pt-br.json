@@ -1220,8 +1220,8 @@
     "description": "Configure o OpenTelemetry oficial, verifique o recebimento de sinais no escopo e investigue no Explore.",
     "v2": {
       "title": "Conectar telemetria",
-      "description": "Escolha uma fonte no Linux. Use o início rápido para enviar dados de demonstração sem um aplicativo.",
-      "connectTitle": "O que você deseja conectar?",
+      "description": "Conecte um aplicativo ou coletor no Linux ou envie dados de demonstração primeiro.",
+      "connectTitle": "Escolha uma fonte de dados",
       "contextTitle": "Serviço e destino",
       "configureTitle": "Configurar",
       "configureDescription": "Nomeie o serviço, escolha o destino da telemetria e gere as instruções exatas.",
@@ -1486,12 +1486,12 @@
           "nginx": "NGINX",
           "nginx_description": "Leia novos registros de acesso do NGINX com o HertzBeat Hybrid Collector."
         },
-        "commonPaths": "Caminhos comuns de configuração",
+        "commonPaths": "Fontes comuns",
         "agentlessBoundary": "Para monitorar bancos de dados, hosts ou dispositivos de rede sem agente de aplicação, use o monitoramento ativo.",
         "noAvailableMatches": "Nenhum guia disponível corresponde a esta seleção.",
         "instrumented": "A aplicação já deve gerar telemetria e ter um exportador OTLP que leia as variáveis OTEL_*. Este guia só configura a exportação. Os três sinais estão em prévia.",
         "clear": "Limpar filtros",
-        "hybridTasks": "Escolha uma tarefa para o mesmo coletor. Java gerencia o runtime Go que coleta e encaminha dados.",
+        "hybridTasks": "Escolha quais dados coletar ou encaminhar.",
         "destination": "Destino OTLP (HertzBeat por padrão)",
         "direct": "Direto",
         "task": {
@@ -3468,10 +3468,10 @@
     }
   },
   "systemConfig": {
-    "description": "Gerencie o acesso público, o idioma e o fuso horário.",
+    "description": "Escolha o idioma da interface e gerencie as configurações do servidor.",
     "title": "Configurações do sistema",
     "loading": "Carregando configurações do sistema…",
-    "readOnly": "Somente administradores podem alterar as configurações do sistema.",
+    "readOnly": "Somente administradores podem alterar as configurações do servidor.",
     "recovery": "Não foi possível confirmar as configurações salvas. Verifique as configurações atuais do servidor antes de continuar.",
     "missing": "As configurações do sistema ainda não foram definidas.",
     "permission": "Sua conta não tem permissão para ler as configurações do sistema.",
@@ -3503,13 +3503,19 @@
       "intakeChanged": "Os endereços públicos mudaram durante a edição. Confira os valores atuais e tente novamente.",
       "invalidGrpc": "Informe o host gRPC com http:// ou https:// e uma porta opcional. Remova caminhos como /api/otlp."
     },
+    "interfaceLanguage": {
+      "label": "Idioma da interface",
+      "help": "A alteração é imediata e vale apenas para este navegador.",
+      "failed": "Não foi possível alterar o idioma. Tente novamente."
+    },
     "locale": {
-      "label": "Idioma",
+      "label": "Idioma do servidor",
       "en_US": "English",
       "zh_CN": "简体中文",
       "zh_TW": "繁體中文",
       "ja_JP": "日本語",
-      "pt_BR": "Português (Brasil)"
+      "pt_BR": "Português (Brasil)",
+      "help": "Usado nas mensagens geradas pelo servidor."
     },
     "timezone": {
       "label": "Fuso horário",
