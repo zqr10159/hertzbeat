@@ -545,8 +545,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 32px;
   gap: 8px;
-  border-left: 2px solid var(--ant-color-border-secondary);
-  padding-left: 48px;
+  padding-inline-start: 48px;
+  border-radius: var(--hb-radius-control);
+  background: var(--hb-bg-subtle);
 }
 
 .conditionGroup > .conditionRow {

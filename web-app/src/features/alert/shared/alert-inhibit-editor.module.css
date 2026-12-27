@@ -72,8 +72,8 @@
   display: grid;
   gap: 4px;
   margin: 0;
-  border-inline-start: 2px solid var(--ant-color-primary-border-hover);
-  padding: 0 0 0 30px;
+  padding: 0;
+  padding-inline-start: var(--hb-space-5);
   overflow-wrap: anywhere;
   color: var(--ant-color-text-secondary);
   font-size: 12px;

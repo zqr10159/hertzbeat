@@ -74,11 +74,8 @@
 .frame tbody tr:hover {
   background: var(--hb-bg-hover);
 }
-.frame tr[aria-selected='true'] {
+.frame tbody tr[aria-selected='true'] {
   background: var(--hb-bg-selected);
-}
-.frame tr[aria-selected='true'] td:first-child {
-  box-shadow: inset 3px 0 var(--hb-brand-accent);
 }
 .frame button {
   cursor: pointer;
@@ -120,12 +117,6 @@
     padding: var(--hb-space-2) var(--hb-space-3);
     gap: var(--hb-space-1) var(--hb-space-2);
     border-bottom: 1px solid var(--hb-border-subtle);
-  }
-  .frame tr[aria-selected='true'] {
-    box-shadow: inset 3px 0 var(--hb-brand-accent);
-  }
-  .frame tr[aria-selected='true'] td:first-child {
-    box-shadow: none;
   }
   .frame td {
     border: none;

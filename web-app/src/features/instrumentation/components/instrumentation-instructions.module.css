@@ -26,8 +26,9 @@
 }
 
 .traffic {
-  border-inline-start: 2px solid var(--hb-brand-accent);
-  padding-inline-start: 16px;
+  padding: var(--hb-space-3);
+  border-radius: var(--hb-radius-control);
+  background: var(--hb-bg-subtle);
   justify-items: start;
 }
 

@@ -37,9 +37,10 @@
   white-space: pre-wrap;
 }
 .list blockquote {
-  padding-inline-start: var(--hb-space-2);
   margin-inline: 0;
-  border-inline-start: 2px solid var(--ant-color-border);
+  padding: var(--hb-space-2) var(--hb-space-3);
+  border-radius: var(--hb-radius-control);
+  background: var(--hb-bg-subtle);
 }
 .edit {
   display: grid;

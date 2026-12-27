@@ -39,6 +39,7 @@ describe('Alert investigation header', () => {
       <AlertInvestigationHeader route={alertReadyRoute()} snapshot={snapshot} current={current} onBack={vi.fn()} />
     );
     const live = screen.getByRole('region', { name: 'alertInvestigation.current.title' });
+    expect(live).toHaveAttribute('data-firing', 'true');
     expect(live).toHaveTextContent('alert.status.firing');
     expect(live).toHaveTextContent('1 hr 18 min');
     expect(live).toHaveTextContent('monitorSignals.collection.outcomes.failure');
@@ -59,6 +60,7 @@ describe('Alert investigation header', () => {
       />
     );
     const live = screen.getByRole('region', { name: 'alertInvestigation.current.title' });
+    expect(live).toHaveAttribute('data-firing', 'false');
     expect(live).toHaveTextContent('alertInvestigation.current.failed');
     expect(live).not.toHaveTextContent('monitorSignals.collection.outcomes.failure');
     expect(live).not.toHaveTextContent('alertInvestigation.current.duration');

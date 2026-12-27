@@ -150,9 +150,8 @@
 .evidenceItem {
   display: grid;
   gap: var(--hb-space-1);
-  padding: var(--hb-space-3);
-  border-left: 3px solid var(--hb-color-primary);
-  background: var(--hb-surface-muted);
+  padding-block-start: var(--hb-space-3);
+  border-block-start: 1px solid var(--hb-border-subtle);
 }
 
 .evidenceItem small {

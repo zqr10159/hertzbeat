@@ -76,8 +76,11 @@
 .transcriptEntry {
   display: grid;
   gap: var(--hb-space-1);
-  padding-left: var(--hb-space-3);
-  border-left: 2px solid var(--hb-border-subtle);
+}
+
+.transcriptEntry + .transcriptEntry {
+  padding-block-start: var(--hb-space-3);
+  border-block-start: 1px solid var(--hb-border-subtle);
 }
 
 .transcriptEntry p {

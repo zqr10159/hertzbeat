@@ -17,6 +17,12 @@
 
 import { describe, expect, it } from 'vitest';
 
+import conversationNotices from '@/features/ai-workspace/components/agent-workspace-conversation-notices.module.css?raw';
+import alertStatus from '@/features/alert/components/alert-investigation-header.module.css?raw';
+import alertDeletion from '@/features/alert/components/alert-center-delete-dialog.module.css?raw';
+import suspectNotice from '@/features/explore/components/log-issue-suspect.module.css?raw';
+import guideInstructions from '@/features/instrumentation/components/instrumentation-instructions.module.css?raw';
+import changeSummary from '@/features/services/components/change-summary.module.css?raw';
 import noticeRuleEditorStyles from '@/features/alert/notice-rule/components/notice-rule-editor.module.css?raw';
 import alertRuleEditorStyles from '@/features/alert/shared/alert-rule-editor.module.css?raw';
 import monitorListStyles from '@/features/monitor/components/monitor-list.module.css?raw';
@@ -38,6 +44,20 @@ function ruleBody(css: string, selector: RegExp) {
 }
 
 describe('decorative boundary style contract', () => {
+  it('keeps incident and guidance messages free of decorative leading stripes', () => {
+    const messages = [
+      ruleBody(alertStatus, /\.current\s*\{(?<body>[^}]*)\}/),
+      ruleBody(alertDeletion, /\.prepareFailure\s*\{(?<body>[^}]*)\}/),
+      ruleBody(conversationNotices, /\.failure\s*\{(?<body>[^}]*)\}/),
+      ruleBody(suspectNotice, /\.notice\s*\{(?<body>[^}]*)\}/),
+      ruleBody(guideInstructions, /\.traffic\s*\{(?<body>[^}]*)\}/),
+      ruleBody(changeSummary, /\.impact\s*\{(?<body>[^}]*)\}/)
+    ];
+    for (const message of messages) {
+      expect(message).not.toMatch(/border-(?:left|inline-start)\s*:|box-shadow:\s*inset\s+\d+px\s+0/);
+    }
+  });
+
   it('uses spacing instead of horizontal rules around shared page regions', () => {
     expect(ruleBody(operationalPageStyles, /\.formActions\s*\{(?<body>[^}]*)\}/)).not.toMatch(horizontalBorder);
     expect(ruleBody(operationalPageStyles, /\.sectionHeader\s*\{(?<body>[^}]*)\}/)).not.toMatch(horizontalBorder);

@@ -177,11 +177,11 @@
 .mark {
   display: inline-block;
   flex: 0 0 auto;
-  width: 4px;
-  height: 12px;
+  width: 6px;
+  height: 6px;
   margin-inline-end: 5px;
-  border-radius: 1px;
-  vertical-align: -2px;
+  border-radius: 50%;
+  vertical-align: middle;
 }
 .executionBar {
   display: inline-flex;

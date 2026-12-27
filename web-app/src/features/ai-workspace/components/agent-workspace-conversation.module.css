@@ -83,7 +83,8 @@
 .message[data-role='toolResult'] {
   gap: var(--hb-space-1);
   padding: var(--hb-space-3);
-  border-left: 2px solid var(--ai-divider);
+  border-radius: var(--hb-radius-control);
+  background: var(--hb-bg-subtle);
 }
 .messageError {
   overflow-wrap: anywhere;

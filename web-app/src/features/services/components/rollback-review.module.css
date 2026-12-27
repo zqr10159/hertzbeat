@@ -78,7 +78,7 @@
   border-inline-start: 1px solid var(--hb-border-subtle);
 }
 .stages li[aria-current] {
-  box-shadow: inset 0 2px var(--hb-brand-accent);
+  background: var(--hb-bg-selected);
 }
 .line {
   min-height: var(--hb-space-6);
@@ -108,9 +108,6 @@ strong.clean {
   .stages li + li {
     border-inline-start: 0;
     border-block-start: 1px solid var(--hb-border-subtle);
-  }
-  .stages li[aria-current] {
-    box-shadow: inset 2px 0 var(--hb-brand-accent);
   }
   .line button {
     min-height: var(--hb-control-height-touch);

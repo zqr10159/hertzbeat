@@ -169,6 +169,13 @@
   text-rendering: optimizeLegibility;
 }
 
+:root,
+[data-theme-scope] {
+  --hb-bg-subtle: color-mix(in srgb, var(--hb-text-primary) 4%, transparent);
+  --hb-bg-error: color-mix(in srgb, var(--hb-status-unavailable) 8%, transparent);
+  --hb-bg-warning: color-mix(in srgb, var(--hb-status-degraded) 8%, transparent);
+}
+
 :root[data-theme='default'],
 [data-theme-scope='default'] {
   --hb-native-color-scheme: light;

@@ -415,10 +415,10 @@
 }
 
 .incidentMarker {
-  width: 3px;
-  height: 40px;
+  width: 8px;
+  height: 8px;
   flex: 0 0 auto;
-  border-radius: 3px;
+  border-radius: 50%;
   background: var(--status-state-warning-marker);
 }
 

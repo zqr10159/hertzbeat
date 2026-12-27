@@ -87,9 +87,6 @@
 .table tr[aria-selected='true'] {
   background: var(--hb-bg-selected);
 }
-.table tr[aria-selected='true'] td:first-child {
-  box-shadow: inset 2px 0 var(--hb-brand-accent);
-}
 :global([role='dialog'][aria-modal='true']) .railClose {
   display: none;
 }

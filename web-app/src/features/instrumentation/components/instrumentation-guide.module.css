@@ -90,8 +90,8 @@
   gap: 8px;
   padding: 10px;
   overflow-wrap: anywhere;
-  border-inline-start: 3px solid var(--hb-brand-accent);
-  background: var(--hb-bg-canvas);
+  border-radius: var(--hb-radius-control);
+  background: var(--hb-bg-warning);
 }
 
 .statusRail code {

@@ -23,8 +23,8 @@
   max-width: 880px;
   margin: 0 auto var(--hb-space-6);
   padding: var(--hb-space-3) var(--hb-space-4);
-  border-left: 3px solid var(--hb-status-unavailable);
-  background: var(--hb-bg-raised);
+  border-radius: var(--hb-radius-control);
+  background: var(--hb-bg-error);
 }
 
 .failure > span {
@@ -35,5 +35,5 @@
 }
 
 .failure[data-tone='progress'] {
-  border-left-color: var(--ant-color-warning);
+  background: var(--hb-bg-warning);
 }

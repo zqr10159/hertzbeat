@@ -410,7 +410,7 @@
   font-weight: 600;
 }
 .statusBadge[data-alert-status='firing'] {
-  background: color-mix(in srgb, var(--hb-status-unavailable) 8%, transparent);
+  background: var(--hb-bg-error);
   color: color-mix(in srgb, var(--hb-status-unavailable) 80%, var(--hb-text-primary));
 }
 .statusBadge[data-alert-status='acknowledged'] {

@@ -572,6 +572,25 @@ async function installAlert(page: Page, resolvedAt?: number, monitorId: number |
   await page.route('**' + endpoint + '?*', route => route.fulfill({ json: { code: 0, data, msg: null } }));
 }
 
+test('pulses only the firing dot and respects reduced motion without a leading stripe', async ({ page }) => {
+  await installChanges(page);
+  await installAlert(page);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto(
+    '/alerts/7/investigate?' + new URLSearchParams({ ...range, timeZone: investigation.timeZone }).toString()
+  );
+  const current = page.getByRole('region', { name: 'Current alert status' });
+  const status = current.getByRole('status');
+  await expect(current).toHaveCSS('border-inline-start-width', '0px');
+  await expect(status).toHaveText('Firing');
+  await expect(status).toHaveCSS('animation-name', 'none');
+  const dotAnimation = () => status.evaluate(el => getComputedStyle(el, '::before').animationName);
+  await expect.poll(dotAnimation).not.toBe('none');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(dotAnimation).toBe('none');
+  await expect(status).toHaveText('Firing');
+});
+
 test('keeps the trigger window and keyboard focus while live checks change and the alert resolves', async ({
   page
 }) => {

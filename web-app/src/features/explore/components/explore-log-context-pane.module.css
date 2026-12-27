@@ -40,7 +40,6 @@
 }
 .rows li[data-context-anchor='true'] {
   background: var(--hb-bg-selected);
-  border-left: 3px solid var(--ant-color-primary);
 }
 .meta {
   display: flex;
