@@ -19,6 +19,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createAlertInvestigationPersesResults } from '../model/alert-investigation-perses-model';
+import { alertErrorSample } from '../model/alert-error-sample';
 import { alertInvestigationSnapshot, alertReadyRoute } from '../model/alert-investigation-test-fixtures';
 import { AlertInvestigationView } from './alert-investigation-view';
 
@@ -90,6 +91,23 @@ describe('AlertInvestigationView', () => {
     expect(runtime.logs).toHaveBeenCalledWith(
       expect.objectContaining({ logDisplay: expect.objectContaining({ timeZone: 'UTC' }) })
     );
+  });
+
+  it('excludes a later failure from the alert shortcut while keeping every log in the investigation', () => {
+    const snapshot = alertInvestigationSnapshot();
+    const row = snapshot.logs.records[0]!;
+    const late = { ...row, logRecordUid: 'late', timeUnixNano: '1501000000' };
+    snapshot.alert = { ...snapshot.alert, status: 'resolved', endAt: 1501 };
+    snapshot.logs.records = [late];
+    expect(alertErrorSample(snapshot)).toBeUndefined();
+    const earlier = { ...row, logRecordUid: 'earlier', timeUnixNano: '1495000000' };
+    snapshot.logs.records.push(earlier);
+    expect(alertErrorSample(snapshot)?.record).toBe(earlier);
+    expect(snapshot.logs.records).toEqual([late, earlier]);
+    snapshot.alert.status = 'firing';
+    expect(alertErrorSample(snapshot)?.record).toBe(late);
+    snapshot.alert = { ...snapshot.alert, status: 'resolved', endAt: 1499 };
+    expect(alertErrorSample(snapshot)?.record).toBe(late);
   });
 
   it('keeps the error closest to the trigger and both collection results visible after a recovery', () => {

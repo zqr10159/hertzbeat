@@ -24,7 +24,6 @@ import {
   type ChangeContext,
   type DeploymentEvent,
   type ObservedRelease,
-  type RequestGroup,
   type Release
 } from './service-changes';
 import {
@@ -41,6 +40,7 @@ type Source = {
   kind: 'matched' | 'runtime' | 'deployment' | 'ambiguous' | 'attempt' | 'partial' | 'missing';
   code?: Code | undefined;
   signals?: ObservedRelease['signals'];
+  lastSeen?: number;
 };
 
 function incomplete(data: ChangeContext) {
@@ -69,23 +69,31 @@ export function releaseSource(data: ChangeContext, rows: Release[], selected: Re
   return observedSource(data, selected, code);
 }
 
+// A commit may be deployed repeatedly. Its sample must belong to the selected interval.
+function inDeployment(rows: Release[], selected: Release, time: number | undefined, end: number) {
+  return time && time <= end && time > selected.time && selectRelease(rows, time)?.key === selected.key;
+}
+
 export function alertTraffic(
   data: ChangeContext,
   rows: Release[],
   selected: Release | undefined,
-  source: Source
-): Pick<RequestGroup, 'requests' | 'errors' | 'sample'> | undefined {
+  source: Source,
+  evidenceEnd: number
+) {
   const total = serviceTraffic(data);
-  if (!selected || !source.signals?.includes('traces')) return total;
+  const fallback = { counts: data.end === evidenceEnd ? total : undefined, sample: undefined };
+  if (!selected || !source.signals?.includes('traces')) return fallback;
   const group = total?.groups?.find(
     row =>
       row.version === selected.version &&
       row.repositoryUrl === source.code?.repositoryUrl &&
       row.commitSha === source.code?.commitSha
   );
-  const time = group?.sample?.sampleTime;
-  // A commit may be deployed repeatedly. Its sample must belong to the selected interval.
-  return time && time > selected.time && selectRelease(rows, time)?.key === selected.key ? group : total;
+  const sample = group?.sample;
+  if (!inDeployment(rows, selected, sample?.sampleTime, evidenceEnd)) return fallback;
+  // The sample is timestamped, but its totals can include later requests on the same revision.
+  return { sample, counts: (source.lastSeen ?? data.end) <= evidenceEnd ? group : undefined };
 }
 
 function observedSource(data: ChangeContext, selected: Release, code: Code | undefined): Source {
@@ -94,7 +102,12 @@ function observedSource(data: ChangeContext, selected: Release, code: Code | und
   if (!runtime || !observation || observation.lastSeen < selected.time)
     return { kind: code?.commitSha ? 'deployment' : 'missing', code };
   const matched = code?.repositoryUrl === runtime.repositoryUrl && code.commitSha === runtime.commitSha;
-  return { kind: matched ? 'matched' : 'runtime', code: runtime, signals: runtime.signals };
+  return {
+    kind: matched ? 'matched' : 'runtime',
+    code: runtime,
+    signals: runtime.signals,
+    lastSeen: observation.lastSeen
+  };
 }
 
 function priorVersion(rows: Release[], selected: Release | undefined) {

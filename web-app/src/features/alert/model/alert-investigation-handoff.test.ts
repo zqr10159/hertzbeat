@@ -64,6 +64,16 @@ describe('Alert investigation handoffs', () => {
     expect(JSON.stringify(link)).not.toMatch(/stale|drop|http.server.duration/u);
   });
 
+  it('carries recovery into the selected release summary without shortening the shared window', () => {
+    const snapshot = alertInvestigationSnapshot();
+    snapshot.alert.status = 'resolved';
+    snapshot.alert.endAt = 1700;
+    const link = buildAlertChangesLink(alertReadyRoute(), snapshot)!;
+    expect(link.state.serviceInvestigation).toMatchObject({ start: 1000, end: 2000, evidenceEnd: 1699 });
+    expect(link.path).not.toContain('evidenceEnd');
+    expect(link.query.end).toBe(2000);
+  });
+
   it('uses the monitor selector on its own when the alert has no service name or entity', () => {
     const snapshot = alertInvestigationSnapshot();
     Object.assign(snapshot.identity.identity!, { serviceName: null, entityId: null, entityType: null });

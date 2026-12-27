@@ -35,12 +35,12 @@ type Context = {
   settings: DeliverySettings | undefined;
 };
 
-export function RequestCount({ errors, requests, verified }: { errors: number; requests: number; verified: boolean }) {
+export function RequestCount({ errors, requests, verified }: { errors: number; requests: number; verified?: boolean }) {
   const { i18n } = useTranslation();
   const numbers = new Intl.NumberFormat(i18n.language);
   const color = errors ? styles.errors : verified ? styles.clean : undefined;
   return (
-    <strong className={color}>
+    <strong className={verified === undefined ? undefined : color}>
       {numbers.format(errors)} / {numbers.format(requests)}
     </strong>
   );

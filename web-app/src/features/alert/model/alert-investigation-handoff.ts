@@ -28,6 +28,7 @@ import type {
   AlertInvestigationTraceSummary
 } from './alert-investigation-contract';
 import { alertErrorSample } from './alert-error-sample';
+import { alertLifecycle } from './alert-investigation-header';
 import type { AlertInvestigationRoute } from './alert-investigation-route';
 
 type ReadyRoute = Extract<AlertInvestigationRoute, { kind: 'ready' }>;
@@ -49,14 +50,15 @@ export function buildAlertChangesLink(route: ReadyRoute, snapshot: AlertInvestig
     timeZone
   } as const;
   const path = buildServicesPath(query);
-  const serviceInvestigation: ServiceInvestigationOrigin = {
+  const serviceInvestigation = {
     kind: 'alert',
     alertId: route.alertId,
+    evidenceEnd: alertLifecycle(snapshot).evidenceEnd,
     returnTo: route.returnTo,
     start,
     end,
     timeZone
-  };
+  } satisfies ServiceInvestigationOrigin;
   return { query, path, state: { serviceInvestigation } };
 }
 

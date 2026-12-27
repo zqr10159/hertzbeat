@@ -16,6 +16,8 @@
  */
 
 import { useQuery } from '@tanstack/react-query';
+import { useCatalogLocation, type ServiceInvestigationOrigin } from '@/shared/navigation/use-catalog-location';
+import type { ServicesQuery } from '@/shared/navigation/services-path';
 import type { ExactTimeWindow } from '@/shared/query-context';
 import {
   loadServiceInsights,
@@ -42,6 +44,22 @@ function useInsightRead<T>(scope: Scope, queryKey: readonly unknown[], read: Rea
 
 export function useTraceInsights(scope: Scope, workspaceId: string) {
   return useInsightRead(scope, servicesQueryKeys.insightSource('apm', scope?.params, workspaceId), loadServiceInsights);
+}
+
+function beforeRecovery(query: ServicesQuery, origin?: ServiceInvestigationOrigin) {
+  if (origin?.kind !== 'alert' || origin.start !== query.start || origin.end !== query.end) return;
+  const end = origin.evidenceEnd;
+  if (end !== undefined && query.anchor !== undefined && end >= query.anchor && end < origin.end)
+    return serviceProviderScope({ query: { ...query, end } });
+}
+
+export function useChangeInsights(query: ServicesQuery, workspaceId: string, atAlert: boolean) {
+  const full = useServiceInsights({ query }, workspaceId, false);
+  const origin = useCatalogLocation().state?.serviceInvestigation;
+  // Keep the full signal explorer. Only the deployment selected at alert time inherits the recovery boundary.
+  const scope = atAlert ? beforeRecovery(query, origin) : undefined;
+  const comparison = useTraceInsights(scope, workspaceId);
+  return { ...full, impact: scope ? comparison : full.result };
 }
 
 export function useServiceInsights(

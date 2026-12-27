@@ -22,13 +22,13 @@ import type { ServicesQuery } from '@/shared/navigation/services-path';
 import type { ServiceLocation } from '@/shared/navigation/service-visit';
 import type { DeliverySettings } from '../model/delivery-settings';
 import { deliveryLinks } from '../model/delivery-links';
-import { formatMeasure } from '../model/insight-measure';
+import { ImpactMeasure } from './change-impact';
 import type { alertTraffic, releaseSource } from '../model/release-investigation';
 import { changeKey, type Release } from '../model/service-changes';
 import type { ServiceInsight } from '../model/service-insights';
 import { rollbackFinding, type PhaseResult } from '../model/rollback-evidence';
 import { PhaseCount, PhaseRun } from './rollback-review';
-import { RevisionTraffic } from './revision-traffic';
+import { RequestCount, RevisionTraffic } from './revision-traffic';
 import { AlertOffset, Outbound } from './change-release';
 import styles from './alert-release-summary.module.css';
 
@@ -61,7 +61,7 @@ export function AlertReleaseSummary(props: Props) {
       )}
       {selected && (
         <div className={styles.line}>
-          {finding && <Impact finding={finding} />}
+          {finding && <ImpactMeasure className={styles.metric} row={finding} />}
           <WindowRequests {...props} />
           {!props.other && props.failedTrace && (
             <Link {...props.failedTrace}>{t('serviceMap.context.openFailedTrace')}</Link>
@@ -80,7 +80,7 @@ export function AlertReleaseSummary(props: Props) {
       {props.other && (
         <div className={styles.line}>
           <strong>{t(changeKey('windowFailure'), { version: props.other.value })}</strong>
-          <Impact finding={props.other} />
+          <ImpactMeasure className={styles.metric} row={props.other} />
           {props.failedTrace && <Link {...props.failedTrace}>{t('serviceMap.context.openFailedTrace')}</Link>}
         </div>
       )}
@@ -89,15 +89,11 @@ export function AlertReleaseSummary(props: Props) {
 }
 
 function WindowRequests({ loading, finding, other, traffic }: Props) {
-  const { t, i18n } = useTranslation();
-  if (loading || other || finding?.kind === 'ERROR_RATE' || !traffic?.requests) return null;
-  const number = new Intl.NumberFormat(i18n.language);
+  const { t } = useTranslation();
+  if (loading || other || finding?.kind === 'ERROR_RATE' || !traffic.counts?.requests) return null;
   return (
     <span>
-      {t(changeKey(traffic.sample ? 'traffic.commitRequests' : 'windowRequests'))}{' '}
-      <strong>
-        {number.format(traffic.errors)} / {number.format(traffic.requests)}
-      </strong>
+      {t(changeKey(traffic.sample ? 'traffic.commitRequests' : 'windowRequests'))} <RequestCount {...traffic.counts} />
     </span>
   );
 }
@@ -148,25 +144,6 @@ function AlertReleaseLine({
       <span>{[query.serviceName, query.serviceNamespace, query.environment].filter(Boolean).join(' / ')}</span>
       {metrics && <Link {...metrics}>{t(changeKey('serviceMetrics'))}</Link>}
     </div>
-  );
-}
-
-function Impact({ finding }: { finding: ServiceInsight }) {
-  const { t, i18n } = useTranslation();
-  const { kind, cohort, comparison } = finding;
-  return (
-    <span className={styles.metric}>
-      {t(kind === 'ERROR_RATE' ? 'services.errorRate' : 'services.insights.latency')}
-      <strong>{formatMeasure(kind, cohort, i18n.language)}</strong>
-      {kind === 'ERROR_RATE' && (
-        <span>
-          {t(changeKey('failedRequests'))} {cohort.errors} / {cohort.requests}
-        </span>
-      )}
-      <span>
-        {t('services.insights.comparison')} {formatMeasure(kind, comparison, i18n.language)}
-      </span>
-    </span>
   );
 }
 

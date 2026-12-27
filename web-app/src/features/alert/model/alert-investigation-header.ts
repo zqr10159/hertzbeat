@@ -23,10 +23,13 @@ export function alertLifecycle({ alert, window }: AlertInvestigationSnapshot) {
   const { status, startAt, endAt } = alert;
   const { anchor } = window;
   const ordered = startAt === null || startAt <= anchor;
+  const resolvedAt = status === 'resolved' && ordered && endAt !== null && endAt > anchor ? endAt : null;
   return {
     startedAt: startAt !== null && startAt < anchor ? startAt : null,
     anchor,
-    resolvedAt: status === 'resolved' && ordered && endAt !== null && endAt > anchor ? endAt : null
+    resolvedAt,
+    // Evidence queries include their last millisecond. Recovery itself is outside the failure interval.
+    evidenceEnd: resolvedAt === null ? window.end : Math.min(window.end, resolvedAt - 1)
   };
 }
 

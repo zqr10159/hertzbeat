@@ -111,11 +111,11 @@ function Destination() {
   const location = useLocation();
   return <output>{JSON.stringify(location.state)}</output>;
 }
-function view(q = query, errorVersion?: string) {
+function view(q = query, errorVersion?: string, evidenceEnd = q.end) {
   return (
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <AlertReleaseEvidence query={q} origin={origin} errorVersion={errorVersion} />
+        <AlertReleaseEvidence query={q} origin={origin} errorVersion={errorVersion} evidenceEnd={evidenceEnd} />
         <Destination />
       </MemoryRouter>
     </QueryClientProvider>
@@ -309,6 +309,40 @@ const sparse = {
   ]
 };
 const noComparison = { ...insights, requests: 4, findings: [], comparableGroups: 0, totalFindings: 0 };
+it('stops comparisons before recovery but keeps the original return window and the rollback check', async () => {
+  setup(evidence, { ...insights, end: 3499 });
+  render(view(query, undefined, 3499));
+  const link = await screen.findByRole('link', { name: 'serviceMap.context.openFailedTrace' });
+  const params = new URL(link.getAttribute('href')!, window.location.origin).searchParams;
+  expect(params.get('end')).toBe('5000');
+  expect(params.get('traceId')).toBe(error.traceId);
+  expect(screen.getByText('32.88%')).toBeVisible();
+  expect(screen.getByText('0 / 15')).toBeVisible();
+  expect(read.mock.calls.some(([path]) => path.includes('/context/insights?start=2000&end=3499&'))).toBe(true);
+});
+it('never offers a later failure from a reused build as a sample for a resolved alert', async () => {
+  const postRecovery = { ...sparse.requestGroups[0], sample: { ...sparse.requestGroups[0]!.sample, sampleTime: 3500 } };
+  setup({ ...sparse, requestGroups: [postRecovery, sparse.requestGroups[1]] }, { ...noComparison, end: 3499 });
+  const { container } = render(view(query, undefined, 3499));
+  await screen.findByText('0 / 15');
+  await screen.findByRole('link', { name: /aaaaaaaa/ });
+  expect(screen.queryByRole('link', { name: 'serviceMap.context.openFailedTrace' })).toBeNull();
+  expect(container).not.toHaveTextContent('1 / 1');
+  expect(container).not.toHaveTextContent('1 / 4');
+});
+it('keeps a verified early sample without mixing in later requests on the same revision', async () => {
+  const mixed = {
+    ...sparse,
+    trend: [...sparse.trend, { time: 3500, requests: 1, errors: 1 }],
+    requestGroups: [{ ...sparse.requestGroups[0], requests: 2, errors: 2 }, sparse.requestGroups[1]]
+  };
+  setup(mixed, { ...noComparison, end: 3499 });
+  const { container } = render(view(query, undefined, 3499));
+  const link = await screen.findByRole('link', { name: 'serviceMap.context.openFailedTrace' });
+  expect(link.getAttribute('href')).toContain(error.traceId);
+  expect(container).not.toHaveTextContent('2 / 2');
+  expect(container).not.toHaveTextContent('2 / 5');
+});
 it('opens a single observed failure on the pre-alert commit without requiring a statistical comparison', async () => {
   setup(sparse, noComparison);
   const { container } = render(view());

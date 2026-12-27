@@ -24,7 +24,7 @@ import type { ServiceInsight } from '../model/service-insights';
 import { useServiceChangeRead } from '../controller/use-service-changes';
 import { useDeliverySettings } from '../controller/use-delivery-settings';
 import { usePhaseEvidence } from '../controller/use-rollback-evidence';
-import { rollbackPair, type Phase } from '../model/rollback-evidence';
+import { rollbackPair } from '../model/rollback-evidence';
 import { useTraceInsights } from '../controller/use-service-insights';
 import { serviceProviderScope } from '../model/service-provider-scope';
 import { releases, selectRelease, type ChangeContext, type Release } from '../model/service-changes';
@@ -40,12 +40,13 @@ import { AlertReleaseSummary } from '../components/alert-release-summary';
 type Props = {
   query: ServicesQuery;
   origin: ServiceLocation;
+  evidenceEnd: number;
   errorVersion?: string | undefined;
 };
 
-export function AlertReleaseEvidence({ query, origin, errorVersion }: Props) {
+export function AlertReleaseEvidence(props: Props) {
   const { t } = useTranslation();
-  const state = useServiceChangeRead(query);
+  const state = useServiceChangeRead(props.query);
   const { data, read, workspace, deployment } = state;
   if (!workspace || read.isError || !state.scope) return <span>{t('services.changes.unavailable')}</span>;
   if (!data || read.isFetching) return <span role="status">{t('services.state.loading')}</span>;
@@ -53,80 +54,44 @@ export function AlertReleaseEvidence({ query, origin, errorVersion }: Props) {
     return (
       <span>{t(data.state === 'ambiguous' ? 'services.changes.chooseHint' : 'services.changes.unboundHint')}</span>
     );
+  return <ResolvedRelease {...props} query={deployment} data={data} />;
+}
+
+function ResolvedRelease(props: Props & { data: ChangeContext }) {
+  const { data, query, origin, evidenceEnd } = props;
   const rows = releases(data);
   const selected = selectRelease(rows, query.anchor ?? data.end, undefined, data.truncated);
   const source = releaseSource(data, rows, selected);
-  return (
-    <ResolvedRelease
-      query={deployment}
-      origin={origin}
-      errorVersion={errorVersion}
-      traffic={alertTraffic(data, rows, selected, source)}
-      selected={selected}
-      metrics={source.kind === 'ambiguous' ? undefined : metricTarget({ query: deployment, origin }, selected, data)}
-      after={rollbackPair(data, rows, selected)?.after}
-      reason={selectionMessage(rows, query.anchor)}
-      source={source}
-      entityId={data.entityId ?? undefined}
-      workspace={workspace}
-    />
-  );
-}
-
-function ResolvedRelease({
-  query,
-  origin,
-  errorVersion,
-  traffic,
-  selected,
-  metrics,
-  source,
-  after,
-  reason,
-  entityId,
-  workspace
-}: Props & {
-  traffic: ReturnType<typeof alertTraffic>;
-  metrics: ReturnType<typeof metricTarget>;
-  selected: ReturnType<typeof selectRelease>;
-  reason: string;
-  source: ReturnType<typeof releaseSource>;
-  entityId: string | undefined;
-  after: Phase | undefined;
-  workspace: string;
-}) {
+  const traffic = alertTraffic(data, rows, selected, source, evidenceEnd);
+  const after = rollbackPair(data, rows, selected)?.after;
   const evidence = usePhaseEvidence(after);
-  const settings = useReleaseSettings(workspace, source, entityId, selected?.event?.pipelineId);
-  const scope = serviceProviderScope({ query });
-  const insights = useTraceInsights(scope, workspace);
+  const settings = useReleaseSettings(data, source, selected);
+  const scope = serviceProviderScope({ query: { ...query, end: evidenceEnd } });
+  const insights = useTraceInsights(scope, data.workspaceId);
   const findings = insights.kind === 'ready' ? insights.data.findings : [];
   const finding = versionFindings(findings, selected)[0];
   const other = finding?.kind === 'ERROR_RATE' ? undefined : windowFailure(findings, selected);
   const loading = insights.kind === 'loading' || settings.isFetching;
   return (
     <AlertReleaseSummary
-      {...{ query, selected, source, metrics, origin }}
+      {...{ query, selected, source, origin, traffic, finding, other, loading }}
+      metrics={source.kind === 'ambiguous' ? undefined : metricTarget(props, selected, data)}
       after={after && { ...after, evidence }}
       settings={settings.data}
-      reason={reason}
-      finding={finding}
-      other={other}
-      traffic={traffic}
-      inspect={inspectionTarget({ query, origin, errorVersion }, selected, source, finding)}
-      failedTrace={failedTraceTarget(query, other ?? finding, origin, loading ? undefined : traffic?.sample)}
-      loading={loading}
+      reason={selectionMessage(rows, query.anchor)}
+      inspect={inspectionTarget(props, selected, source, finding)}
+      failedTrace={failedTraceTarget(query, other ?? finding, origin, loading ? undefined : traffic.sample)}
     />
   );
 }
 
 function useReleaseSettings(
-  workspace: string,
+  data: ChangeContext,
   source: ReturnType<typeof releaseSource>,
-  entityId?: string,
-  pipeline?: string | null
+  selected: Release | undefined
 ) {
-  const linkable = !!pipeline || (source.kind !== 'ambiguous' && !!source.code?.repositoryUrl);
-  const read = useDeliverySettings(workspace, linkable ? entityId : undefined);
+  const linkable = !!selected?.event?.pipelineId || (source.kind !== 'ambiguous' && !!source.code?.repositoryUrl);
+  const read = useDeliverySettings(data.workspaceId, linkable ? (data.entityId ?? undefined) : undefined);
   return { isFetching: read.isFetching, data: linkable && !read.isError && !read.isFetching ? read.data : undefined };
 }
 
@@ -138,17 +103,17 @@ function metricTarget(scope: Props, selected: Release | undefined, data: ChangeC
 }
 
 function inspectionTarget(
-  { query, origin, errorVersion }: Props,
+  props: Props,
   selected: ReturnType<typeof selectRelease>,
   source: ReturnType<typeof releaseSource>,
   finding: ServiceInsight | undefined
 ) {
   if (!selected || !source.signals?.includes('logs')) return;
   const hasError =
-    (errorVersion && errorVersion === selected.version) ||
+    (props.errorVersion && props.errorVersion === selected.version) ||
     (finding?.kind === 'ERROR_RATE' && finding.cohort.errors > 0);
   if (!hasError) return;
-  return releaseTarget({ query, origin }, selected, { inspect: 'commit' });
+  return releaseTarget(props, selected, { inspect: 'commit' });
 }
 
 function releaseTarget(
@@ -164,7 +129,7 @@ function failedTraceTarget(
   query: ServicesQuery,
   finding: ServiceInsight | undefined,
   origin: ServiceLocation,
-  sample: NonNullable<ReturnType<typeof alertTraffic>>['sample']
+  sample: ReturnType<typeof alertTraffic>['sample']
 ) {
   const row =
     finding?.kind === 'ERROR_RATE' && finding.cohort.errors ? { ...finding, sampleTime: finding.seenAt } : sample;

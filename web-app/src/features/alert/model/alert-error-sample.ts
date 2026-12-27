@@ -18,14 +18,18 @@
 import { isSensitiveFieldName } from '@/core/security/sensitive-field';
 import { logSeverityCategory, logSeverityLabel } from '@/shared/log-severity';
 import type { AlertInvestigationLogRecord, AlertInvestigationSnapshot } from './alert-investigation-contract';
+import { alertLifecycle } from './alert-investigation-header';
 
-function closestError(records: AlertInvestigationLogRecord[], anchor: number) {
+function closestError(snapshot: AlertInvestigationSnapshot) {
+  const { anchor, evidenceEnd } = alertLifecycle(snapshot);
   let closest: { record: AlertInvestigationLogRecord; delta: bigint } | undefined;
   const trigger = BigInt(anchor) * 1_000_000n;
-  for (const record of records) {
+  const stop = BigInt(evidenceEnd + 1) * 1_000_000n;
+  for (const record of snapshot.logs.records) {
     const severity = logSeverityCategory(record.severityNumber) ?? logSeverityLabel(record);
     if (severity !== 'ERROR' && severity !== 'FATAL') continue;
     const time = BigInt(record.timeUnixNano);
+    if (time >= stop) continue;
     const delta = time < trigger ? trigger - time : time - trigger;
     if (!closest || delta < closest.delta || (delta === closest.delta && time <= trigger)) closest = { record, delta };
   }
@@ -37,8 +41,9 @@ function displayIdentifier(value: string | undefined) {
   return value;
 }
 
-export function alertErrorSample({ logs, traces, window, identity }: AlertInvestigationSnapshot) {
-  const record = logs.state === 'ready' && closestError(logs.records, window.anchor);
+export function alertErrorSample(snapshot: AlertInvestigationSnapshot) {
+  const { logs, traces, identity } = snapshot;
+  const record = logs.state === 'ready' && closestError(snapshot);
   if (!record) return;
   const { traceId, attributes, resourceAttributes } = record;
   const related =

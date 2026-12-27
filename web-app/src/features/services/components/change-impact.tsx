@@ -73,12 +73,15 @@ function OtherVersion({ query, findings, selected, select, rows }: Props) {
   );
 }
 
-function ImpactMeasure({ query, row }: { query: ServicesQuery; row: ServiceInsight }) {
+type MeasureProps = { query?: ServicesQuery; row: ServiceInsight; className?: string | undefined };
+
+export function ImpactMeasure({ query, row, className = styles.measure }: MeasureProps) {
   const { t, i18n } = useTranslation();
-  const sample = buildResourceSamplePath(query, { traceId: row.traceId, spanId: row.spanId, sampleTime: row.seenAt });
+  const sample =
+    query && buildResourceSamplePath(query, { traceId: row.traceId, spanId: row.spanId, sampleTime: row.seenAt });
   const name = t(row.kind === 'ERROR_RATE' ? 'services.errorRate' : 'services.insights.latency');
   return (
-    <span className={styles.measure}>
+    <span className={className}>
       <span>{name}</span>
       <strong>{formatMeasure(row.kind, row.cohort, i18n.language)}</strong>
       {row.kind === 'ERROR_RATE' && (

@@ -536,7 +536,7 @@ test('offers registration only for an unassigned, observed deployment without a 
   await expect(deployments(page).getByRole('button', { pressed: true })).toHaveText('2.1');
 });
 
-async function installAlert(page: Page) {
+async function installAlert(page: Page, resolvedAt?: number) {
   const endpoint = '/api/alerts/7/investigation';
   const snapshot = signalBody(endpoint, new URLSearchParams(range), 'alert-investigation');
   if (!snapshot || !('alertId' in snapshot)) throw new Error('Missing alert investigation fixture');
@@ -551,23 +551,79 @@ async function installAlert(page: Page) {
   const log = {
     ...sample,
     logRecordUid: 'failed-checkout',
-    timeUnixNano: String(minute(8)) + '123456',
+    timeUnixNano: String(resolvedAt ? minute(17) : minute(8)) + '123456',
     observedTimeUnixNano: null,
     severityNumber: 17,
     severityText: 'ERROR',
     body: 'Checkout failed',
     identity: null,
     attributes: {},
-    resourceAttributes: { 'service.version': deployed.version }
+    resourceAttributes: { 'service.version': resolvedAt ? latest.version : deployed.version }
   };
   const data = {
     ...snapshot,
+    alert: resolvedAt ? { ...snapshot.alert, status: 'resolved', endAt: resolvedAt } : snapshot.alert,
     window: { start, end, anchor },
     identity: { ...snapshot.identity, identity: service },
     logs: { ...snapshot.logs, state: 'ready', reason: 'observed', records: [log] }
   };
   await page.route('**' + endpoint + '?*', route => route.fulfill({ json: { code: 0, data, msg: null } }));
 }
+
+test('keeps a later incident in the log list without promoting it above the resolved alert', async ({ page }) => {
+  const resolved = minute(14);
+  await installChanges(page);
+  await installAlert(page, resolved);
+  const later = {
+    ...sample,
+    dimension: 'service.version',
+    value: latest.version,
+    kind: 'ERROR_RATE',
+    seenAt: minute(17),
+    cohort: { requests: 12, errors: 9, meanLatencyMs: 175 },
+    comparison: { requests: 30, errors: 0, meanLatencyMs: 30 }
+  };
+  await page.route('**/context/insights?*', route => {
+    const to = Number(new URL(route.request().url()).searchParams.get('end'));
+    const findings = to >= later.seenAt ? [later] : [];
+    const data = {
+      start,
+      end: to,
+      requests: findings.length ? 42 : 30,
+      comparableGroups: 2,
+      totalFindings: findings.length,
+      findings
+    };
+    return route.fulfill({ json: { code: 0, data } });
+  });
+  const read = page.waitForRequest('**/observations/context/insights?*');
+  await page.goto(
+    '/alerts/7/investigate?' + new URLSearchParams({ ...range, timeZone: investigation.timeZone }).toString()
+  );
+  const lead = page.getByRole('region', { name: 'Releases & changes' });
+  await expect(lead).toContainText('2.1');
+  await expect(lead).not.toContainText('2.2');
+  await expect(page.getByRole('button', { name: 'Open error log' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Alert log records' })).toContainText('Checkout failed');
+  expect(new URL((await read).url()).searchParams.get('end')).toBe(String(resolved - 1));
+  const full = page.waitForResponse(
+    response =>
+      response.url().includes('/context/insights?') && new URL(response.url()).searchParams.get('end') === range.end
+  );
+  await lead.getByRole('button', { name: 'View service changes' }).click();
+  await full;
+  await expect(deployments(page).getByRole('button', { pressed: true })).toHaveText('2.1');
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject(range);
+  const shortcut = page.getByRole('link', { name: 'Open trace for failed request', exact: true });
+  await expect(shortcut).toHaveCount(0);
+  await timeline(page)
+    .getByRole('button', { name: /^2\.2 ·/u })
+    .click();
+  await expect(shortcut).toHaveAttribute('href', /traceId=/u);
+  await expect(page.getByText('9 / 12', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to deployment at alert time' }).click();
+  await expect(shortcut).toHaveCount(0);
+});
 
 async function installIssue(page: Page, last = minute(8)) {
   const id = '0855b683-4d32-4ce5-8b3c-614755d1234f';

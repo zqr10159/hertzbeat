@@ -57,6 +57,7 @@ export function AlertInvestigationPage() {
           changes && (
             <AlertReleaseEvidence
               query={changes.query}
+              evidenceEnd={changes.state.serviceInvestigation.evidenceEnd}
               errorVersion={alertErrorSample(state.snapshot)?.version}
               origin={{ state: changes.state, owner }}
             />

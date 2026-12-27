@@ -48,15 +48,20 @@ export function useServiceSections() {
   };
 }
 
-export function useServiceChangeRead(query: ServicesQuery) {
-  const workspace = useSession().session?.workspaceId;
-  const scope = changesParams(query);
-  const window = servicesExactWindow(query);
+export function useChangeWindow(query: ServicesQuery | undefined, workspace: string | null | undefined) {
+  const scope = query && changesParams(query);
   const read = useQuery({
     queryKey: servicesQueryKeys.changes(workspace ?? '', scope),
-    queryFn: workspace && scope ? ({ signal }) => loadChanges(query, workspace, signal) : skipToken,
+    queryFn: query && workspace && scope ? ({ signal }) => loadChanges(query, workspace, signal) : skipToken,
     retry: false
   });
+  return { scope, read };
+}
+
+export function useServiceChangeRead(query: ServicesQuery) {
+  const workspace = useSession().session?.workspaceId;
+  const { scope, read } = useChangeWindow(query, workspace);
+  const window = servicesExactWindow(query);
   const data = read.isError ? undefined : read.data;
   const deployment = data?.identity ? exactChangeQuery(query, data.identity) : undefined;
   return { data, read, window, workspace, scope, deployment };

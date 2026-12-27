@@ -27,7 +27,12 @@ vi.mock('../controller/use-delivery-settings', () => ({
   useDeliverySettings: () => ({ data: { locations: [], pipelines: [] } })
 }));
 vi.mock('../controller/use-service-insights', () => ({
-  useServiceInsights: () => ({ result: { kind: 'empty' }, logs: { kind: 'empty' }, infrastructure: { kind: 'empty' } })
+  useChangeInsights: () => ({
+    impact: { kind: 'empty' },
+    result: { kind: 'empty' },
+    logs: { kind: 'empty' },
+    infrastructure: { kind: 'empty' }
+  })
 }));
 vi.mock('./delivery-settings', () => ({ DeliverySettingsAction: () => null }));
 afterEach(cleanup);

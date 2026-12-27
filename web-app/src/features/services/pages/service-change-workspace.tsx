@@ -19,7 +19,7 @@ import { Button, Flex, Alert } from 'antd';
 import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { buildServicesPath, type ServicesQuery } from '@/shared/navigation/services-path';
-import { useServiceInsights } from '../controller/use-service-insights';
+import { useChangeInsights } from '../controller/use-service-insights';
 import { useDeliverySettings } from '../controller/use-delivery-settings';
 import { changeKey, type ChangeContext, type ChangeIdentity } from '../model/service-changes';
 import { useReleaseInspection } from '../controller/use-release-inspection';
@@ -49,10 +49,11 @@ export function ServiceChangeWorkspace(props: Props) {
   const { t } = useTranslation();
   const read = useDeliverySettings(data.workspaceId, data.entityId ?? undefined);
   const settings = verifiedSettings(read);
-  const insights = useServiceInsights({ query }, data.workspaceId, false);
   const inspection = useReleaseInspection(data, query, settings);
   const { rows, selected, version, diffUrl, restoreKey, inspectCommit } = inspection;
-  const timeZone = query.timeZone ?? 'UTC';
+  const insights = useChangeInsights(query, data.workspaceId, inspection.atAlert);
+  const { timeZone = 'UTC', anchor } = query;
+  const { start, end, trend } = data;
   const review = useDeploymentEvidence(data, rows, selected);
 
   return (
@@ -78,23 +79,18 @@ export function ServiceChangeWorkspace(props: Props) {
       )}
       {!data.entityId && <p className={styles.hint}>{t(changeKey('registerHint'))}</p>}
       <ChangeSummary
-        anchor={query.anchor}
         loadingSettings={read.isFetching}
-        {...{ rows, selected, data, timeZone, settings, diffUrl }}
+        {...{ rows, selected, data, timeZone, settings, diffUrl, anchor }}
       />
-      {insights.result.kind === 'ready' && (
+      {insights.impact.kind === 'ready' && (
         <ChangeImpact
           {...{ query, selected, select }}
           rows={data.truncated ? undefined : rows}
-          findings={insights.result.data.findings}
+          findings={insights.impact.data.findings}
         />
       )}
       {review && <DeploymentReview {...{ query, review, selected, select, settings, timeZone }} />}
-      <ChangeTimeline
-        {...{ start: data.start, end: data.end, trend: data.trend }}
-        anchor={query.anchor}
-        {...{ rows, selected, select, timeZone }}
-      />
+      <ChangeTimeline {...{ start, end, trend, anchor, rows, selected, select, timeZone }} />
       <ChangeHistory {...{ query, rows, selected, select, settings }} truncated={data.truncated} />
       <ChangeEvidence
         key={`${inspection.inspectionId}:${inspectCommit ? 'logs' : query.insightSource}`}

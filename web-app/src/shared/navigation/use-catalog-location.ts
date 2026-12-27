@@ -35,7 +35,11 @@ const investigation = z.object({
 });
 const serviceInvestigation = z
   .discriminatedUnion('kind', [
-    investigation.extend({ kind: z.literal('alert'), alertId: z.number().int().positive() }),
+    investigation.extend({
+      kind: z.literal('alert'),
+      alertId: z.number().int().positive(),
+      evidenceEnd: z.number().int().positive().optional()
+    }),
     investigation.extend({
       kind: z.literal('monitor'),
       monitorId: z.number().int().positive(),

@@ -15,26 +15,12 @@
  * limitations under the License.
  */
 
-import { skipToken, useQuery } from '@tanstack/react-query';
-import { changesParams, loadChanges } from '../api/service-changes';
 import { phaseEvidence, phaseQuery, deploymentPlan, type Phase, type PhaseEvidence } from '../model/rollback-evidence';
 import type { ChangeContext, Release } from '../model/service-changes';
-import { servicesQueryKeys } from './services-query-keys';
-
-function usePhaseRead(phase: Phase | undefined) {
-  const query = phase && phaseQuery(phase);
-  const scope = query && changesParams(query);
-  const workspace = phase?.workspaceId;
-  const read = useQuery({
-    queryKey: servicesQueryKeys.changes(workspace ?? '', scope),
-    queryFn: scope && workspace && query ? ({ signal }) => loadChanges(query, workspace, signal) : skipToken,
-    retry: false
-  });
-  return { read, scope };
-}
+import { useChangeWindow } from './use-service-changes';
 
 export function usePhaseEvidence(phase: Phase | undefined): PhaseEvidence {
-  const { read, scope } = usePhaseRead(phase);
+  const { read, scope } = useChangeWindow(phase && phaseQuery(phase), phase?.workspaceId);
   if (!phase || !scope) return { kind: phase && phase.end <= phase.start ? 'outside' : 'unverified' };
   if (read.isFetching || read.isPending) return { kind: 'loading' };
   if (read.isError) return { kind: 'unavailable' };

@@ -43,6 +43,7 @@ export function useReleaseInspection(
     version,
     compared,
     diffUrl,
+    atAlert: selected === atAlert,
     restoreKey: atAlert && atAlert.key !== selectedKey ? atAlert.key : undefined,
     ...shortcut
   };
