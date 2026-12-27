@@ -195,6 +195,8 @@ for (const theme of ['dark', 'default']) {
     await checkAccessibility(page);
     await compare(page).click();
     await expect(drawer(page).getByText('Timeout')).toBeVisible();
+    // WebKit can report a finished transition while the comparison is still fading in.
+    await expect(page.locator('.ant-drawer-content-wrapper').filter({ has: drawer(page) })).toHaveCSS('opacity', '1');
     await checkAccessibility(page);
   });
 }
