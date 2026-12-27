@@ -16,7 +16,7 @@
  */
 
 import { expect, it } from 'vitest';
-import { parseWallTime } from './explore-time-input';
+import { parseWallTime } from './wall-time';
 it.each([
   ['.1', 100],
   ['.12', 120],

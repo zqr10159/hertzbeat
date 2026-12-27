@@ -84,8 +84,8 @@ describe('alert telemetry handoff', () => {
       )
     );
 
-    expect(paths[0]?.path).toContain('start=1784249160000&end=1784250960000');
-    expect(paths[0]?.path).not.toContain('1784249100000');
+    expect(paths[0]?.path).toContain('start=1784246460000&end=1784250960000');
+    expect(paths[0]?.path).not.toContain('1784246400000');
     expect(paths[0]?.path).not.toContain('1784251020000');
   });
 
@@ -94,7 +94,7 @@ describe('alert telemetry handoff', () => {
       alert({ 'service.name': 'checkout' }, { startAt: 1_784_250_000_000, activeAt: null })
     );
 
-    expect(paths[0]?.path).toContain('start=1784249100000&end=1784250900000');
+    expect(paths[0]?.path).toContain('start=1784246400000&end=1784250900000');
   });
 
   it('suppresses the quick handoff when an exact persisted time scope is unavailable', () => {

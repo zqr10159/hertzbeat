@@ -1,0 +1,106 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+.window {
+  margin-inline-start: auto;
+  color: var(--hb-text-secondary);
+}
+.window dd {
+  min-width: 0;
+}
+.window button {
+  font-size: inherit;
+  height: auto;
+  min-height: 28px;
+  padding-block: var(--hb-space-1);
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
+  gap: var(--hb-space-2);
+}
+.editor {
+  display: grid;
+  width: min(324px, calc(100vw - 52px));
+  max-height: calc(100dvh - 72px);
+  overflow: auto;
+  gap: var(--hb-space-3);
+  font-variant-numeric: tabular-nums;
+  color: var(--hb-text-secondary);
+  font-size: var(--hb-font-size-secondary);
+}
+.row,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--hb-space-2);
+}
+.actions {
+  justify-content: flex-end;
+  padding-block-start: var(--hb-space-2);
+  border-block-start: 1px solid var(--hb-border-subtle);
+}
+.editor strong {
+  color: var(--hb-text-primary);
+}
+.presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.presets button {
+  padding-inline: var(--hb-space-1);
+  border-radius: 0;
+  height: auto;
+  min-height: 30px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.presets button:first-child {
+  border-start-start-radius: var(--hb-radius-control);
+  border-end-start-radius: var(--hb-radius-control);
+}
+.presets button:last-child {
+  border-start-end-radius: var(--hb-radius-control);
+  border-end-end-radius: var(--hb-radius-control);
+}
+.presets button + button {
+  margin-inline-start: -1px;
+}
+.presets [aria-pressed='true'],
+.presets button:hover {
+  background: var(--hb-bg-selected);
+  border-color: var(--hb-brand-accent);
+  z-index: 1;
+}
+.editor input {
+  display: block;
+  margin-block-start: var(--hb-space-1);
+  min-width: 0;
+  color-scheme: inherit;
+}
+.editor [role='alert'] {
+  color: var(--hb-status-unavailable);
+}
+@media (max-width: 700px) {
+  .window {
+    margin-inline-start: 0;
+  }
+  .window button {
+    min-height: var(--hb-control-height-touch);
+  }
+}

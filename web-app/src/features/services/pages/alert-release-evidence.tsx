@@ -15,7 +15,8 @@
  * limitations under the License.
  */
 
-import { useNavigate } from 'react-router-dom';
+import type { TimelineZoom } from '../controller/use-alert-timeline-zoom';
+import type { ExactTimeWindow } from '@/shared/query-context';
 import { useTranslation } from 'react-i18next';
 import { buildServicesPath, type ServicesQuery } from '@/shared/navigation/services-path';
 import { serviceEvidenceTarget } from '@/shared/navigation/service-return-state';
@@ -36,12 +37,15 @@ import {
   selectionMessage,
   windowFailure
 } from '../model/release-investigation';
+import { AlertChangeTimeline } from '../components/alert-change-timeline';
 import { AlertReleaseSummary } from '../components/alert-release-summary';
 
 type Props = {
+  zoom?: TimelineZoom | undefined;
   query: ServicesQuery;
   origin: ServiceLocation;
   evidenceEnd: number;
+  onWindowChange?: ((window: ExactTimeWindow) => void) | undefined;
   errorVersion?: string | undefined;
   logTraceId?: string | undefined;
 };
@@ -62,13 +66,12 @@ export function AlertReleaseEvidence(props: Props) {
 function ResolvedRelease(props: Props & { data: ChangeContext }) {
   const { data, query, origin, evidenceEnd } = props;
   const rows = releases(data);
-  const timeline = useAlertTimeline(props, rows);
   const selected = selectRelease(rows, query.anchor ?? data.end, undefined, data.truncated);
   const source = releaseSource(data, rows, selected);
   const traffic = alertTraffic(data, rows, selected, source, evidenceEnd);
   const after = rollbackPair(data, rows, selected)?.after;
   const evidence = usePhaseEvidence(after);
-  const settings = useReleaseSettings(data, source, selected);
+  const settings = useReleaseSettings(data, source, rows);
   const scope = serviceProviderScope({ query: { ...query, end: evidenceEnd } });
   const insights = useTraceInsights(scope, data.workspaceId);
   const findings = insights.kind === 'ready' ? insights.data.findings : [];
@@ -78,7 +81,18 @@ function ResolvedRelease(props: Props & { data: ChangeContext }) {
   return (
     <AlertReleaseSummary
       {...{ query, selected, source, origin, traffic, finding, other, loading }}
-      timeline={timeline}
+      timeline={
+        canPlotAlertChanges(data, rows, evidenceEnd) && (
+          <AlertChangeTimeline
+            {...{ data, rows, selected, query }}
+            settings={settings.data}
+            loadingSettings={settings.isFetching}
+            zoom={props.zoom}
+            onWindowChange={props.onWindowChange}
+            target={(row, range) => releaseTarget(props, row, range ?? {})}
+          />
+        )
+      }
       metrics={source.kind === 'ambiguous' ? undefined : metricTarget(props, selected, data)}
       after={after && { ...after, evidence }}
       settings={settings.data}
@@ -96,23 +110,14 @@ function ResolvedRelease(props: Props & { data: ChangeContext }) {
   );
 }
 
-function useAlertTimeline({ data, evidenceEnd, query, origin }: Props & { data: ChangeContext }, rows: Release[]) {
-  const navigate = useNavigate();
-  const { start, end, trend } = data;
-  if (end !== evidenceEnd || !trend.length) return;
-  const select = (deploymentEvent: string) => {
-    const to = buildServicesPath({ ...query, deploymentEvent });
-    void navigate(to, { state: serviceEntryState(to, origin.state ?? {}, origin.owner) });
-  };
-  return { start, end, trend, rows, select };
+function canPlotAlertChanges(data: ChangeContext, rows: Release[], evidenceEnd: number) {
+  return data.end === evidenceEnd && (data.trend.length > 0 || rows.length > 0);
 }
 
-function useReleaseSettings(
-  data: ChangeContext,
-  source: ReturnType<typeof releaseSource>,
-  selected: Release | undefined
-) {
-  const linkable = !!selected?.event?.pipelineId || (source.kind !== 'ambiguous' && !!source.code?.repositoryUrl);
+function useReleaseSettings(data: ChangeContext, source: ReturnType<typeof releaseSource>, rows: Release[]) {
+  const linkable =
+    rows.some(row => row.event?.pipelineId || row.event?.repositoryUrl) ||
+    (source.kind !== 'ambiguous' && !!source.code?.repositoryUrl);
   const read = useDeliverySettings(data.workspaceId, linkable ? (data.entityId ?? undefined) : undefined);
   return { isFetching: read.isFetching, data: linkable && !read.isError && !read.isFetching ? read.data : undefined };
 }
@@ -141,7 +146,7 @@ function inspectionTarget(
 function releaseTarget(
   { query, origin }: Props,
   selected: Release,
-  target: Pick<ServicesQuery, 'inspect' | 'insightSource'>
+  target: Pick<ServicesQuery, 'inspect' | 'insightSource' | 'start' | 'end' | 'anchor'>
 ) {
   const to = buildServicesPath({ ...query, deploymentEvent: selected.key, ...target });
   return { to, state: serviceEntryState(to, origin.state ?? {}, origin.owner) };

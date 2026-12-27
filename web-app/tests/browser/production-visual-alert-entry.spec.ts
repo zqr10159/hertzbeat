@@ -76,7 +76,7 @@ for (const width of [360, 1360]) {
       await expect(direct).toHaveAttribute('href', /pageIndex%3D0%26pageSize%3D8/u);
       const target = new URL((await direct.getAttribute('href'))!, page.url());
       expect(target.pathname).toBe('/alerts/11/investigate');
-      expect(target.searchParams.get('start')).toBe(String(anchor - 900_000));
+      expect(target.searchParams.get('start')).toBe(String(anchor - 3_600_000));
       expect(target.searchParams.get('returnTo')).toContain('status=firing');
       if (width === 360) {
         const title = main.getByText(name, { exact: true });
@@ -102,7 +102,7 @@ for (const width of [360, 1360]) {
       await choose.press('Enter');
       await expect(choose).toHaveAttribute('aria-expanded', 'true');
       const child = main.getByRole('link', { name: 'Investigate: ' + name + ' #12' });
-      await expect(child).toHaveAttribute('href', /\/alerts\/12\/investigate\?start=1784249100000/u);
+      await expect(child).toHaveAttribute('href', /\/alerts\/12\/investigate\?start=1784246400000/u);
       await child.focus();
       await expect(child).toBeInViewport({ ratio: 0.99 });
       const table = main.locator('[data-alert-workbench]');

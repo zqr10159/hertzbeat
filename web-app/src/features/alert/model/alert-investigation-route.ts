@@ -16,12 +16,30 @@
  */
 
 import { alertInvestigationPath, alertRoutePaths, normalizeAlertCenterReturnTo } from '@/shared/navigation/app-paths';
-import { normalizeInvestigationTimeZone, type InvestigationTimeWindow } from '@/shared/query-context';
+import {
+  normalizeInvestigationTimeZone,
+  type ExactTimeWindow,
+  type InvestigationTimeWindow
+} from '@/shared/query-context';
 
 import type { AlertRecord } from './alert-model';
 
-const halfWindowMilliseconds = 15 * 60_000;
+const afterTrigger = 15 * 60_000;
+const lastTimestamp = 8_640_000_000_000_000;
 const maximumWindowMilliseconds = 24 * 60 * 60_000;
+
+export function alertWindowAt(anchor: number | null, minutesBefore = 60) {
+  if (anchor == null || !validTimestamp(anchor)) return;
+  const window = {
+    from: Math.max(1, anchor - minutesBefore * 60_000),
+    to: Math.min(lastTimestamp, anchor + afterTrigger)
+  };
+  return isAlertWindow(window, anchor) ? window : undefined;
+}
+
+export function isAlertWindow({ from, to }: ExactTimeWindow, anchor: number) {
+  return validWindow(from, to) && from <= anchor && anchor < to;
+}
 
 export type AlertInvestigationRoute =
   { kind: 'invalid' } | { kind: 'ready'; alertId: number; window: InvestigationTimeWindow; returnTo: string };
@@ -31,11 +49,9 @@ export function buildAlertInvestigationPath(
   timeZone: string,
   returnTo?: string
 ) {
-  const anchor = alert.activeAt ?? alert.startAt;
+  const window = alertWindowAt(alert.activeAt ?? alert.startAt);
   const normalizedTimeZone = normalizeInvestigationTimeZone(timeZone);
-  if (!validAlertId(alert.id) || !validTimestamp(anchor) || !normalizedTimeZone) return undefined;
-  const window = { from: anchor - halfWindowMilliseconds, to: anchor + halfWindowMilliseconds };
-  if (!validWindow(window.from, window.to)) return undefined;
+  if (!validAlertId(alert.id) || !window || !normalizedTimeZone) return undefined;
   return alertInvestigationPath({
     alertId: alert.id,
     start: window.from,
@@ -68,8 +84,8 @@ function validAlertId(value: number) {
   return Number.isSafeInteger(value) && value > 0;
 }
 
-function validTimestamp(value: number | null): value is number {
-  return value != null && Number.isSafeInteger(value) && value > 0;
+function validTimestamp(value: number) {
+  return Number.isSafeInteger(value) && value > 0 && value <= lastTimestamp;
 }
 
 function positiveInteger(value: string | undefined) {
@@ -79,5 +95,5 @@ function positiveInteger(value: string | undefined) {
 }
 
 function validWindow(from: number, to: number) {
-  return from > 0 && to > from && to - from <= maximumWindowMilliseconds;
+  return validTimestamp(from) && validTimestamp(to) && to > from && to - from <= maximumWindowMilliseconds;
 }

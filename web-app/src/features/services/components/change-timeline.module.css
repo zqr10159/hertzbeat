@@ -24,6 +24,7 @@
   justify-content: space-between;
 }
 .tools,
+.controls,
 .title,
 .current {
   display: flex;
@@ -50,6 +51,41 @@
   margin: 0;
   font-size: var(--hb-section-title-size);
   font-weight: var(--hb-font-weight-strong);
+}
+.toggle {
+  border: none;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--hb-space-2);
+  text-align: start;
+}
+.toggle :global(.anticon) {
+  font-size: 10px;
+}
+.toggle:hover {
+  color: var(--hb-brand-accent);
+}
+.plot[role='group'] {
+  cursor: crosshair;
+  user-select: none;
+}
+.selection {
+  position: absolute;
+  inset-block: 0;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--hb-brand-accent) 18%, transparent);
+  outline: 1px solid var(--hb-brand-accent);
+}
+.axis strong {
+  margin-inline: auto;
+  text-align: center;
+  color: var(--hb-text-primary);
+  font-weight: var(--hb-font-weight-medium);
 }
 .canvas {
   display: flex;
@@ -100,68 +136,8 @@
 .bar:hover {
   opacity: 1;
 }
-.marker,
-.anchor {
-  position: absolute;
-  border-inline-start: 1px dashed currentColor;
-  color: var(--hb-text-muted);
-  top: -8px;
-  bottom: 0;
-  pointer-events: none;
-}
-.marker[data-status='FAILED'] {
-  color: var(--hb-status-unavailable);
-}
-.marker[data-active='true'],
-.marker:hover,
-.marker:focus-within {
-  color: var(--hb-brand-accent);
-  border-inline-start: 2px solid;
-  z-index: 1;
-}
-.marker button {
-  position: absolute;
-  padding: 0;
-  background: none;
-  border: 0;
-  width: 28px;
-  height: 28px;
-  top: -14px;
-  left: -15px;
-  cursor: pointer;
-  pointer-events: auto;
-  color: inherit;
-}
-.marker button > span {
-  border-radius: 50%;
-  background: var(--hb-bg-raised);
-  font-size: var(--hb-font-size-body);
-}
-.marker button:empty::before {
-  display: block;
-  content: '';
-  margin: auto;
-  width: 10px;
-  height: 10px;
-  border: 2px solid currentColor;
-  background: var(--hb-bg-raised);
-  transform: rotate(45deg);
-}
-.marker[data-active='true'] button:empty::before {
-  background: currentColor;
-}
-.anchor {
-  color: var(--hb-status-unavailable);
-}
-.anchor span {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  white-space: nowrap;
-  color: var(--hb-text-primary);
-  font-weight: var(--hb-font-weight-medium);
-}
-.anchor span[data-left='true'] {
-  right: 0;
+.canvas:has([data-raised='true']) {
+  margin-block-start: 84px;
 }
 .empty {
   position: absolute;
@@ -203,12 +179,6 @@
   }
   .axis span:nth-child(even) {
     display: none;
-  }
-  .anchor span {
-    white-space: normal;
-    width: max-content;
-    max-width: 114px;
-    line-height: 16px;
   }
   .canvas {
     margin-block-start: 56px;

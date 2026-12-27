@@ -19,7 +19,7 @@ import { Button } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
-import { AlertReleaseEvidence } from '@/features/services';
+import { AlertReleaseEvidence, useAlertTimelineZoom } from '@/features/services';
 import { OperationalPage } from '@/shared/operational-page';
 import { serviceEntryState } from '@/shared/navigation/service-visit';
 import { useServiceOwner } from '@/shared/navigation/use-catalog-location';
@@ -44,6 +44,7 @@ export function AlertInvestigationPage() {
   const route = readAlertInvestigationRoute(alertId, searchParams);
   const controller = useAlertInvestigationController(route);
   const { state } = controller;
+  const zoom = useAlertTimelineZoom(route.kind === 'ready' ? route : undefined, controller.changeWindow);
   if (state.kind !== 'ready') return <AlertInvestigationPageState state={state.kind} retry={controller.refetch} />;
   const metricPath = buildAlertInvestigationMetricPath(state.route, state.snapshot);
   const topologyPath = buildAlertInvestigationTopologyPath(state.route, state.snapshot);
@@ -55,6 +56,7 @@ export function AlertInvestigationPage() {
         key={JSON.stringify([state.route.alertId, state.route.window])}
         state={state}
         current={controller.current}
+        onWindowChange={controller.changeWindow}
         refreshing={controller.refreshing}
         onRefresh={() => void controller.refetch()}
         onBack={() => void navigate(state.route.returnTo)}
@@ -62,6 +64,8 @@ export function AlertInvestigationPage() {
           changes && (
             <AlertReleaseEvidence
               query={changes.query}
+              zoom={zoom}
+              onWindowChange={controller.changeWindow}
               evidenceEnd={changes.state.serviceInvestigation.evidenceEnd}
               errorVersion={sample?.version}
               logTraceId={sample?.trace?.traceId}

@@ -16,14 +16,13 @@
  */
 
 import { FileSearchOutlined } from '@ant-design/icons';
-import type { ComponentProps } from 'react';
+import type { ReactNode } from 'react';
 import { Link, type LinkProps } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { ServicesQuery } from '@/shared/navigation/services-path';
 import type { ServiceLocation } from '@/shared/navigation/service-visit';
 import type { DeliverySettings } from '../model/delivery-settings';
 import { deliveryLinks } from '../model/delivery-links';
-import { ChangeTimeline } from './change-timeline';
 import { ImpactMeasure } from './change-impact';
 import type { alertTraffic, releaseSource } from '../model/release-investigation';
 import { changeKey, type Release } from '../model/service-changes';
@@ -38,7 +37,7 @@ type Props = {
   query: ServicesQuery;
   origin: ServiceLocation;
   selected: Release | undefined;
-  timeline: Pick<ComponentProps<typeof ChangeTimeline>, 'start' | 'end' | 'trend' | 'rows' | 'select'> | undefined;
+  timeline: ReactNode;
   reason: string;
   other: ServiceInsight | undefined;
   source: ReturnType<typeof releaseSource>;
@@ -59,16 +58,7 @@ export function AlertReleaseSummary(props: Props) {
   return (
     <div className={styles.summary} aria-busy={loading}>
       <div className={styles.layout} data-chart={!!timeline}>
-        {timeline && (
-          <div className={styles.chart}>
-            <ChangeTimeline
-              {...timeline}
-              selected={selected}
-              timeZone={query.timeZone ?? 'UTC'}
-              anchor={query.anchor}
-            />
-          </div>
-        )}
+        {timeline && <div className={styles.chart}>{timeline}</div>}
         <div className={styles.details} aria-live="polite">
           <strong className={styles.identity}>{scope}</strong>
           {selected ? <Deployment {...props} selected={selected} /> : <span>{t(changeKey(props.reason))}</span>}

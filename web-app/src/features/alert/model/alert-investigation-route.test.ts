@@ -17,7 +17,12 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { buildAlertInvestigationPath, readAlertInvestigationRoute } from './alert-investigation-route';
+import {
+  isAlertWindow,
+  alertWindowAt,
+  buildAlertInvestigationPath,
+  readAlertInvestigationRoute
+} from './alert-investigation-route';
 
 describe('Alert investigation route', () => {
   it('builds a shareable exact window from persisted activeAt and a safe Alert Center return path', () => {
@@ -28,19 +33,36 @@ describe('Alert investigation route', () => {
         '/alerts?status=firing&password=private'
       )
     ).toBe(
-      '/alerts/11/investigate?start=1784249160000&end=1784250960000&timeZone=Asia%2FShanghai&returnTo=%2Falerts%3Fstatus%3Dfiring'
+      '/alerts/11/investigate?start=1784246460000&end=1784250960000&timeZone=Asia%2FShanghai&returnTo=%2Falerts%3Fstatus%3Dfiring'
     );
   });
 
   it('falls back to persisted startAt but never invents an anchor', () => {
     expect(
       buildAlertInvestigationPath({ id: 11, activeAt: null, startAt: 1_784_250_000_000 }, 'UTC', '/alerts')
-    ).toContain('start=1784249100000&end=1784250900000');
+    ).toContain('start=1784246400000&end=1784250900000');
     expect(buildAlertInvestigationPath({ id: 11, activeAt: null, startAt: null }, 'UTC', '/alerts')).toBeUndefined();
   });
 
   it('does not substitute startAt when the server would require an invalid activeAt', () => {
     expect(buildAlertInvestigationPath({ id: 11, activeAt: 0, startAt: 1_784_250_000_000 }, 'UTC')).toBeUndefined();
+  });
+
+  it('covers a deployment 30 minutes before firing and keeps the trigger inside every preset', () => {
+    const anchor = 1_784_250_060_000;
+    expect(alertWindowAt(anchor)).toEqual({ from: anchor - 3_600_000, to: anchor + 900_000 });
+    expect(alertWindowAt(anchor, 15)).toEqual({ from: anchor - 900_000, to: anchor + 900_000 });
+    expect(alertWindowAt(0)).toBeUndefined();
+    expect(alertWindowAt(8_640_000_000_000_001)).toBeUndefined();
+  });
+
+  it('only accepts complete windows containing the original trigger up to 24 hours', () => {
+    const anchor = 86_400_000;
+    expect(isAlertWindow({ from: anchor, to: anchor + 86_400_000 }, anchor)).toBe(true);
+    expect(isAlertWindow({ from: 1, to: anchor + 2 }, anchor)).toBe(false);
+    expect(isAlertWindow({ from: 1, to: anchor }, anchor)).toBe(false);
+    expect(isAlertWindow({ from: anchor + 1, to: anchor + 10 }, anchor)).toBe(false);
+    expect(isAlertWindow({ from: NaN, to: anchor + 10 }, anchor)).toBe(false);
   });
 
   it('restores a valid exact route and normalizes an unsafe return target', () => {

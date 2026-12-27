@@ -16,7 +16,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { apiMessageGet } from '@/core/http/api-message';
@@ -111,6 +111,7 @@ function Destination() {
   const location = useLocation();
   return <output>{JSON.stringify(location.state)}</output>;
 }
+const changeWindow = vi.fn();
 function view(q = query, errorVersion?: string, evidenceEnd = q.end, logTraceId?: string) {
   return (
     <QueryClientProvider client={client}>
@@ -118,6 +119,7 @@ function view(q = query, errorVersion?: string, evidenceEnd = q.end, logTraceId?
         <AlertReleaseEvidence
           query={q}
           origin={origin}
+          onWindowChange={changeWindow}
           logTraceId={logTraceId}
           errorVersion={errorVersion}
           evidenceEnd={evidenceEnd}
@@ -184,6 +186,98 @@ it('plots real service samples against the alert and keeps the matching log trac
   expect(screen.queryByRole('link', { name: 'serviceMap.context.openFailedTrace' })).toBeNull();
   expect(screen.getByRole('link', { name: 'services.changes.inspectCommit' })).toBeVisible();
   expect(screen.queryByText(/services.changes.rolledBackTo/u)).toBeNull();
+});
+
+it('opens the selected change alongside the alert and keeps the original trigger in the service link', async () => {
+  const other = { ...deploy, version: '2.4.2', time: 4200, eventId: 'new', commitSha: 'f'.repeat(40) };
+  setup({ ...evidence, events: [other, deploy], trend: [{ time: 3000, requests: 4, errors: 1 }] });
+  render(view());
+  const timeline = within(await screen.findByRole('region', { name: 'services.changes.timeline' }));
+  const count = timeline.getByRole('button', { name: 'services.changes.count 2' });
+  fireEvent.click(timeline.getByRole('button', { name: /^2\.4\.2 ·/u }));
+  const dialog = within(await screen.findByRole('dialog'));
+  const target = () =>
+    new URL(
+      dialog.getByRole('link', { name: 'services.changes.openDeployment' }).getAttribute('href')!,
+      window.location.origin
+    ).searchParams;
+  expect(target().get('deploymentEvent')).toBe(JSON.stringify(['ci', 'new']));
+  expect(target().get('anchor')).toBe('3200');
+  expect(target().get('start')).toBe('2000');
+  fireEvent.click(dialog.getByRole('button', { name: /services.changes.showRelease 2\.4\.1/u }));
+  expect(target().get('deploymentEvent')).toBe(JSON.stringify(['ci', '2']));
+  expect(count).toBeInTheDocument();
+  expect(changeWindow).not.toHaveBeenCalled();
+});
+
+it('surfaces an earlier successful release even if there are no matching errors or intervening releases', async () => {
+  const previous = { ...deploy, time: 1500 };
+  setup(
+    { ...evidence, events: [], previous, trend: [{ time: 3000, requests: 1, errors: 0 }] },
+    { ...insights, totalFindings: 0, findings: [] }
+  );
+  render(view());
+  const plot = within(await screen.findByRole('region', { name: 'services.changes.timeline' }));
+  expect(plot.queryByRole('button', { name: /^2\.4\.1 ·/u })).toBeNull();
+  expect(plot.getByText('services.changes.noChanges')).toBeVisible();
+  expect(screen.getByText('services.changes.beforeWindow')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'services.changes.includeDeployment' }));
+  expect(changeWindow).toHaveBeenCalledWith({ from: 1, to: 5000 });
+});
+
+it('opens a separate service window if a previous deployment would exceed the investigation limit', async () => {
+  const previous = { ...deploy, time: 1_900_000 };
+  const later = { start: 89_000_000, anchor: 89_100_000, end: 89_200_000 };
+  setup(
+    { ...evidence, start: later.start, end: later.end, versions: [], events: [], previous },
+    { ...insights, start: later.start, end: later.end, totalFindings: 0, findings: [] }
+  );
+  render(view({ ...query, ...later }));
+  const link = await screen.findByRole('link', { name: 'services.changes.openPeriod' });
+  const url = new URL(link.getAttribute('href')!, window.location.origin);
+  expect(Object.fromEntries(url.searchParams)).toMatchObject({
+    ...identity,
+    start: '1000000',
+    end: '2800000',
+    timeZone: 'UTC',
+    section: 'changes',
+    deploymentEvent: JSON.stringify(['ci', '2'])
+  });
+  expect(url.searchParams.has('anchor')).toBe(false);
+  expect(screen.queryByRole('button', { name: 'services.changes.includeDeployment' })).toBeNull();
+  expect(changeWindow).not.toHaveBeenCalled();
+});
+
+it('opens every event in a dense cluster without stacking overlapping targets over the trigger', async () => {
+  const other = { ...deploy, version: '2.4.2', eventId: 'alt' };
+  const third = { ...deploy, version: '2.4.3', eventId: 'retry', status: 'FAILED' };
+  setup({ ...evidence, events: [third, other, deploy] });
+  render(view());
+  const timeline = within(await screen.findByRole('region', { name: 'services.changes.timeline' }));
+  const group = timeline.getByRole('button', { name: /^services.changes.count 3 ·/u });
+  expect(group).toHaveTextContent('3');
+  fireEvent.click(group);
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.getAllByRole('button', { name: /services.changes.showRelease/u })).toHaveLength(3);
+  expect(dialog.queryByRole('link', { name: 'services.changes.openDeployment' })).toBeNull();
+  fireEvent.click(dialog.getByRole('button', { name: /services.changes.showRelease 2\.4\.1/u }));
+  expect(dialog.getByRole('link', { name: 'services.changes.openDeployment' })).toBeVisible();
+});
+
+it('keeps tied deployment events inspectable without assigning a release to the alert', async () => {
+  const other = { ...deploy, version: '2.4.2', eventId: 'alt', commitSha: 'f'.repeat(40) };
+  setup({ ...evidence, events: [other, deploy], truncated: true });
+  render(view());
+  const timeline = within(await screen.findByRole('region', { name: 'services.changes.timeline' }));
+  const count = timeline.getByRole('button', { name: 'services.changes.count 2+' });
+  expect(timeline.getByRole('button', { name: /^2\.4\.1 ·/u })).toHaveAttribute('aria-pressed', 'false');
+  expect(timeline.getByRole('button', { name: /^2\.4\.2 ·/u })).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.queryByText('services.changes.preAlert')).toBeNull();
+  fireEvent.click(count);
+  const dialog = within(await screen.findByRole('dialog'));
+  expect(dialog.queryByRole('link', { name: 'services.changes.openDeployment' })).toBeNull();
+  fireEvent.click(dialog.getByRole('button', { name: /services.changes.showRelease 2\.4\.2/u }));
+  expect(dialog.getByRole('link', { name: 'services.changes.openDeployment' })).toBeVisible();
 });
 
 it('keeps the log-matched trace primary if the same version has a different failing example', async () => {

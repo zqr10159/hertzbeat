@@ -19,7 +19,7 @@ import { ArrowLeftOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Button, Tag } from 'antd';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { formatShortLocalTime, formatZonedTimeRange } from '@/shared/time';
+import { formatShortLocalTime, type SharedTimeValue } from '@/shared/time';
 
 import type { AlertInvestigationSnapshot, CurrentAlertStatus } from '../model/alert-investigation-contract';
 import {
@@ -29,6 +29,8 @@ import {
   linkedMonitorName
 } from '../model/alert-investigation-header';
 import type { AlertInvestigationRoute } from '../model/alert-investigation-route';
+import { AlertInvestigationCurrentStatus } from './alert-investigation-current-status';
+import { AlertInvestigationWindow } from './alert-investigation-window';
 import styles from './alert-investigation-header.module.css';
 
 type ReadyRoute = Extract<AlertInvestigationRoute, { kind: 'ready' }>;
@@ -37,6 +39,7 @@ export function AlertInvestigationHeader({
   route,
   snapshot,
   current,
+  onWindowChange,
   onBack,
   onRefresh,
   refreshing
@@ -44,6 +47,7 @@ export function AlertInvestigationHeader({
   route: ReadyRoute;
   snapshot: AlertInvestigationSnapshot;
   current?: CurrentAlertStatus | undefined;
+  onWindowChange?: SharedTimeValue['commitWindow'] | undefined;
   onBack: () => void;
   onRefresh?: (() => void) | undefined;
   refreshing?: boolean | undefined;
@@ -82,67 +86,11 @@ export function AlertInvestigationHeader({
         </Button>
       </div>
       <AlertScope snapshot={snapshot} />
-      {current && <CurrentStatus snapshot={snapshot} current={current} timeZone={route.window.timeZone} />}
-      <AlertTimes snapshot={snapshot} window={route.window} />
-    </header>
-  );
-}
-
-function CurrentStatus({
-  snapshot,
-  current,
-  timeZone
-}: {
-  snapshot: AlertInvestigationSnapshot;
-  current: CurrentAlertStatus;
-  timeZone: string;
-}) {
-  const { t, i18n } = useTranslation();
-  const { checkedAt, failed, collection } = current;
-  const status = snapshot.alert.status;
-  const elapsed = checkedAt - snapshot.window.anchor;
-  const unit = elapsed < 60_000 ? 1_000 : 60_000;
-  return (
-    <section
-      className={styles.current}
-      data-firing={!failed && status === 'firing'}
-      aria-label={t('alertInvestigation.current.title')}
-    >
-      <div>
-        <strong role="status">{failed ? t('alertInvestigation.current.failed') : t('alert.status.' + status)}</strong>
-        {!failed && status === 'firing' && elapsed >= 0 && (
-          <span>
-            {t('alertInvestigation.current.duration')}{' '}
-            {formatResolutionDuration(elapsed - (elapsed % unit), i18n.language)}
-          </span>
-        )}
-      </div>
-      {collection && (
-        <div>
-          <span>{t('alertInvestigation.current.latest')}</span>
-          {typeof collection === 'string' ? (
-            t(collection === 'empty' ? 'alertInvestigation.current.empty' : 'alertInvestigation.states.unavailable')
-          ) : (
-            <>
-              <strong data-outcome={collection.outcome}>
-                {t('monitorSignals.collection.outcomes.' + collection.outcome.toLowerCase())}
-              </strong>
-              <time dateTime={new Date(collection.observedAt).toISOString()}>
-                {formatShortLocalTime(collection.observedAt, { timeZone, date: true })}
-              </time>
-            </>
-          )}
-        </div>
+      {current && (
+        <AlertInvestigationCurrentStatus snapshot={snapshot} current={current} timeZone={route.window.timeZone} />
       )}
-      <div>
-        {failed
-          ? t('alertInvestigation.current.lastKnown') + ' ' + t('alert.status.' + status)
-          : t('alertInvestigation.current.updated')}
-        <time dateTime={new Date(checkedAt).toISOString()}>
-          {formatShortLocalTime(checkedAt, { timeZone, date: failed })}
-        </time>
-      </div>
-    </section>
+      <AlertTimes snapshot={snapshot} window={route.window} onWindowChange={onWindowChange} />
+    </header>
   );
 }
 
@@ -175,9 +123,17 @@ function AlertScope({ snapshot }: { snapshot: AlertInvestigationSnapshot }) {
   );
 }
 
-function AlertTimes({ snapshot, window }: { snapshot: AlertInvestigationSnapshot; window: ReadyRoute['window'] }) {
+function AlertTimes({
+  snapshot,
+  window,
+  onWindowChange
+}: {
+  snapshot: AlertInvestigationSnapshot;
+  window: ReadyRoute['window'];
+  onWindowChange: SharedTimeValue['commitWindow'] | undefined;
+}) {
   const { t, i18n } = useTranslation();
-  const { from, to, timeZone } = window;
+  const { timeZone } = window;
   const { startedAt, anchor, resolvedAt } = alertLifecycle(snapshot);
   return (
     <dl className={styles.times}>
@@ -198,10 +154,12 @@ function AlertTimes({ snapshot, window }: { snapshot: AlertInvestigationSnapshot
           </div>
         </>
       )}
-      <div className={styles.window}>
-        <dt>{t('alertInvestigation.exactWindow')}</dt>
-        <dd>{formatZonedTimeRange(from, to, { timeZone, date: true })}</dd>
-      </div>
+      <AlertInvestigationWindow
+        window={window}
+        anchor={anchor}
+        firing={snapshot.alert.status === 'firing'}
+        onChange={onWindowChange}
+      />
     </dl>
   );
 }

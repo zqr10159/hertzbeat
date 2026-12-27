@@ -44,7 +44,7 @@ import {
 import styles from './hertzbeat-shell.module.css';
 import statusStyles from './hertzbeat-shell-status.module.css';
 import { ShellBrand, ShellHeaderActions } from './shell-header-presentation';
-import { exactWindowTimeZone, ownsAlertWindow } from './shell-time-ownership';
+import { exactWindowTimeZone } from './shell-time-ownership';
 import { useShellHeaderActionController } from './use-shell-header-action-controller';
 
 export function ShellHeader() {
@@ -144,10 +144,7 @@ function ShellTimeControl({ time, t, locale }: { time: SharedTimeValue; t: TFunc
     return (
       <div className={className} data-testid="shell-time-policy">
         <ClockCircleOutlined aria-hidden="true" />
-        <span>
-          {ownsAlertWindow(location.pathname) && t('shell.time.alertWindow') + ' · '}
-          {formatExactWindow(time.window, locale, location)}
-        </span>
+        <span>{formatExactWindow(time.window, locale, location)}</span>
       </div>
     );
   }

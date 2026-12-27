@@ -17,12 +17,11 @@
 
 import { buildExplorePath } from '@/features/explore';
 
+import { alertWindowAt } from './alert-investigation-route';
 import type { AlertRecord } from './alert-model';
 import { exactAlertServiceLabel } from './alert-service-labels';
 
 const alertTelemetrySignals = ['metrics', 'logs', 'traces'] as const;
-const alertWindowPaddingMs = 15 * 60_000;
-const maximumJavaScriptTimestamp = 8_640_000_000_000_000;
 
 export type AlertTelemetryHandoff = {
   signal: (typeof alertTelemetrySignals)[number];
@@ -32,11 +31,11 @@ export type AlertTelemetryHandoff = {
 export function alertTelemetryHandoffs(alert: AlertRecord): AlertTelemetryHandoff[] {
   const scope = exactTelemetryScope(alert.labels);
   if (!scope) return [];
-  const window = exactAlertWindow(alert);
+  const window = alertWindowAt(alert.activeAt ?? alert.startAt);
   if (!window) return [];
   return alertTelemetrySignals.map(signal => ({
     signal,
-    path: buildExplorePath({ signal, timeRange: 'last-30m', ...scope, ...window })
+    path: buildExplorePath({ signal, timeRange: 'last-30m', ...scope, start: window.from, end: window.to })
   }));
 }
 
@@ -51,16 +50,4 @@ function exactTelemetryScope(labels: AlertRecord['labels']) {
     ...(serviceNamespace ? { serviceNamespace } : {}),
     ...(environment ? { environment } : {})
   };
-}
-
-function exactAlertWindow(alert: Pick<AlertRecord, 'startAt' | 'activeAt' | 'endAt'>) {
-  const anchor = alert.activeAt ?? alert.startAt;
-  if (!validTimestamp(anchor)) return null;
-  const start = Math.max(1, anchor - alertWindowPaddingMs);
-  const end = Math.min(maximumJavaScriptTimestamp, anchor + alertWindowPaddingMs);
-  return start < end ? { start, end } : null;
-}
-
-function validTimestamp(value: number | null): value is number {
-  return value !== null && Number.isSafeInteger(value) && value > 0 && value <= maximumJavaScriptTimestamp;
 }

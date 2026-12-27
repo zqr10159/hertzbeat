@@ -5949,7 +5949,16 @@
   "alertInvestigation": {
     "title": "Investigação de alerta",
     "unnamedAlert": "Alerta sem nome",
-    "exactWindow": "Janela do disparo (fixa)",
+    "exactWindow": "Período de investigação",
+    "range": {
+      "before": "Antes do alerta",
+      "after": "Até 15 min após o alerta",
+      "start": "Início",
+      "end": "Fim",
+      "now": "Até agora",
+      "apply": "Aplicar",
+      "invalid": "Inclua o momento do alerta e selecione até 24 horas."
+    },
     "current": {
       "title": "Estado atual do alerta",
       "duration": "Em alerta há",
@@ -6112,6 +6121,14 @@
       "title": "Implantações e alterações",
       "selection": "Detalhes da implantação",
       "timeline": "Linha do tempo",
+      "count": "Alterações ({{total}})",
+      "includeDeployment": "Incluir na linha do tempo",
+      "openDeployment": "Ver implantação",
+      "openPeriod": "Ver período da implantação",
+      "beforeWindow": "Implantação anterior a este período",
+      "noChanges": "Nenhuma alteração neste período",
+      "dragZoom": "Arraste para ampliar mantendo o disparo à vista",
+      "resetRange": "Redefinir período",
       "history": "Histórico de implantações",
       "time": "Horário",
       "version": "Versão",

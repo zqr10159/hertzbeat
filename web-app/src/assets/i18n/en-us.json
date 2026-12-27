@@ -5949,7 +5949,16 @@
   "alertInvestigation": {
     "title": "Alert investigation",
     "unnamedAlert": "Unnamed alert",
-    "exactWindow": "Trigger window (fixed)",
+    "exactWindow": "Investigation window",
+    "range": {
+      "before": "Before trigger",
+      "after": "Until 15 min after trigger",
+      "start": "Start time",
+      "end": "End time",
+      "now": "Until now",
+      "apply": "Apply",
+      "invalid": "Include the trigger time and select up to 24 hours."
+    },
     "current": {
       "title": "Current alert status",
       "duration": "Active for",
@@ -6112,6 +6121,14 @@
       "title": "Releases & changes",
       "selection": "Deployment details",
       "timeline": "Change timeline",
+      "count": "Changes ({{total}})",
+      "includeDeployment": "Include in timeline",
+      "openDeployment": "View deployment",
+      "openPeriod": "View deployment window",
+      "beforeWindow": "Deployed before this window",
+      "noChanges": "No changes in this window",
+      "dragZoom": "Drag to zoom, keeping the trigger in view",
+      "resetRange": "Reset range",
       "history": "Deployment history",
       "time": "Deployment time",
       "version": "Version",

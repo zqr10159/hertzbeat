@@ -36,7 +36,8 @@ export function useAlertInvestigationController(route: AlertInvestigationRoute) 
   const session = useSession();
   const workspaceId = session.session?.workspaceId ?? undefined;
   const queryScope = readyRoute && workspaceId ? { readyRoute, workspaceId } : undefined;
-  const refreshRevision = useSharedTimeOptional()?.refreshRevision ?? 0;
+  const time = useSharedTimeOptional();
+  const refreshRevision = time?.refreshRevision ?? 0;
   const queryKey = queryScope
     ? alertInvestigationQueryKeys.detail(
         queryScope.workspaceId,
@@ -59,6 +60,7 @@ export function useAlertInvestigationController(route: AlertInvestigationRoute) 
   return {
     state: investigationState(route, query, session.loading, workspaceId, perses),
     current: live.current,
+    changeWindow: time?.commitWindow,
     refreshing: query.isFetching,
     refetch: async () => {
       if (!queryScope) return;

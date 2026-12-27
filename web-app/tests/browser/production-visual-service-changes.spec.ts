@@ -569,8 +569,134 @@ async function installAlert(page: Page, resolvedAt?: number, monitorId: number |
     identity: { ...snapshot.identity, identity: service },
     logs: { ...snapshot.logs, state: 'ready', reason: 'observed', records: [log] }
   };
-  await page.route('**' + endpoint + '?*', route => route.fulfill({ json: { code: 0, data, msg: null } }));
+  await page.route('**' + endpoint + '?*', route => {
+    const params = new URL(route.request().url()).searchParams;
+    const window = { start: Number(params.get('start')), end: Number(params.get('end')), anchor };
+    return route.fulfill({ json: { code: 0, data: { ...data, window }, msg: null } });
+  });
 }
+
+async function zoomAlertPlot(page: Page) {
+  const chart = timeline(page);
+  const toggle = chart.getByRole('button', { name: 'Change timeline', exact: true });
+  await toggle.press('Enter');
+  await expect(chart.getByRole('button', { name: 'Changes (1)' })).toBeVisible();
+  await expect(chart.getByRole('img')).toHaveCount(0);
+  await toggle.press('Space');
+  const measure = chart.getByRole('radio', { name: 'P95 latency' });
+  await measure.press('Space');
+  await expect(chart.getByRole('img', { name: /225 ms$/u })).toBeVisible();
+  const plot = chart.getByRole('group', { name: /Drag to zoom/u });
+  await plot.scrollIntoViewIfNeeded();
+  const box = await plot.boundingBox();
+  if (!box) throw Error('Missing timeline');
+  const original = page.url();
+  const begin = () => page.mouse.move(box.x + box.width * 0.93, box.y + box.height * 0.48);
+  const select = () => page.mouse.move(box.x + box.width * 0.22, box.y + box.height * 0.48, { steps: 8 });
+  await begin();
+  await page.mouse.down();
+  await select();
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(page).toHaveURL(original);
+  await begin();
+  await page.mouse.down();
+  await select();
+  await page.mouse.up();
+  const reset = chart.getByRole('button', { name: 'Reset range' });
+  await expect(reset).toBeVisible();
+  const params = new URL(page.url()).searchParams;
+  expect(Number(params.get('start'))).toBeGreaterThan(anchor - 3_600_000);
+  expect(Number(params.get('start'))).toBeLessThan(minute(-18));
+  expect(Number(params.get('end'))).toBeGreaterThan(anchor);
+  expect(Number(params.get('end'))).toBeLessThan(anchor + 900_000);
+  await expect(measure).toBeChecked();
+  await reset.press('Enter');
+  await expect(page).toHaveURL(original);
+  await expect(measure).toBeChecked();
+  await expect(reset).toHaveCount(0);
+}
+
+test('expands a release thirty minutes before the trigger, inspects its change and restores the alert window', async ({
+  page
+}) => {
+  await installChanges(page);
+  await installAlert(page);
+  const previous = { ...deployed, time: minute(-18) };
+  const returnTo = '/alerts?status=firing';
+  const saved = { ...range, timeZone: investigation.timeZone, returnTo };
+  const original = '/alerts/7/investigate?' + new URLSearchParams(saved).toString();
+  await page.route('**/observations/context/changes?*', route => {
+    const params = new URL(route.request().url()).searchParams;
+    const from = Number(params.get('start'));
+    const to = Number(params.get('end'));
+    const inside = from <= previous.time;
+    const data = {
+      ...ready,
+      start: from,
+      end: to,
+      previous: inside ? null : previous,
+      events: inside ? [previous] : []
+    };
+    return route.fulfill({ json: { code: 0, data } });
+  });
+  await page.route('**/observations/context/insights?*', route => {
+    const params = new URL(route.request().url()).searchParams;
+    const data = {
+      start: Number(params.get('start')),
+      end: Number(params.get('end')),
+      totalFindings: 0,
+      findings: [],
+      comparableGroups: 0,
+      requests: 42
+    };
+    return route.fulfill({ json: { code: 0, data } });
+  });
+  await page.goto(original);
+  const lead = page.getByRole('region', { name: 'Releases & changes' });
+  const include = lead.getByRole('button', { name: 'Include in timeline' });
+  const marker = timeline(page).getByRole('button', { name: /^2\.1 ·/u });
+  const picker = page.getByRole('button', { name: /Investigation window/u });
+  await expect(lead).toContainText('No changes in this window');
+  await expect(lead).toContainText('Deployed before this window');
+  await expect(marker).toHaveCount(0);
+  await include.press('Enter');
+  await expect(marker).toBeVisible();
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({ ...saved, start: String(minute(-33)) });
+  await marker.press('Enter');
+  const panel = page.getByRole('dialog', { name: 'Releases & changes' });
+  await expect(panel.getByRole('link', { name: 'View deployment' })).toHaveAttribute(
+    'href',
+    new RegExp('anchor=' + anchor)
+  );
+  await expect(panel.getByRole('link', { name: 'release #6' }).first()).toHaveAttribute('href', deployed.runUrl);
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(marker).toBeFocused();
+  await page.goBack();
+  await expect(include).toBeVisible();
+  await expect(page).toHaveURL(original);
+  await picker.press('Enter');
+  const editor = page.getByRole('dialog', { name: 'Investigation window' });
+  await expect(editor).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(editor).toHaveCount(0);
+  await expect(picker).toBeFocused();
+  await picker.click();
+  await expect(editor).toContainText(investigation.timeZone);
+  await editor.getByRole('button', { name: '1 hr', exact: true }).click();
+  await expect(marker).toBeVisible();
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({
+    ...saved,
+    start: String(anchor - 3_600_000),
+    end: String(anchor + 900_000)
+  });
+  await zoomAlertPlot(page);
+  await page.reload();
+  await expect(marker).toBeVisible();
+  await timeline(page).getByRole('button', { name: 'Changes (1)' }).click();
+  await expect(panel.getByRole('link', { name: 'View deployment' })).toBeVisible();
+});
 
 test('pulses only the firing dot and respects reduced motion without a leading stripe', async ({ page }) => {
   await installChanges(page);
@@ -1047,7 +1173,8 @@ test('an alert shows a confirmed pre-alert commit with a direct path to the fail
   const timestamp = page.getByRole('region', { name: 'Alert log records' }).locator('time').first();
   await expect(timestamp).toBeVisible();
   expect(await timestamp.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
-  await expect(page.getByTestId('shell-time-policy')).toContainText(investigation.timeZone);
+  await expect(page.getByTestId('shell-time-policy')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Investigation window/ })).toContainText(investigation.timeZone);
   await expect(lead.getByRole('link', { name: 'Open trace for failed request' })).toHaveAttribute('href', /traceId=/u);
   await expect(lead).not.toContainText('2.2');
   await lead.getByRole('button', { name: 'View service changes' }).press('Enter');

@@ -18,6 +18,7 @@
 import { Button } from 'antd';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { SharedTimeValue } from '@/shared/time';
 import { LineTabs } from '@/shared/line-tabs';
 
 import type {
@@ -38,6 +39,7 @@ type LogRecord = ReadyState['snapshot']['logs']['records'][number];
 type Props = {
   state: ReadyState;
   current?: CurrentAlertStatus | undefined;
+  onWindowChange?: SharedTimeValue['commitWindow'] | undefined;
   onBack: () => void;
   onRefresh?: (() => void) | undefined;
   refreshing?: boolean | undefined;
@@ -61,7 +63,11 @@ export function AlertInvestigationView(props: Props) {
   const activeKey = tab ?? signals.find(key => snapshot[key].state === 'ready') ?? 'logs';
   return (
     <section className={styles.workspace} data-alert-investigation="true" aria-label={t('alertInvestigation.title')}>
-      <AlertInvestigationHeader current={props.current} {...{ route, snapshot, onBack, onRefresh, refreshing }} />
+      <AlertInvestigationHeader
+        onWindowChange={props.onWindowChange}
+        current={props.current}
+        {...{ route, snapshot, onBack, onRefresh, refreshing }}
+      />
       <AlertInvestigationFocus snapshot={snapshot} timeZone={route.window.timeZone} {...{ onOpenLog, onOpenTrace }} />
       {onOpenChanges && (
         <section className={styles.changes} aria-label={t('services.changes.title')}>

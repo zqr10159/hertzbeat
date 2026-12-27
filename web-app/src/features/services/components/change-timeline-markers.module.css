@@ -1,0 +1,109 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to You under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+.marker,
+.anchor {
+  position: absolute;
+  border-inline-start: 1px dashed currentColor;
+  color: var(--hb-text-muted);
+  top: -8px;
+  bottom: 0;
+  pointer-events: none;
+}
+.marker[data-raised='true'] {
+  top: -36px;
+}
+.marker[data-raised='true'] ~ .anchor span {
+  bottom: calc(100% + 44px);
+}
+.marker[data-status='FAILED'] {
+  color: var(--hb-status-unavailable);
+}
+.marker[data-active='true'],
+.marker:hover,
+.marker:focus-within {
+  color: var(--hb-brand-accent);
+  border-inline-start: 2px solid;
+  z-index: 1;
+}
+.marker button {
+  position: absolute;
+  padding: 0;
+  background: none;
+  border: 0;
+  width: 28px;
+  height: 28px;
+  top: -14px;
+  left: -15px;
+  cursor: pointer;
+  pointer-events: auto;
+  color: inherit;
+}
+.marker button > span {
+  border-radius: 50%;
+  background: var(--hb-bg-raised);
+  font-size: var(--hb-font-size-body);
+}
+.marker button b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--hb-text-primary);
+  background: var(--hb-bg-raised);
+  border: 1px solid currentColor;
+  font-size: var(--hb-font-size-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.marker button:empty::before {
+  display: block;
+  content: '';
+  margin: auto;
+  width: 10px;
+  height: 10px;
+  border: 2px solid currentColor;
+  background: var(--hb-bg-raised);
+  transform: rotate(45deg);
+}
+.marker[data-active='true'] button:empty::before {
+  background: currentColor;
+}
+.anchor {
+  z-index: 2;
+  top: 0;
+  color: var(--hb-status-unavailable);
+}
+.anchor span {
+  position: absolute;
+  bottom: calc(100% + 16px);
+  white-space: nowrap;
+  color: var(--hb-text-primary);
+  font-weight: var(--hb-font-weight-medium);
+}
+.anchor span[data-left='true'] {
+  right: 0;
+}
+
+@container (max-width:620px) {
+  .anchor span {
+    white-space: normal;
+    width: max-content;
+    max-width: 138px;
+    line-height: 16px;
+  }
+}

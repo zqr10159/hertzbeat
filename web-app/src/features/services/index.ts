@@ -16,6 +16,7 @@
  */
 
 export { EmbeddedEndpointChart } from './pages/embedded-endpoint-chart';
+export { useAlertTimelineZoom } from './controller/use-alert-timeline-zoom';
 export { AlertReleaseEvidence } from './pages/alert-release-evidence';
 export { ServicesPage } from './pages/services-page';
 export type { IssueSourceResolver, IssueSourceLinks } from './model/delivery-links';

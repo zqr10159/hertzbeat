@@ -49,7 +49,7 @@ describe('start overview evidence', () => {
     };
     const target = dashboardAlertTarget(group);
     expect(target).toContain('/alerts/23/investigate?');
-    expect(target).toContain('start=1699999100000');
+    expect(target).toContain('start=1699996400000');
     expect(target).toContain('timeZone=UTC');
     expect(dashboardAlertTarget({ ...group, alerts: [] })).toBe('/alerts?status=firing');
   });

@@ -63,7 +63,6 @@
       "route_owned": "ページ時間",
       "none": "共有時間なし",
       "unknown": "時間ポリシー不明",
-      "alertWindow": "発報時の範囲",
       "globalLabel": "{{range}} · {{refresh}}",
       "off": "オフ",
       "remaining": "{{seconds}}秒",

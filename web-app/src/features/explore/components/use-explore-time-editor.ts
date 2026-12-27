@@ -19,7 +19,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import { useRef, useState } from 'react';
 import { exploreWindowLimit } from '../model/explore-window-limit';
-import { formatWallTime, parseWallTime } from '../model/explore-time-input';
+import { formatWallTime, parseWallTime } from '@/shared/time/wall-time';
 import {
   exactTimeRangePatch,
   presetTimeRangePatch,

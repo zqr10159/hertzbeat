@@ -21,12 +21,8 @@ import { normalizeInvestigationTimeZone } from '@/shared/query-context';
 import { alertRoutePaths, applicationRoutePaths, entityRoutePaths } from '@/shared/navigation/app-paths';
 import { signalDashboardPath } from '@/shared/navigation/signal-dashboard-paths';
 
-export function ownsAlertWindow(pathname: string) {
-  return Boolean(matchPath(alertRoutePaths.investigation, pathname));
-}
-
 export function exactWindowTimeZone(pathname: string, search: string) {
-  const ownsZone = matchPath(entityRoutePaths.detail, pathname) || ownsAlertWindow(pathname);
+  const ownsZone = matchPath(entityRoutePaths.detail, pathname);
   const routedZone = ownsZone ? normalizeInvestigationTimeZone(new URLSearchParams(search).get('timeZone')) : undefined;
   return routedZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
@@ -40,7 +36,10 @@ export function fixedMapTime(pathname: string, search: string) {
 // The same page that owns the exact URL window also renders its query controls.
 export function hasLocalTimeControls(pathname: string, search = '') {
   if (fixedMapTime(pathname, search)) return true;
-  return [applicationRoutePaths.explore, applicationRoutePaths.services, signalDashboardPath].some(path =>
-    matchPath(path, pathname)
-  );
+  return [
+    alertRoutePaths.investigation,
+    applicationRoutePaths.explore,
+    applicationRoutePaths.services,
+    signalDashboardPath
+  ].some(path => matchPath(path, pathname));
 }

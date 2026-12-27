@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { alertInvestigationSnapshot, alertReadyRoute } from '../model/alert-investigation-test-fixtures';
@@ -28,7 +28,7 @@ vi.mock('react-i18next', () => ({
 describe('Alert investigation header', () => {
   afterEach(cleanup);
 
-  it('separates the last verified firing duration and current collection from the fixed trigger window', () => {
+  it('separates the last verified firing duration and current collection from the selected investigation window', () => {
     const snapshot = alertInvestigationSnapshot();
     const current = {
       checkedAt: 4_712_500,
@@ -47,6 +47,31 @@ describe('Alert investigation header', () => {
     expect(live).toHaveTextContent('01:18:32');
     expect(live).not.toHaveTextContent('00:00:01');
     expect(screen.getByText('alertInvestigation.exactWindow').nextElementSibling).toHaveTextContent('00:00:01');
+  });
+
+  it('edits an absolute range in the routed time zone and rejects bounds that miss the trigger', async () => {
+    const onWindowChange = vi.fn();
+    const snapshot = alertInvestigationSnapshot();
+    const anchor = Date.UTC(2026, 11, 27, 13, 6, 13, 59);
+    const route = alertReadyRoute();
+    route.window = { from: anchor - 900_000, to: anchor + 900_000, timeZone: 'Asia/Shanghai' };
+    snapshot.window = { start: route.window.from, end: route.window.to, anchor };
+    render(
+      <AlertInvestigationHeader route={route} snapshot={snapshot} onWindowChange={onWindowChange} onBack={vi.fn()} />
+    );
+    fireEvent.click(screen.getByRole('button', { name: /alertInvestigation.exactWindow/ }));
+    const start = await screen.findByLabelText('alertInvestigation.range.start');
+    const end = screen.getByLabelText('alertInvestigation.range.end');
+    expect(start).toHaveValue('2026-12-27T20:51:13.059');
+    expect(end).toHaveValue('2026-12-27T21:21:13.059');
+    const apply = screen.getByRole('button', { name: 'alertInvestigation.range.apply' });
+    fireEvent.change(start, { target: { value: '2026-12-27T21:07:00' } });
+    fireEvent.click(apply);
+    expect(onWindowChange).not.toHaveBeenCalled();
+    expect(screen.getByRole('alert')).toHaveTextContent('alertInvestigation.range.invalid');
+    fireEvent.change(start, { target: { value: '2026-12-27T20:00:00.321' } });
+    fireEvent.click(apply);
+    expect(onWindowChange).toHaveBeenCalledWith({ from: Date.UTC(2026, 11, 27, 12, 0, 0, 321), to: route.window.to });
   });
 
   it('marks a failed refresh without reusing a historical observation as the latest one', () => {

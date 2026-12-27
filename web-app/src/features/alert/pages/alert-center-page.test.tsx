@@ -231,7 +231,7 @@ describe('AlertCenterPage', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent('alert.investigateHint');
     const target = new URL(direct.getAttribute('href')!, window.location.href);
     expect(target.pathname).toBe('/alerts/11/investigate');
-    expect(target.searchParams.get('start')).toBe('1784249160000');
+    expect(target.searchParams.get('start')).toBe('1784246460000');
     expect(target.searchParams.get('end')).toBe('1784250960000');
     expect(target.searchParams.get('returnTo')).toBe('/alerts?status=firing');
     expect(target.searchParams.get('timeZone')).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
@@ -276,8 +276,8 @@ describe('AlertCenterPage', () => {
     expect(links).toHaveLength(2);
     expect(links[0]).toHaveAccessibleName('alert.investigate: Latency #11');
     expect(links[1]).toHaveAccessibleName('alert.investigate: Latency #12');
-    expect(links[0]).toHaveAttribute('href', expect.stringContaining('/alerts/11/investigate?start=1784249160000'));
-    expect(links[1]).toHaveAttribute('href', expect.stringContaining('/alerts/12/investigate?start=1784249100000'));
+    expect(links[0]).toHaveAttribute('href', expect.stringContaining('/alerts/11/investigate?start=1784246460000'));
+    expect(links[1]).toHaveAttribute('href', expect.stringContaining('/alerts/12/investigate?start=1784246400000'));
     expect(links[0]!.closest('[role="button"]')).toBeNull();
     expect(screen.queryByText('alert.details.triggerTimes')).not.toBeInTheDocument();
     fireEvent.click(screen.getByText('checkout-2'));
@@ -331,7 +331,7 @@ describe('AlertCenterPage', () => {
     expect(screen.getAllByRole('link', { name: /alert.investigate/ })).toHaveLength(1);
     expect(investigate).toBeVisible();
     expect(investigate).toHaveAttribute('href', expect.stringContaining('/alerts/11/investigate?'));
-    expect(investigate).toHaveAttribute('href', expect.stringContaining('start=1784249160000'));
+    expect(investigate).toHaveAttribute('href', expect.stringContaining('start=1784246460000'));
     expect(investigate).toHaveAttribute('href', expect.stringContaining('end=1784250960000'));
     expect(investigate).toHaveAttribute('href', expect.stringContaining('timeZone='));
     expect(investigate).toHaveAttribute('href', expect.stringContaining('returnTo=%2Falerts%3Fstatus%3Dfiring'));
@@ -391,7 +391,7 @@ describe('AlertCenterPage', () => {
       expect(diagnostics).toContainElement(link);
       expect(link).toHaveAttribute(
         'href',
-        `/explore?signal=${signal}&timeRange=last-30m${signal === 'logs' ? '&searchSyntax=structured-v1' : ''}&start=1784249160123&end=1784250960123` +
+        `/explore?signal=${signal}&timeRange=last-30m${signal === 'logs' ? '&searchSyntax=structured-v1' : ''}&start=1784246460123&end=1784250960123` +
           '&serviceName=checkout-api&serviceNamespace=commerce&environment=prod'
       );
     }

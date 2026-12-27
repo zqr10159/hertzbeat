@@ -5949,7 +5949,16 @@
   "alertInvestigation": {
     "title": "告警调查",
     "unnamedAlert": "未命名告警",
-    "exactWindow": "触发窗口（固定）",
+    "exactWindow": "调查时间范围",
+    "range": {
+      "before": "触发前",
+      "after": "至触发后 15 分钟",
+      "start": "开始时间",
+      "end": "结束时间",
+      "now": "截至现在",
+      "apply": "应用",
+      "invalid": "范围须包含触发时间，且不超过 24 小时。"
+    },
     "current": {
       "title": "当前告警状态",
       "duration": "已持续",
@@ -6112,6 +6121,14 @@
       "title": "发布与变更",
       "selection": "发布详情",
       "timeline": "变更时间线",
+      "count": "{{total}} 次变更",
+      "includeDeployment": "纳入时间线",
+      "openDeployment": "查看此发布",
+      "openPeriod": "查看发布时段",
+      "beforeWindow": "该发布早于当前范围",
+      "noChanges": "此时间范围内无变更",
+      "dragZoom": "拖选放大，始终包含告警触发点",
+      "resetRange": "重置范围",
       "history": "发布记录",
       "time": "发布时间",
       "version": "版本",

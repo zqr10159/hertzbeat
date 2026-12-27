@@ -80,7 +80,7 @@ describe('ShellHeader logout', () => {
 
   it.each([
     ['/entities/7', true, 'Asia/Shanghai'],
-    ['/alerts/7/investigate', true, 'Asia/Seoul'],
+    ['/alerts/7/investigate', false, 'Asia/Seoul'],
     ['/entities/7', true, 'Invalid/Zone'],
     ['/observability/dashboards', false, 'Asia/Shanghai'],
     ['/observability/services', false, 'Asia/Shanghai']
@@ -136,9 +136,6 @@ describe('ShellHeader logout', () => {
         .find(part => part.type === 'timeZoneName')!.value;
       expect(await screen.findByTestId('shell-time-policy')).toHaveTextContent(zone);
       expect(screen.getByTestId('shell-time-policy')).toHaveTextContent(zoneLabel);
-      expect(screen.getByTestId('shell-time-policy').textContent.includes('Trigger window')).toBe(
-        route.startsWith('/alerts/')
-      );
       expect(screen.getByTestId('shell-time-policy')).not.toHaveTextContent(zone + ' · ' + zone);
       expect(screen.getByTestId('location')).toHaveTextContent(route + search);
     }

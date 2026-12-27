@@ -63,7 +63,6 @@
       "route_owned": "頁面時間",
       "none": "無共用時間",
       "unknown": "時間策略未知",
-      "alertWindow": "觸發時段",
       "globalLabel": "{{range}} · {{refresh}}",
       "off": "關閉",
       "remaining": "{{seconds}} 秒",

@@ -177,10 +177,6 @@
     min-width: 0;
   }
 
-  :global(body:has([data-alert-investigation='true']) [data-testid='shell-time-policy']) {
-    display: none;
-  }
-
   .anchorMarker {
     grid-template-columns: 1fr;
   }
