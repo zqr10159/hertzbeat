@@ -309,7 +309,9 @@ Choose **View error sample** to inspect the original error. Open the stack line 
 
 For a code link, confirm the repository and match one revision to logs for the selected release. Within the time window, the first filtered occurrence must match the first retained error used for the source lookup to the nanosecond. Check the original sample if the version, repository, path or commit does not match.
 
-If the first error predates the current window, the line and commit links remain available only when the server identifies the exact same successful deployment immediately preceding the window. Its source, event ID, version, repository and full SHA must match. The first error in the selected window must still belong to that deployment. Any intervening success, even a repeat of the same commit, invalidates the link. The error must follow the cutover millisecond. Choose **Review from deployment time** to include the deployment in a window of up to 24 hours and check the baseline. The end time, alert time and time zone stay fixed. Use browser Back to restore the short window.
+If the first error predates the current window, the line and commit links remain available only when the server identifies the exact same successful deployment immediately preceding the window. Its source, event ID, version, repository and full SHA must match. The first error in the selected window must still belong to that deployment. Any intervening success, even a repeat of the same commit, invalidates the link. The error must follow the cutover millisecond.
+
+Choose **Review from deployment time** to include the deployment in a window of up to 24 hours and check the baseline. The end time, alert time and time zone stay fixed. Use browser Back to restore the short window.
 
 Run `git --no-lazy-fetch --version` as the HertzBeat service user to check that its Git installation supports local-only history lookup.
 
