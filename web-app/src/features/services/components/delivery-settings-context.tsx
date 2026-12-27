@@ -19,7 +19,7 @@ import { Button } from 'antd';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatShortLocalTime } from '@/shared/time';
-import type { DeliveryIdentity } from '../model/delivery-settings';
+import { deliverySettingKey, type DeliveryIdentity } from '../model/delivery-settings';
 import styles from './delivery-settings.module.css';
 
 type ContextProps = DeliveryIdentity & {
@@ -43,9 +43,9 @@ export function DeliverySettingsContext(props: ContextProps) {
         <dd>{serviceNamespace || '—'}</dd>
         <dt>{t('services.environment')}</dt>
         <dd>{environment || '—'}</dd>
-        <dt>{t('services.deliverySettings.entityId')}</dt>
+        <dt>{t(deliverySettingKey('entityId'))}</dt>
         <dd>{entityId}</dd>
-        <dt>{t('services.deliverySettings.monitors')}</dt>
+        <dt>{t(deliverySettingKey('monitors'))}</dt>
         <dd>
           {monitors.length ? (
             <ul className={styles.monitors}>
@@ -56,25 +56,25 @@ export function DeliverySettingsContext(props: ContextProps) {
               ))}
             </ul>
           ) : (
-            t('services.deliverySettings.noMonitors')
+            t(deliverySettingKey('noMonitors'))
           )}
         </dd>
-        <dt>{t('services.deliverySettings.lastEvent')}</dt>
+        <dt>{t(deliverySettingKey('lastEvent'))}</dt>
         <dd>
           {lastEvent ? (
             <div className={styles.value}>
               <span>{formatShortLocalTime(lastEvent.time, { timeZone, date: true, year: true })}</span>
               <span>
                 <span>{lastEvent.source}</span> ·{' '}
-                {t('services.deliverySettings.status.' + lastEvent.status, { defaultValue: lastEvent.status })}
+                {t(deliverySettingKey('status.' + lastEvent.status), { defaultValue: lastEvent.status })}
               </span>
             </div>
           ) : (
-            t('services.deliverySettings.noEvent')
+            t(deliverySettingKey('noEvent'))
           )}
         </dd>
       </dl>
-      <p className={styles.hint}>{t('services.deliverySettings.scope')}</p>
+      <p className={styles.hint}>{t(deliverySettingKey('scope'))}</p>
     </section>
   );
 }
@@ -100,21 +100,21 @@ export function DeliveryEventExample({ example }: { example: string }) {
   return (
     <section className={styles.section}>
       <div className={styles.heading}>
-        <h3>{t('services.deliverySettings.example')}</h3>
+        <h3>{t(deliverySettingKey('example'))}</h3>
         <Button size="small" onClick={() => void copy()}>
-          {t('services.deliverySettings.copy')}
+          {t(deliverySettingKey('copy'))}
         </Button>
       </div>
-      <p className={styles.hint}>{t('services.deliverySettings.exampleHelp')}</p>
+      <p className={styles.hint}>{t(deliverySettingKey('exampleHelp'))}</p>
       <textarea
         className={styles.code}
         readOnly
         rows={9}
         ref={field}
-        aria-label={t('services.deliverySettings.example')}
+        aria-label={t(deliverySettingKey('example'))}
         value={example}
       />
-      {feedback && <span role="status">{t('services.deliverySettings.' + feedback)}</span>}
+      {feedback && <span role="status">{t(deliverySettingKey(feedback))}</span>}
     </section>
   );
 }

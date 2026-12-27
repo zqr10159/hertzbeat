@@ -19,6 +19,5 @@ export { useRuntimeStatusController } from './controller/use-runtime-status-cont
 export type {
   RuntimeStatusPresentation,
   RuntimeCollectorsStatus,
-  RuntimeStatusRequestFailure,
   RuntimeStatusViewModel
 } from './model/runtime-status-contract';

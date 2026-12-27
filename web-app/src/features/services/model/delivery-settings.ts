@@ -148,3 +148,7 @@ export function deliveryEventExample({ serviceName, serviceNamespace, environmen
     'bash script/ci/hertzbeat-delivery.sh send delivery.json'
   ].join('\n');
 }
+
+export function deliverySettingKey(key: string) {
+  return 'services.deliverySettings.' + key;
+}

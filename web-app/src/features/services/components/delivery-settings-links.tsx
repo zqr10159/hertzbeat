@@ -20,6 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { suggestedProvider } from '@/shared/service-catalog/delivery-url';
 import {
   deliveryLimit,
+  deliverySettingKey,
   providerLabels,
   type DeliveryEdit,
   type DeliveryReview,
@@ -42,26 +43,26 @@ export function DeliverySettingsLinks(props: LinksProps) {
       <Suggestions {...props} />
       <section className={styles.section}>
         <div className={styles.heading}>
-          <h3>{t('services.deliverySettings.repositories')}</h3>
+          <h3>{t(deliverySettingKey('repositories'))}</h3>
           <Button
             size="small"
             disabled={settings.locations.length >= deliveryLimit}
             onClick={() => start({ kind: 'repository', provider: 'git', repositoryUrl: '', paths: '' })}
           >
-            {t('services.deliverySettings.addRepository')}
+            {t(deliverySettingKey('addRepository'))}
           </Button>
         </div>
         <RepositoryList {...props} />
       </section>
       <section className={styles.section}>
         <div className={styles.heading}>
-          <h3>{t('services.deliverySettings.pipelines')}</h3>
+          <h3>{t(deliverySettingKey('pipelines'))}</h3>
           <Button
             size="small"
             disabled={settings.pipelines.length >= deliveryLimit}
             onClick={() => start({ kind: 'pipeline', id: '', url: '' })}
           >
-            {t('services.deliverySettings.addPipeline')}
+            {t(deliverySettingKey('addPipeline'))}
           </Button>
         </div>
         <PipelineList {...props} />
@@ -72,19 +73,15 @@ export function DeliverySettingsLinks(props: LinksProps) {
 
 function RepositoryList({ settings, start }: LinksProps) {
   const { t } = useTranslation();
-  if (!settings.locations.length) return <p className={styles.hint}>{t('services.deliverySettings.noRepositories')}</p>;
+  if (!settings.locations.length) return <p className={styles.hint}>{t(deliverySettingKey('noRepositories'))}</p>;
   return (
     <ul className={styles.list}>
       {settings.locations.map(row => (
         <li key={row.id}>
           <div className={styles.value}>
-            <strong>
-              {row.provider === 'git' ? t('services.deliverySettings.otherGit') : providerLabels[row.provider]}
-            </strong>
+            <strong>{row.provider === 'git' ? t(deliverySettingKey('otherGit')) : providerLabels[row.provider]}</strong>
             <span>{row.repositoryUrl}</span>
-            <span className={styles.hint}>
-              {row.paths.join(' · ') || t('services.deliverySettings.wholeRepository')}
-            </span>
+            <span className={styles.hint}>{row.paths.join(' · ') || t(deliverySettingKey('wholeRepository'))}</span>
           </div>
           <RowActions
             edit={() => start({ kind: 'repository', ...row, paths: row.paths.join('\n') })}
@@ -98,7 +95,7 @@ function RepositoryList({ settings, start }: LinksProps) {
 
 function PipelineList({ settings, start }: LinksProps) {
   const { t } = useTranslation();
-  if (!settings.pipelines.length) return <p className={styles.hint}>{t('services.deliverySettings.noPipelines')}</p>;
+  if (!settings.pipelines.length) return <p className={styles.hint}>{t(deliverySettingKey('noPipelines'))}</p>;
   return (
     <ul className={styles.list}>
       {settings.pipelines.map(row => (
@@ -125,7 +122,7 @@ function RowActions({ edit, remove }: { edit: () => void; remove: () => void }) 
         {t('common.edit')}
       </Button>
       <Button size="small" type="text" danger onClick={remove}>
-        {t('services.deliverySettings.remove')}
+        {t(deliverySettingKey('remove'))}
       </Button>
     </div>
   );
@@ -138,7 +135,7 @@ function Suggestions({ settings, start, selectedEvent }: LinksProps) {
   return (
     <section className={styles.section}>
       <h3>
-        {t('services.deliverySettings.suggestions')}
+        {t(deliverySettingKey('suggestions'))}
         {version && (
           <span>
             {' '}
@@ -146,7 +143,7 @@ function Suggestions({ settings, start, selectedEvent }: LinksProps) {
           </span>
         )}
       </h3>
-      <p className={styles.hint}>{t('services.deliverySettings.untrusted')}</p>
+      <p className={styles.hint}>{t(deliverySettingKey('untrusted'))}</p>
       <ul className={styles.list}>
         {suggestions.map(row => (
           <li key={JSON.stringify(row)}>
@@ -166,14 +163,14 @@ function Suggestions({ settings, start, selectedEvent }: LinksProps) {
                 })
               }
             >
-              {t('services.deliverySettings.review')}
+              {t(deliverySettingKey('review'))}
             </Button>
           </li>
         ))}
         {pipelines.map(({ id, observed, url, originalId }) => (
           <li key={id}>
             <div className={styles.value}>
-              <span className={styles.hint}>{t('services.deliverySettings.pipelineId')}</span>
+              <span className={styles.hint}>{t(deliverySettingKey('pipelineId'))}</span>
               <span>{id}</span>
               {observed && <span className={styles.hint}>{observed}</span>}
             </div>
@@ -182,7 +179,7 @@ function Suggestions({ settings, start, selectedEvent }: LinksProps) {
               disabled={!originalId && settings.pipelines.length >= deliveryLimit}
               onClick={() => start({ kind: 'pipeline', id, url, ...(originalId && { originalId }) })}
             >
-              {t('services.deliverySettings.reviewPipeline')}
+              {t(deliverySettingKey('reviewPipeline'))}
             </Button>
           </li>
         ))}

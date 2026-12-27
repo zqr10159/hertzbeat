@@ -21,6 +21,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { IssueSourceLinks } from '@/features/services';
 import { useEvidenceCopy } from './explore-evidence-copy';
+import { suspectKey } from '../model/log-error-issues';
 import styles from './log-issue-suspect.module.css';
 
 type Props = {
@@ -33,7 +34,7 @@ export function LogIssueSuspectDisclosure({ children, open, onToggle }: Props) {
   const { t } = useTranslation();
   return (
     <details className={styles.suspect} open={open} onToggle={event => onToggle(event.currentTarget.open)}>
-      <summary>{t('explore.logIssues.suspect.title')}</summary>
+      <summary>{t(suspectKey('title'))}</summary>
       {open && children}
     </details>
   );
@@ -102,12 +103,12 @@ type ReleaseCommitProps = {
 export function ReleaseCommits({ range, candidate, deployment }: ReleaseCommitProps) {
   const { t } = useTranslation();
   const { commits, truncated } = range;
-  const count = t(truncated ? 'explore.logIssues.suspect.releaseTruncated' : 'explore.logIssues.suspect.releaseCount', {
+  const count = t(suspectKey(truncated ? 'releaseTruncated' : 'releaseCount'), {
     count: commits.length
   });
   const same = candidate === deployment;
   const width = !same && candidate.slice(0, 12) === deployment.slice(0, 12) ? deployment.length : 12;
-  const roles = t(same ? 'explore.logIssues.suspect.sameCommit' : 'explore.logIssues.suspect.distinctCommits', {
+  const roles = t(suspectKey(same ? 'sameCommit' : 'distinctCommits'), {
     candidate: candidate.slice(0, width),
     deployment: deployment.slice(0, width)
   });
@@ -124,13 +125,9 @@ export function ReleaseCommits({ range, candidate, deployment }: ReleaseCommitPr
       <ol>
         {commits.map(({ sha, href }) => (
           <li key={sha}>
-            {sha === candidate && <span>{t('explore.logIssues.suspect.lineCommit')}</span>}
-            {sha === deployment && <span>{t('explore.logIssues.suspect.deployedCommit')}</span>}
-            <CommitSha
-              sha={sha}
-              href={href}
-              label={t('explore.logIssues.suspect.copyNearby', { sha: sha.slice(0, 12) })}
-            />
+            {sha === candidate && <span>{t(suspectKey('lineCommit'))}</span>}
+            {sha === deployment && <span>{t(suspectKey('deployedCommit'))}</span>}
+            <CommitSha sha={sha} href={href} label={t(suspectKey('copyNearby'), { sha: sha.slice(0, 12) })} />
           </li>
         ))}
       </ol>
@@ -143,9 +140,9 @@ export function NearbyCommits({ commits }: { commits: readonly string[] }) {
   if (!commits.length) return null;
   return (
     <details className={styles.nearby}>
-      <summary>{t('explore.logIssues.suspect.nearby')}</summary>
+      <summary>{t(suspectKey('nearby'))}</summary>
       {commits.map(sha => (
-        <CommitSha key={sha} sha={sha} label={t('explore.logIssues.suspect.copyNearby', { sha: sha.slice(0, 12) })} />
+        <CommitSha key={sha} sha={sha} label={t(suspectKey('copyNearby'), { sha: sha.slice(0, 12) })} />
       ))}
     </details>
   );
@@ -168,10 +165,10 @@ export function AttributionNotice({
       <strong role="status">{message}</strong>
       {unconfigured && (
         <p>
-          {t('explore.logIssues.suspect.configure')} <code>hertzbeat.logs.suspect-commits.repositories</code>
+          {t(suspectKey('configure'))} <code>hertzbeat.logs.suspect-commits.repositories</code>
         </p>
       )}
-      <p>{t('explore.logIssues.suspect.fallback')}</p>
+      <p>{t(suspectKey('fallback'))}</p>
       {children}
       {retry && (
         <Button size="small" onClick={retry}>

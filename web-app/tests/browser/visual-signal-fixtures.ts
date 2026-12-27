@@ -189,6 +189,7 @@ function alertServiceContext(path: string, params: URLSearchParams, start: numbe
     events: [],
     previous: null,
     versions: [],
+    requestGroups: [],
     telemetry: 'ready',
     deployments: [],
     truncated: false,

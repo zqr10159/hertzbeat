@@ -18,7 +18,12 @@
 import { Alert, Button, Input, Radio } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { deliveryUrlLength, repositoryProviders } from '@/shared/service-catalog/delivery-url';
-import { providerLabels, type DeliveryEdit, type DeliverySettings } from '../model/delivery-settings';
+import {
+  deliverySettingKey,
+  providerLabels,
+  type DeliveryEdit,
+  type DeliverySettings
+} from '../model/delivery-settings';
 import styles from './delivery-settings.module.css';
 
 type EditorProps = {
@@ -54,13 +59,13 @@ export function DeliverySettingsEditor(props: EditorProps) {
     >
       <EditorFields {...props} />
       {stale ? (
-        <Alert type="warning" showIcon message={t('services.deliverySettings.stale')} />
+        <Alert type="warning" showIcon message={t(deliverySettingKey('stale'))} />
       ) : (
-        problem && <Alert type="error" showIcon message={t('services.deliverySettings.' + problem)} />
+        problem && <Alert type="error" showIcon message={t(deliverySettingKey(problem))} />
       )}
       <div className={styles.actions}>
         {stale ? (
-          <Button onClick={reload}>{t('services.deliverySettings.reload')}</Button>
+          <Button onClick={reload}>{t(deliverySettingKey('reload'))}</Button>
         ) : (
           <>
             <Button disabled={busy} onClick={cancel}>
@@ -83,11 +88,9 @@ function EditorFields({ settings, edit, busy, stale, change }: EditorProps) {
   if (edit.kind === 'pipeline') {
     return (
       <>
-        <h3>
-          {t(edit.originalId ? 'services.deliverySettings.editPipeline' : 'services.deliverySettings.addPipeline')}
-        </h3>
+        <h3>{t(deliverySettingKey(edit.originalId ? 'editPipeline' : 'addPipeline'))}</h3>
         <label className={styles.field}>
-          <span>{t('services.deliverySettings.pipelineId')}</span>
+          <span>{t(deliverySettingKey('pipelineId'))}</span>
           <Input
             value={edit.id}
             disabled={disabled}
@@ -96,7 +99,7 @@ function EditorFields({ settings, edit, busy, stale, change }: EditorProps) {
           />
         </label>
         <label className={styles.field}>
-          <span>{t('services.deliverySettings.baseUrl')}</span>
+          <span>{t(deliverySettingKey('baseUrl'))}</span>
           <Input
             value={edit.url}
             disabled={disabled}
@@ -106,18 +109,16 @@ function EditorFields({ settings, edit, busy, stale, change }: EditorProps) {
             onChange={event => change({ ...edit, url: event.target.value })}
           />
         </label>
-        <p className={styles.hint}>{t('services.deliverySettings.pipelineHelp')}</p>
+        <p className={styles.hint}>{t(deliverySettingKey('pipelineHelp'))}</p>
       </>
     );
   }
   const repository = edit.kind === 'removeLocation';
   return (
     <>
-      <h3>
-        {t(repository ? 'services.deliverySettings.removeRepository' : 'services.deliverySettings.removePipeline')}
-      </h3>
+      <h3>{t(deliverySettingKey(repository ? 'removeRepository' : 'removePipeline'))}</h3>
       <strong>{repository ? settings.locations.find(row => row.id === edit.id)?.repositoryUrl : edit.id}</strong>
-      <p className={styles.hint}>{t('services.deliverySettings.removeHelp')}</p>
+      <p className={styles.hint}>{t(deliverySettingKey('removeHelp'))}</p>
     </>
   );
 }
@@ -134,17 +135,17 @@ function RepositoryFields({
   const { t } = useTranslation();
   return (
     <>
-      <h3>{t(edit.id ? 'services.deliverySettings.editRepository' : 'services.deliverySettings.addRepository')}</h3>
-      <Radio.Group aria-label={t('services.deliverySettings.provider')} value={edit.provider} disabled={disabled}>
+      <h3>{t(deliverySettingKey(edit.id ? 'editRepository' : 'addRepository'))}</h3>
+      <Radio.Group aria-label={t(deliverySettingKey('provider'))} value={edit.provider} disabled={disabled}>
         {repositoryProviders.map(provider => (
           <Radio key={provider} value={provider} onChange={() => change({ ...edit, provider })}>
-            {provider === 'git' ? t('services.deliverySettings.otherGit') : providerLabels[provider]}
+            {provider === 'git' ? t(deliverySettingKey('otherGit')) : providerLabels[provider]}
           </Radio>
         ))}
       </Radio.Group>
-      {edit.provider === 'git' && <p className={styles.hint}>{t('services.deliverySettings.otherGitHelp')}</p>}
+      {edit.provider === 'git' && <p className={styles.hint}>{t(deliverySettingKey('otherGitHelp'))}</p>}
       <label className={styles.field}>
-        <span>{t('services.deliverySettings.repositoryUrl')}</span>
+        <span>{t(deliverySettingKey('repositoryUrl'))}</span>
         <Input
           value={edit.repositoryUrl}
           disabled={disabled}
@@ -155,7 +156,7 @@ function RepositoryFields({
         />
       </label>
       <label className={styles.field}>
-        <span>{t('services.deliverySettings.paths')}</span>
+        <span>{t(deliverySettingKey('paths'))}</span>
         <Input.TextArea
           disabled={disabled}
           value={edit.paths}
@@ -164,7 +165,7 @@ function RepositoryFields({
           onChange={event => change({ ...edit, paths: event.target.value })}
         />
       </label>
-      <p className={styles.hint}>{t('services.deliverySettings.pathsHelp')}</p>
+      <p className={styles.hint}>{t(deliverySettingKey('pathsHelp'))}</p>
     </>
   );
 }

@@ -23,7 +23,7 @@ import { LineComparison, SourceDetails } from '../components/log-issue-source';
 import { AttributionNotice, CodeLink, NearbyCommits, ReleaseCommits } from '../components/log-issue-suspect';
 import type { useLogIssueSuspect, MatchedCommit } from '../controller/use-log-issue-suspect';
 import type { LogExploreQuery } from '../model/explore-query';
-import type { IssueSample } from '../model/log-error-issues';
+import { suspectKey, type IssueSample } from '../model/log-error-issues';
 import styles from '../components/log-issue-suspect.module.css';
 
 export function LogIssueSuspect({
@@ -50,7 +50,7 @@ export function LogIssueSuspect({
   const sample = samples?.find(isAvailableSample);
   return (
     <AttributionNotice
-      message={t('explore.logIssues.suspect.' + state)}
+      message={t(suspectKey(state))}
       unconfigured={state === 'unconfigured'}
       retry={['failed', 'unavailable'].includes(state) ? () => void read.refetch() : undefined}
     >
@@ -59,7 +59,7 @@ export function LogIssueSuspect({
           query={query}
           uid={sample.uid}
           nanos={sample.nanos}
-          label={t('explore.logIssues.suspect.windowSample', { release: sample.release })}
+          label={t(suspectKey('windowSample'), { release: sample.release })}
         />
       )}
     </AttributionNotice>
@@ -86,12 +86,12 @@ function CommitEvidence({
   const range = attribution?.range;
   return (
     <>
-      {!links && <p className={styles.hint}>{t('explore.logIssues.suspect.scope')}</p>}
+      {!links && <p className={styles.hint}>{t(suspectKey('scope'))}</p>}
       {attribution && <LineComparison current={evidence} attribution={attribution} />}
       {range && <ReleaseCommits range={range} candidate={evidence.commit} deployment={evidence.revision} />}
       <dl className={styles.evidence}>
         <SourceDetails evidence={evidence} links={links} timeZone={query.timeZone} />
-        <dt>{t('explore.logIssues.suspect.occurrence')}</dt>
+        <dt>{t(suspectKey('occurrence'))}</dt>
         <dd className={styles.sample}>
           <time dateTime={new Date(first).toISOString()}>
             {formatShortLocalTime(first, { ...options, milliseconds: true })}
@@ -100,11 +100,11 @@ function CommitEvidence({
             query={query}
             uid={evidence.uid}
             nanos={evidence.firstNs}
-            label={t('explore.logIssues.suspect.viewSample')}
+            label={t(suspectKey('viewSample'))}
           />
         </dd>
       </dl>
-      {!attribution && <p className={styles.hint}>{t('explore.logIssues.suspect.candidateHint')}</p>}
+      {!attribution && <p className={styles.hint}>{t(suspectKey('candidateHint'))}</p>}
       {comparison && (
         <CodeLink href={comparison.href}>
           {t('serviceMap.context.viewGitDiff')} · <bdi>{comparison.baseline}</bdi> → <bdi>{evidence.release}</bdi>

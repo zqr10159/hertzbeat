@@ -19,6 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { formatShortLocalTime } from '@/shared/time';
 import type { IssueSourceLinks, IssueSourceResolver } from '@/features/services';
 import { CodeLink, CommitSha, EvidenceCopy } from './log-issue-suspect';
+import { suspectKey } from '../model/log-error-issues';
 import styles from './log-issue-suspect.module.css';
 
 type LineEvidence = Parameters<IssueSourceResolver>[0] & { authored: string };
@@ -33,13 +34,13 @@ export function LineComparison({
   const { t } = useTranslation();
   return (
     <div className={styles.verdict}>
-      <strong>{t('explore.logIssues.suspect.' + attribution.state)}</strong>
+      <strong>{t(suspectKey(attribution.state))}</strong>
       <span>
         <bdi>{attribution.baselineVersion}</bdi> → <bdi>{current.release}</bdi>
       </span>
-      <p>{t('explore.logIssues.suspect.verify')}</p>
+      <p>{t(suspectKey('verify'))}</p>
       <EvidenceCopy
-        label={t('explore.logIssues.suspect.copyDiff')}
+        label={t(suspectKey('copyDiff'))}
         text={'git diff ' + attribution.baselineRevision + ' ' + current.revision}
         showLabel
       />
@@ -69,7 +70,7 @@ export function SourceDetails({
           </dd>
         </>
       )}
-      <dt>{t('explore.logIssues.suspect.location')}</dt>
+      <dt>{t(suspectKey('location'))}</dt>
       <dd className={styles.sha}>
         <CodeLink href={links?.line} label={`${evidence.path}:${evidence.line}`}>
           <code dir="ltr" className={styles.location}>
@@ -79,28 +80,24 @@ export function SourceDetails({
             </strong>
           </code>
         </CodeLink>
-        <EvidenceCopy text={evidence.path + ':' + evidence.line} label={t('explore.logIssues.suspect.copyLocation')} />
+        <EvidenceCopy text={evidence.path + ':' + evidence.line} label={t(suspectKey('copyLocation'))} />
       </dd>
-      <dt>{t('explore.logIssues.suspect.lineOwner')}</dt>
+      <dt>{t(suspectKey('lineOwner'))}</dt>
       <dd>
-        <CommitSha href={links?.candidate} sha={evidence.commit} label={t('explore.logIssues.suspect.copyCandidate')} />
+        <CommitSha href={links?.candidate} sha={evidence.commit} label={t(suspectKey('copyCandidate'))} />
         <time dateTime={evidence.authored}>{formatShortLocalTime(Date.parse(evidence.authored), options)}</time>
       </dd>
       {!links?.attribution && (
         <>
-          <dt>{t('explore.logIssues.suspect.release')}</dt>
+          <dt>{t(suspectKey('release'))}</dt>
           <dd>
             <bdi>{evidence.release}</bdi>
           </dd>
         </>
       )}
-      <dt>{t('explore.logIssues.suspect.deployment')}</dt>
+      <dt>{t(suspectKey('deployment'))}</dt>
       <dd>
-        <CommitSha
-          href={links?.deployment}
-          sha={evidence.revision}
-          label={t('explore.logIssues.suspect.copyDeployment')}
-        />
+        <CommitSha href={links?.deployment} sha={evidence.revision} label={t(suspectKey('copyDeployment'))} />
       </dd>
     </>
   );

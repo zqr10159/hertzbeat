@@ -21,7 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { DeliveryEventExample, DeliverySettingsContext } from '../components/delivery-settings-context';
 import { DeliverySettingsEditor } from '../components/delivery-settings-editor';
 import { DeliverySettingsLinks } from '../components/delivery-settings-links';
-import type { DeliveryReview } from '../model/delivery-settings';
+import { deliverySettingKey, type DeliveryReview } from '../model/delivery-settings';
 import { useDeliverySettingsDrawer } from '../controller/use-delivery-settings';
 import styles from '../components/delivery-settings.module.css';
 
@@ -54,7 +54,7 @@ function ScopedSettings(props: SettingsProps) {
   return (
     <>
       <Button ref={trigger} onClick={() => setOpen(true)}>
-        {t('services.deliverySettings.action')}
+        {t(deliverySettingKey('action'))}
       </Button>
       {open && <SettingsDrawer {...props} close={close} />}
     </>
@@ -68,7 +68,7 @@ function SettingsDrawer({ close, ...scope }: SettingsProps & { close: () => void
     <Drawer
       open
       width="min(560px, 100vw)"
-      title={t('services.deliverySettings.action')}
+      title={t(deliverySettingKey('action'))}
       onClose={close}
       closable={!state.busy}
       keyboard={!state.editor}
@@ -117,7 +117,7 @@ function SettingsBody({
     );
   }
   if (!read.data || (read.isFetching && !state.busy)) {
-    return <p role="status">{t('services.deliverySettings.loading')}</p>;
+    return <p role="status">{t(deliverySettingKey('loading'))}</p>;
   }
   return (
     <>
@@ -127,7 +127,7 @@ function SettingsBody({
           type="success"
           message={
             <span ref={focusSaved} tabIndex={-1}>
-              {t('services.deliverySettings.saved')}
+              {t(deliverySettingKey('saved'))}
             </span>
           }
         />

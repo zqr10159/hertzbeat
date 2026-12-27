@@ -125,3 +125,7 @@ export function issueTitle(issue: LogIssue) {
 export function formatIssueTime(nanos: string, timeZone: string | undefined) {
   return formatShortLocalTime(Number(BigInt(nanos) / 1_000_000n), { date: true, milliseconds: true, timeZone });
 }
+
+export function suspectKey(key: string) {
+  return 'explore.logIssues.suspect.' + key;
+}
