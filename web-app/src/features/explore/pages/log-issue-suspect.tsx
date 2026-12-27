@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { Button } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { formatShortLocalTime } from '@/shared/time';
 import { LogIssueSampleLink } from './log-issue-sample-link';
@@ -87,6 +88,16 @@ function CommitEvidence({
   return (
     <>
       {!links && <p className={styles.hint}>{t(suspectKey('scope'))}</p>}
+      {links?.beforeWindow && (
+        <p className={styles.hint}>
+          {t(suspectKey('beforeWindow'))}{' '}
+          {links.beforeWindow.expand && (
+            <Button type="link" size="small" onClick={links.beforeWindow.expand}>
+              {t(suspectKey('expandRelease'))}
+            </Button>
+          )}
+        </p>
+      )}
       {attribution && <LineComparison current={evidence} attribution={attribution} />}
       {range && <ReleaseCommits range={range} candidate={evidence.commit} deployment={evidence.revision} />}
       <dl className={styles.evidence}>

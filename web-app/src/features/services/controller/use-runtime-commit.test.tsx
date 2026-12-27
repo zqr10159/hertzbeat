@@ -31,7 +31,7 @@ vi.mock('@/core/http/api-message', async original => ({
 const scope = { serviceName: 'checkout', serviceNamespace: 'orders', environment: 'prod' };
 const repo = 'https://git.example.org/acme/checkout';
 const revision = { repositoryUrl: repo, commitSha: 'a'.repeat(40), signals: ['traces'] };
-const selected = { ...scope, ...revision, version: '2.4', start: 200, end: 800 };
+const selected = { ...scope, ...revision, version: '2.4', start: 200, end: 800, sampleTime: 320 };
 const settings = {
   revision: 'c'.repeat(64),
   locations: [{ id: 'one', provider: 'gitlab', repositoryUrl: repo, paths: [] }],
@@ -86,6 +86,48 @@ it('confirms the exact span resource against the observed service and its approv
   rerender({ ...selected, environment: 'staging' });
   expect(result.current).toEqual({ state: 'loading' });
   await waitFor(() => expect(result.current).toEqual({ state: 'unavailable' }));
+});
+const pipeline = { id: 'ship', url: 'https://build.example.org/job/checkout' };
+const run = {
+  ...scope,
+  ...revision,
+  version: selected.version,
+  eventId: '41',
+  source: 'cd',
+  time: 260,
+  status: 'SUCCESS',
+  rollback: false,
+  pipelineId: pipeline.id,
+  runUrl: pipeline.url + '/41'
+};
+it('identifies the active build at the selected span time and drops it if the span no longer matches', async () => {
+  const later = { ...run, eventId: '42', time: 420, runUrl: pipeline.url + '/42', rollback: true };
+  read
+    .mockResolvedValueOnce({ ...evidence, events: [later, run] })
+    .mockResolvedValueOnce({ ...settings, pipelines: [pipeline] });
+  const { result, rerender } = renderHook(s => useRuntimeCommit(s), { wrapper, initialProps: selected });
+  await waitFor(() => expect(result.current.run).toEqual({ label: 'ship #41', url: run.runUrl }));
+  rerender({ ...selected, sampleTime: later.time });
+  expect(result.current.run).toBeUndefined();
+  rerender({ ...selected, sampleTime: 490 });
+  expect(result.current.run).toEqual({ label: 'ship #42', url: later.runUrl });
+  rerender({ ...selected, sampleTime: 251 });
+  expect(result.current.run).toBeUndefined();
+  expect(read).toHaveBeenCalledTimes(2);
+});
+it.each([
+  { events: [run], truncated: true },
+  { events: [run], telemetry: 'unavailable' },
+  { events: [run, { ...run, eventId: 'concurrent' }] },
+  { events: [run, { ...run, time: 310, eventId: 'rollback', rollback: true, commitSha: 'b'.repeat(40) }] },
+  { events: [{ ...run, version: 'reused' }] },
+  { events: [{ ...run, repositoryUrl: repo + '-fork' }] },
+  { events: [{ ...run, runUrl: pipeline.url + '-other/41' }] }
+])('keeps the verified commit without guessing a build for uncertain traffic (%#)', async state => {
+  read.mockResolvedValueOnce({ ...evidence, ...state }).mockResolvedValueOnce({ ...settings, pipelines: [pipeline] });
+  const { result } = renderHook(() => useRuntimeCommit(selected), { wrapper });
+  await waitFor(() => expect(result.current.state).toBe('verified'));
+  expect(result.current.run).toBeUndefined();
 });
 it('never trusts a deployment, a log-only SHA or another service in place of a trace resource', async () => {
   read.mockResolvedValueOnce({

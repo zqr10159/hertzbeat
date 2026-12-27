@@ -102,6 +102,7 @@ function ResolvedRelease({
   const findings = insights.kind === 'ready' ? insights.data.findings : [];
   const finding = versionFindings(findings, selected)[0];
   const other = finding?.kind === 'ERROR_RATE' ? undefined : windowFailure(findings, selected);
+  const loading = insights.kind === 'loading' || settings.isFetching;
   return (
     <AlertReleaseSummary
       {...{ query, selected, source, metrics, origin }}
@@ -112,8 +113,8 @@ function ResolvedRelease({
       other={other}
       traffic={traffic}
       inspect={inspectionTarget({ query, origin, errorVersion }, selected, source, finding)}
-      failedTrace={failedTraceTarget(query, other ?? finding, origin, traffic?.sample)}
-      loading={insights.kind === 'loading' || settings.isFetching}
+      failedTrace={failedTraceTarget(query, other ?? finding, origin, loading ? undefined : traffic?.sample)}
+      loading={loading}
     />
   );
 }

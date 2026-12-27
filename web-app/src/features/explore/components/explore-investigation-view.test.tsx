@@ -200,9 +200,11 @@ describe('focused Explore investigation presentation', () => {
       version: '3.1',
       repositoryUrl: repository,
       commitSha: sha,
+      sampleTime: 1_750_000_000_000,
       ...ready.snapshot.window
     });
-    const verified = { state: 'verified' as const, repository, commit };
+    const run = { url: 'https://ci.example.org/builds/17', label: 'build #17' };
+    const verified = { state: 'verified' as const, repository, commit, run };
     const { rerender } = renderTrace(ready, { runtimeCommit: { ...verified, state: 'loading' } });
     const summary = within(screen.getByRole('group', { name: 'Span runtime' }));
     expect(summary.getByText('Checking commit…')).toBeVisible();
@@ -213,6 +215,9 @@ describe('focused Explore investigation presentation', () => {
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     expect(link.tabIndex).toBe(0);
+    const build = summary.getByRole('link', { name: run.label });
+    expect(build).toHaveAttribute('href', run.url);
+    expect(build).toHaveAttribute('rel', 'noopener noreferrer');
     const copy = summary.getByRole('button', { name: 'Copy full SHA' });
     const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
     const writeText = vi.fn().mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('Denied'));
@@ -234,6 +239,7 @@ describe('focused Explore investigation presentation', () => {
     rerender(traceView(ready, { runtimeCommit: verified, evidenceCurrent: false }));
     expect(screen.queryByRole('group', { name: 'Span runtime' })).toBeNull();
     expect(link).not.toBeInTheDocument();
+    expect(build).not.toBeInTheDocument();
     expect(copy).not.toBeInTheDocument();
     ready.snapshot.selectedSpanId = root.spanId;
     expect(traceCommitScope(ready)).toBeUndefined();

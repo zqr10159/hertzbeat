@@ -19,6 +19,7 @@ import type { ServicesQuery } from '@/shared/navigation/services-path';
 import {
   matchesRevision,
   sameDeployment,
+  sameSourceVersion,
   selectRelease,
   serviceTraffic,
   type ChangeContext,
@@ -50,11 +51,9 @@ function uniqueSuccess(rows: Release[], row: Release | undefined, identity: Chan
 
 function sameArtifact(base: DeploymentEvent, restored: DeploymentEvent) {
   return (
-    base.version === restored.version &&
     !!base.repositoryUrl &&
-    base.repositoryUrl === restored.repositoryUrl &&
     !!base.commitSha &&
-    base.commitSha === restored.commitSha &&
+    sameSourceVersion(base, restored) &&
     !!base.artifact &&
     /^sha256:[0-9a-f]{64}$/u.test(base.artifact) &&
     base.artifact === restored.artifact
@@ -166,8 +165,6 @@ function requestRole(phase: Phase, data: ChangeContext, group: RequestGroup): Gr
     )
   )
     return 'unknown';
-  const matches = (event?: DeploymentEvent) =>
-    event?.version === version && event.repositoryUrl === repositoryUrl && event.commitSha === commitSha;
-  if (matches(phase.row.event)) return 'target';
-  return matches(phase.prior) ? 'previous' : 'other';
+  if (sameSourceVersion(phase.row.event, group)) return 'target';
+  return phase.prior && sameSourceVersion(phase.prior, group) ? 'previous' : 'other';
 }

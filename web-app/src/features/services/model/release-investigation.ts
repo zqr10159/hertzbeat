@@ -105,25 +105,29 @@ function priorVersion(rows: Release[], selected: Release | undefined) {
   return prior.version ?? undefined;
 }
 
+function matchesOccurrence(event: DeploymentEvent, evidence: IssueOccurrence) {
+  const pair = evidence.comparison;
+  return (
+    !!pair &&
+    !event.rollback &&
+    matchesRevision(event, {
+      source: pair.source,
+      eventId: pair.eventId,
+      repositoryUrl: pair.repositoryUrl,
+      version: evidence.release,
+      commitSha: evidence.revision
+    })
+  );
+}
+
 function confirmedLine(evidence: IssueOccurrence, rows: Release[], selected: Release, first: number) {
   const pair = evidence.comparison;
   if (!pair) return;
   const current = selectRelease(rows, first);
-  if (current?.key !== selected.key || !current.event || current.event.rollback) return;
+  if (current?.key !== selected.key || !current.event || !matchesOccurrence(current.event, evidence)) return;
   const before = selectRelease(rows, current.time - 1)?.event;
   if (!before || before.rollback) return;
-  const { source, eventId, repositoryUrl, baselineSource, baselineEventId, baselineRevision, baselineVersion, state } =
-    pair;
-  if (
-    !matchesRevision(current.event, {
-      source,
-      eventId,
-      repositoryUrl,
-      version: evidence.release,
-      commitSha: evidence.revision
-    })
-  )
-    return;
+  const { repositoryUrl, baselineSource, baselineEventId, baselineRevision, baselineVersion, state } = pair;
   if (
     baselineRevision === evidence.revision ||
     !matchesRevision(before, {
@@ -149,7 +153,11 @@ function observedCode(data: ChangeContext, rows: Release[], version: string) {
 function occurrenceTime(selected: Release, data: ChangeContext, evidence: IssueOccurrence) {
   if (selected.status !== 'SUCCESS' || selected.version !== evidence.release) return;
   const first = Number(BigInt(evidence.firstNs) / 1_000_000n);
-  if (first >= Math.max(selected.time, data.start) && first <= data.end) return first;
+  if (first < selected.time || first > data.end) return;
+  if (first >= data.start) return first;
+  // For an older first occurrence, a reused SHA alone cannot identify the deployment.
+  if (first > selected.time && selected.previous && selected.event && matchesOccurrence(selected.event, evidence))
+    return first;
 }
 
 function issueRepository(data: ChangeContext, rows: Release[], evidence: IssueOccurrence) {
@@ -164,7 +172,8 @@ export function compareReleases(
   data: ChangeContext,
   rows: Release[],
   selected: Release | undefined,
-  settings: DeliverySettings | undefined
+  settings: DeliverySettings | undefined,
+  expand?: () => void
 ) {
   function revisionFor(version: string) {
     const code = observedCode(data, rows, version);
@@ -182,6 +191,11 @@ export function compareReleases(
     if (first === undefined) return;
     const repository = issueRepository(data, rows, evidence);
     if (!repository) return;
+    if (first < data.start) {
+      // An immutable line is safe here. The baseline must be read separately before comparing releases.
+      const links = sourceLinks(evidence, repository, settings);
+      return links && { ...links, beforeWindow: { expand } };
+    }
     const attribution = confirmedLine(evidence, rows, selected, first);
     const links = sourceLinks(evidence, repository, settings, attribution);
     // The last edit can predate both releases. Compare the deployed trees, never the line owner.

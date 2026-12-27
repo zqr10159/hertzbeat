@@ -21,7 +21,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatShortLocalTime } from '@/shared/time';
 import { selectionMessage } from '../model/release-investigation';
-import type { ChangeContext, Release } from '../model/service-changes';
+import { changeKey, type ChangeContext, type Release } from '../model/service-changes';
 import styles from './change-summary.module.css';
 
 type Props = {
@@ -47,8 +47,8 @@ export function ReleaseStatus({ row }: { row: Release }) {
   const color = { SUCCESS: 'success', FAILED: 'error', STARTED: 'processing', CANCELLED: 'default' }[row.status];
   return (
     <Tag color={color}>
-      {row.event?.rollback && t('services.changes.rollback') + ' · '}
-      {t('services.changes.' + row.status)}
+      {row.event?.rollback && t(changeKey('rollback')) + ' · '}
+      {t(changeKey(row.status))}
     </Tag>
   );
 }
@@ -57,17 +57,17 @@ export function ReleaseHeading({ data, selected, rows, timeZone, anchor, match }
   const { t } = useTranslation();
   if (!selected) {
     const reason = selectionMessage(rows, anchor);
-    return <strong>{t('services.changes.' + reason)}</strong>;
+    return <strong>{t(changeKey(reason))}</strong>;
   }
   return (
     <div className={styles.head}>
-      <strong>{selected.version || t('services.changes.noVersion')}</strong>
+      <strong>{selected.version || t(changeKey('noVersion'))}</strong>
       <ReleaseStatus row={selected} />
-      {match === 'observed' && <Tag>{t('services.changes.observed')}</Tag>}
-      {match === 'unobserved' && data.telemetry === 'ready' && <span>{t('services.changes.unobserved')}</span>}
-      {match === 'ambiguous' && <Tag color="warning">{t('services.changes.ambiguousRevision')}</Tag>}
+      {match === 'observed' && <Tag>{t(changeKey('observed'))}</Tag>}
+      {match === 'unobserved' && data.telemetry === 'ready' && <span>{t(changeKey('unobserved'))}</span>}
+      {match === 'ambiguous' && <Tag color="warning">{t(changeKey('ambiguousRevision'))}</Tag>}
       <time>{formatShortLocalTime(selected.time, { date: true, timeZone })}</time>
-      {selected.previous && <span>{t('services.changes.previous')}</span>}
+      {selected.previous && <span>{t(changeKey('previous'))}</span>}
       {anchor && (
         <time>
           <AlertOffset anchor={anchor} time={selected.time} />
@@ -80,12 +80,12 @@ export function ReleaseHeading({ data, selected, rows, timeZone, anchor, match }
 export function AlertOffset({ anchor, time }: { anchor: number; time: number }) {
   const { t, i18n } = useTranslation();
   const elapsed = Math.abs(anchor - time);
-  if (!elapsed) return <>{t('services.changes.atAlert')}</>;
+  if (!elapsed) return <>{t(changeKey('atAlert'))}</>;
   const [unit, scale] = offsetUnit(elapsed);
   const span = new Intl.NumberFormat(i18n.language, { style: 'unit', unit, maximumFractionDigits: 1 }).format(
     elapsed / scale
   );
-  return <>{t(time < anchor ? 'services.changes.beforeAlert' : 'services.changes.afterAlert', { span })}</>;
+  return <>{t(changeKey(time < anchor ? 'beforeAlert' : 'afterAlert'), { span })}</>;
 }
 
 function offsetUnit(ms: number): [string, number] {

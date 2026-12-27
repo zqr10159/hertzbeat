@@ -33,6 +33,7 @@ export function SpanRuntime({ resource, runtimeCommit }: Props) {
   if (!runtime) return null;
   const { version, repository, commitSha } = runtime;
   const link = confirmedCommit(runtime, runtimeCommit);
+  const run = link && runtimeCommit?.run;
   return (
     <div className={styles.runtime} role="group" aria-label={t('exploreInvestigation.trace.runtime.title')}>
       {version && (
@@ -52,6 +53,16 @@ export function SpanRuntime({ resource, runtimeCommit }: Props) {
         </Typography.Link>
       ) : (
         <CommitStatus state={runtimeCommit?.state} />
+      )}
+      {run && (
+        <Typography.Link
+          href={run.url}
+          title={t('services.changes.pipeline')}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {run.label} <ExportOutlined aria-hidden />
+        </Typography.Link>
       )}
     </div>
   );

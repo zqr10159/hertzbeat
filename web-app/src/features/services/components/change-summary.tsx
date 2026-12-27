@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { formatShortLocalTimeRange } from '@/shared/time';
 import {
   pipelineLabel,
+  changeKey,
   candidateRevisions,
   versionEvidence,
   type ChangeContext,
@@ -51,21 +52,21 @@ export function ChangeSummary(props: Props) {
   const source = releaseSource(data, rows, selected);
   const match = source.kind === 'ambiguous' ? 'ambiguous' : versionEvidence(selected, rows, data.versions);
   return (
-    <section className={styles.summary} aria-label={t('services.changes.selection')} aria-live="polite">
+    <section className={styles.summary} aria-label={t(changeKey('selection'))} aria-live="polite">
       <ReleaseHeading {...props} match={match} />
       <div className={styles.details}>
         <SourceLinks {...props} source={source} />
         <BuildLinks {...props} />
         <div>
           <span className={styles.label}>
-            <DeploymentUnitOutlined aria-hidden /> {t('services.changes.observedVersions')}
+            <DeploymentUnitOutlined aria-hidden /> {t(changeKey('observedVersions'))}
           </span>
           <div className={styles.observed}>
             {data.versions.map(item => (
               <VersionSources key={item.version} row={item} timeZone={timeZone} settings={props.settings} />
             ))}
             {data.telemetry === 'unavailable'
-              ? t(data.versions.length ? 'services.changes.partialTelemetry' : 'services.changes.telemetryUnavailable')
+              ? t(changeKey(data.versions.length ? 'partialTelemetry' : 'telemetryUnavailable'))
               : !data.versions.length && t('serviceMap.context.noVersions')}
           </div>
         </div>
@@ -77,8 +78,7 @@ export function ChangeSummary(props: Props) {
 
 function VersionSources({ row, timeZone, settings }: Pick<Props, 'timeZone' | 'settings'> & { row: ObservedRelease }) {
   const { t } = useTranslation();
-  const labels = (signals: ObservedRelease['signals']) =>
-    signals.map(signal => t('services.changes.' + signal)).join(' · ');
+  const labels = (signals: ObservedRelease['signals']) => signals.map(signal => t(changeKey(signal))).join(' · ');
   return (
     <details>
       <summary>
@@ -101,7 +101,7 @@ type Source = ReturnType<typeof releaseSource>;
 
 function SourceNote({ source }: { source: Source }) {
   const { t, i18n } = useTranslation();
-  const labels = source.signals?.map(signal => t('services.changes.' + signal));
+  const labels = source.signals?.map(signal => t(changeKey(signal)));
   const signals = labels && new Intl.ListFormat(i18n.language).format(labels);
   if (source.kind === 'partial' || (source.kind === 'missing' && !source.code)) return null;
   const kind = {
@@ -112,7 +112,7 @@ function SourceNote({ source }: { source: Source }) {
     missing: 'noCommit',
     ambiguous: 'ambiguousRevision'
   }[source.kind];
-  return <div className={styles.note}>{t('services.changes.' + kind, { signals })}</div>;
+  return <div className={styles.note}>{t(changeKey(kind), { signals })}</div>;
 }
 
 function BuildLinks({ selected, settings, loadingSettings }: Props) {
@@ -123,13 +123,13 @@ function BuildLinks({ selected, settings, loadingSettings }: Props) {
   return (
     <div>
       <span className={styles.label}>
-        <BranchesOutlined aria-hidden /> {t('services.changes.pipeline')}
+        <BranchesOutlined aria-hidden /> {t(changeKey('pipeline'))}
       </span>
       <div className={styles.values}>
         <Outbound url={links.run}>{pipelineLabel(selected, links.run)}</Outbound>
-        {links.job && <Outbound url={links.job}>{t('services.changes.job')}</Outbound>}
-        {links.deployment && <Outbound url={links.deployment}>{t('services.changes.deployment')}</Outbound>}
-        {blocked && !loadingSettings && <small>{t('services.changes.unconfirmed')}</small>}
+        {links.job && <Outbound url={links.job}>{t(changeKey('job'))}</Outbound>}
+        {links.deployment && <Outbound url={links.deployment}>{t(changeKey('deployment'))}</Outbound>}
+        {blocked && !loadingSettings && <small>{t(changeKey('unconfirmed'))}</small>}
       </div>
       {event?.artifact && (
         <Typography.Text className={styles.hash ?? ''} copyable={{ text: event.artifact }} title={event.artifact}>
@@ -144,7 +144,7 @@ function Revisions({ rows, selected, settings, data }: Props) {
   const { t } = useTranslation();
   return (
     <div className={styles.values}>
-      <span>{t('services.changes.candidates')}</span>
+      <span>{t(changeKey('candidates'))}</span>
       {candidateRevisions(rows, selected?.version, data.versions).map(event => (
         <Outbound
           key={JSON.stringify([event.repositoryUrl, event.commitSha])}

@@ -1680,6 +1680,8 @@
         "configure": "Confirming remote links on the service page does not enable local code attribution. Ask an administrator to configure",
         "fallback": "Use the running version in an error sample to check the deployed commit in the release history.",
         "failed": "Could not load the suspect commit. Try again.",
+        "beforeWindow": "The first retained error predates the window. It belongs to this deployment.",
+        "expandRelease": "Review from deployment time",
         "windowSample": "View a sample in this window · Running version {{release}}",
         "changed": "This release changed the failing line",
         "existing": "The earlier release already included this commit",

@@ -257,6 +257,8 @@ In **Alert Center**, choose **Investigate** beside the alert name. For a group, 
 3. Use the error log closest to the alert to open the matching trace. A matching Span ID opens the span inspector. Use **Back to alert investigation** to restore the exact alert and its window. You can also choose **Open trace for failed request** from the version summary when available. Check the failed span's version, repository and commit against the deployment. The span can link to a commit when the same version and revision pair is confirmed by trace observations and the repository is trusted. Choose **Back to releases & changes** to continue with the same window.
 4. The investigation shows up to 100 logs and 50 traces closest to the trigger, using the log timestamp and trace start time. The sample can omit a matching trace. Check the linked monitor's last collection at or before the alert and compare the metrics, traces and logs. A check measures the service's availability. Use the telemetry and the delivery record to identify the running code. If you switch to a different deployment, choose **Back to deployment at alert time** to restore the original selection.
 
+A selected span can also open its pipeline run. HertzBeat checks the last successful deployment at the start of the span, including a rollback or a repeat deployment of the same commit. The service, namespace, environment, version, repository and full SHA must match. A run link requires a confirmed pipeline and run URL. It is hidden if the records are incomplete, two releases tie or the span starts in the cutover millisecond. A matching run is evidence of the deployment in effect at that time. It cannot identify which build served a request if identical versions and revisions were running concurrently.
+
 Even without enough traffic for an error-rate comparison, **Failed / total requests for this commit in the window** can open a failed trace. Counts cover the version, repository and commit across the window. The sample must also fall strictly after the selected deployment and before the next success. When one version refers to multiple commits, use the verified pipeline link to check the build.
 
 ## Interpret the timeline
@@ -299,7 +301,9 @@ You can also open **Related evidence → Logs → Error issues**. Check the **Re
 
 Choose **View error sample** to inspect the original error. Open the stack line at the deployed SHA. The candidate SHA identifies the last edit to that line. **View Git diff** compares the previous distinct successful version to the selected one. Check the labels because the candidate can predate both.
 
-For code links, the repository must be confirmed and the selected release must have one revision corroborated by logs. The first filtered occurrence must match the retained occurrence to the nanosecond, within the window and at or after the deployment. Otherwise inspect the original sample separately.
+For a code link, confirm the repository and match one revision to logs for the selected release. The first occurrence recorded on the issue and the source lookup must agree to the nanosecond. Check the original sample if the version, repository, path or commit does not match.
+
+If the first error predates the current window, the line and commit links remain available only when the server identifies the exact same successful deployment immediately preceding the window. Its source, event ID, version, repository and full SHA must match. The error must follow the cutover millisecond. Choose **Review from deployment time** to include the deployment in a window of up to 24 hours and check the baseline. The end time, alert time and time zone stay fixed. Use browser Back to restore the short window.
 
 Run `git --no-lazy-fetch --version` as the HertzBeat service user to check that its Git installation supports local-only history lookup.
 

@@ -1680,6 +1680,8 @@
         "configure": "Confirmar links remotos na página do serviço não ativa a atribuição de código local. Peça ao administrador para configurar",
         "fallback": "Use a versão em execução na amostra do erro para conferir o commit implantado no histórico de versões.",
         "failed": "Não foi possível consultar o commit suspeito. Tente novamente.",
+        "beforeWindow": "O primeiro erro retido ocorreu antes do intervalo e pertence a esta implantação.",
+        "expandRelease": "Ver desde a implantação",
         "windowSample": "Ver amostra deste intervalo · Versão em execução {{release}}",
         "changed": "Esta versão alterou a linha do erro",
         "existing": "O histórico da versão anterior já incluía este commit",

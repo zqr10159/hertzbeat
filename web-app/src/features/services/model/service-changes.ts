@@ -17,6 +17,10 @@
 
 import type { ServicesQuery } from '@/shared/navigation/services-path';
 
+export function changeKey(key: string) {
+  return 'services.changes.' + key;
+}
+
 type Text = string | null | undefined;
 export type ChangeIdentity = { serviceName: string; serviceNamespace?: Text; environment?: Text };
 export type DeploymentEvent = ChangeIdentity & {
@@ -101,6 +105,14 @@ export function sameDeployment(left: ChangeIdentity, right: ChangeIdentity) {
   );
 }
 
+type SourceVersion = Pick<RequestGroup, 'version' | 'repositoryUrl' | 'commitSha'>;
+
+export function sameSourceVersion(left: SourceVersion, right: SourceVersion) {
+  return (
+    left.version === right.version && left.repositoryUrl === right.repositoryUrl && left.commitSha === right.commitSha
+  );
+}
+
 export function matchesRevision(
   deployment: DeploymentEvent,
   expected: Pick<DeploymentEvent, 'source' | 'eventId' | 'version' | 'commitSha' | 'repositoryUrl'>
@@ -108,9 +120,7 @@ export function matchesRevision(
   return (
     deployment.source === expected.source &&
     deployment.eventId === expected.eventId &&
-    deployment.version === expected.version &&
-    deployment.commitSha === expected.commitSha &&
-    deployment.repositoryUrl === expected.repositoryUrl
+    sameSourceVersion(deployment, expected)
   );
 }
 

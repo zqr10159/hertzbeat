@@ -16,7 +16,8 @@
  */
 
 import { useState } from 'react';
-import type { ServicesQuery } from '@/shared/navigation/services-path';
+import { servicesExactWindow, type ServicesQuery } from '@/shared/navigation/services-path';
+import { useServiceSections } from './use-service-changes';
 import type { DeliverySettings } from '../model/delivery-settings';
 import { releases, selectRelease, type ChangeContext } from '../model/service-changes';
 import { compareReleases } from '../model/release-investigation';
@@ -29,7 +30,15 @@ export function useReleaseInspection(
   const rows = releases(data);
   const selected = selectRelease(rows, query.anchor ?? data.end, query.deploymentEvent, data.truncated);
   const atAlert = query.anchor === undefined ? undefined : selectRelease(rows, query.anchor, undefined, data.truncated);
-  const compared = compareReleases(data, rows, selected, settings);
+  const open = useServiceSections();
+  const expanded = selected?.previous && {
+    ...query,
+    start: selected.time,
+    deploymentEvent: selected.key,
+    inspect: 'commit' as const
+  };
+  const expand = expanded && servicesExactWindow(expanded) ? () => open(expanded) : undefined;
+  const compared = compareReleases(data, rows, selected, settings, expand);
   const version = selected?.status === 'SUCCESS' ? (selected.version ?? undefined) : undefined;
   const diffUrl = compared.baselineVersion && version ? compared.diff(compared.baselineVersion, version) : undefined;
   const selectedKey = selected?.key;

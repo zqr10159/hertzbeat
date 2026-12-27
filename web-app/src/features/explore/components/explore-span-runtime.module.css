@@ -55,7 +55,8 @@
 
 .runtime a {
   color: color-mix(in srgb, var(--hb-brand-accent) 65%, var(--hb-text-primary));
-  white-space: nowrap;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   font-size: inherit;
 }
 

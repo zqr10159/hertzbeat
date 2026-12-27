@@ -16,13 +16,11 @@
  */
 
 import { normalizeDeliveryUrl } from '@/shared/service-catalog/delivery-url';
+import type { RuntimeCommit } from '@/features/services';
 import type { InvestigationTraceDetail, TraceInvestigationViewState } from './explore-investigation-contract';
+import { investigationUnixNanoToEpochMillis } from './explore-investigation-model';
 
-export type SpanRuntimeCommit = {
-  state: 'idle' | 'loading' | 'verified' | 'unverified' | 'unavailable';
-  repository?: string | undefined;
-  commit?: string | undefined;
-};
+export type SpanRuntimeCommit = RuntimeCommit;
 
 function reportedRepository(raw: string | undefined) {
   if (!raw || raw.trim() !== raw || !/^https:\/\/(?:[a-z0-9.-]+|\[[a-f\d:]+\])(?::\d+)?\//iu.test(raw)) return;
@@ -82,6 +80,7 @@ export function traceCommitScope(state: TraceInvestigationViewState) {
     version: runtime.version,
     repositoryUrl: runtime.repository.url,
     commitSha: runtime.commitSha.toLowerCase(),
+    sampleTime: investigationUnixNanoToEpochMillis(span.startTimeUnixNano),
     ...window
   };
 }

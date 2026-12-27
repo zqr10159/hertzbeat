@@ -25,6 +25,7 @@ import { buildResourceSamplePath } from '../model/services-navigation';
 import { deliveryLinks } from '../model/delivery-links';
 import type { DeliverySettings } from '../model/delivery-settings';
 import type { GroupEvidence, PhaseEvidence } from '../model/rollback-evidence';
+import { changeKey } from '../model/service-changes';
 import { Outbound } from './change-release';
 import styles from './rollback-review.module.css';
 
@@ -60,7 +61,7 @@ export function RevisionTraffic({ evidence, ...context }: Context & { evidence: 
       {rows.slice(0, 3)}
       {rows.length > 3 && (
         <details>
-          <summary>{t('services.changes.traffic.more', { count: rows.length - 3 })}</summary>
+          <summary>{t(changeKey('traffic.more'), { count: rows.length - 3 })}</summary>
           {rows.slice(3)}
         </details>
       )}
@@ -74,7 +75,7 @@ function RevisionRow({ row, ...context }: Context & { row: GroupEvidence }) {
   const commit = row.role === 'unknown' ? undefined : deliveryLinks(revision, context.settings).commit;
   return (
     <div className={styles.revision}>
-      <span>{t('services.changes.traffic.' + row.role)}</span>
+      <span>{t(changeKey('traffic.' + row.role))}</span>
       {row.version && <bdi>{row.version}</bdi>}
       {row.role === 'other' && row.repositoryUrl && <bdi>{row.repositoryUrl.replace(/^https:\/\//u, '')}</bdi>}
       {row.commitSha && (
@@ -93,8 +94,8 @@ function FailureSample({ row, query, origin }: Context & { row: GroupEvidence })
   const to = row.sample && buildResourceSamplePath(query, row.sample);
   if (!to) return null;
   const version =
-    [row.version, row.commitSha?.slice(0, 8)].filter(Boolean).join(' · ') || t('services.changes.traffic.unknown');
-  const label = t('services.changes.traffic.openFailure', { version });
+    [row.version, row.commitSha?.slice(0, 8)].filter(Boolean).join(' · ') || t(changeKey('traffic.unknown'));
+  const label = t(changeKey('traffic.openFailure'), { version });
   const text = t('serviceMap.context.openFailedTrace');
   if (!origin)
     return (

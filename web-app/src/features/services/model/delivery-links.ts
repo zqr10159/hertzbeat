@@ -108,6 +108,7 @@ export type IssueSourceLinks = {
   line?: string;
   attribution?: LineAttribution<{ sha: string; href?: string | undefined }> | undefined;
   comparison?: { baseline: string; href: string };
+  beforeWindow?: { expand: (() => void) | undefined };
 };
 export type IssueOccurrence = IssueLocation & {
   firstNs: string;

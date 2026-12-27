@@ -23,7 +23,7 @@ import type { ServicesQuery } from '@/shared/navigation/services-path';
 import type { DeliverySettings } from '../model/delivery-settings';
 import { deliveryLinks } from '../model/delivery-links';
 import type { PhaseEvidence, PhaseResult } from '../model/rollback-evidence';
-import { pipelineLabel, type Release } from '../model/service-changes';
+import { changeKey, pipelineLabel, type Release } from '../model/service-changes';
 import { Outbound } from './change-release';
 import { RequestCount, RevisionTraffic } from './revision-traffic';
 import styles from './rollback-review.module.css';
@@ -44,17 +44,17 @@ type Actions = {
 
 export function DeploymentReview({ review, ...actions }: Actions & { review: Review }) {
   const { t } = useTranslation();
-  const title = t(review.after ? 'services.changes.rollbackReview' : 'services.changes.traffic.comparison');
+  const title = t(changeKey(review.after ? 'rollbackReview' : 'traffic.comparison'));
   return (
     <section className={styles.review} aria-label={title}>
       <div className={styles.heading}>
         <strong>
           {review.after && <RollbackOutlined aria-hidden />} {title}
         </strong>
-        <span>{t('services.changes.phaseMeasure')}</span>
+        <span>{t(changeKey('phaseMeasure'))}</span>
         {review.restoredArtifact && (
           <span>
-            <CheckOutlined aria-hidden /> {t('services.changes.sameArtifact')}
+            <CheckOutlined aria-hidden /> {t(changeKey('sameArtifact'))}
           </span>
         )}
       </div>
@@ -82,7 +82,7 @@ function Stage({
   const { t } = useTranslation();
   const { row, start, end, evidence } = phase;
   const active = row.key === selected?.key;
-  const label = t('services.changes.phase.' + name);
+  const label = t(changeKey('phase.' + name));
   const period = end > start ? formatShortLocalTimeRange(start, end, { timeZone }) : undefined;
   return (
     <li aria-current={active ? 'true' : undefined}>
@@ -95,7 +95,7 @@ function Stage({
             type="link"
             size="small"
             onClick={() => select(row.key)}
-            aria-label={t('services.changes.viewStage', { stage: label, version: row.version })}
+            aria-label={t(changeKey('viewStage'), { stage: label, version: row.version })}
           >
             {row.version}
           </Button>
@@ -122,10 +122,10 @@ export function PhaseRun({ row, settings }: Pick<Actions, 'settings'> & { row: R
 
 export function PhaseCount({ evidence }: { evidence: PhaseEvidence }) {
   const { t } = useTranslation();
-  if (!('groups' in evidence)) return <span>{t('services.changes.phase.' + evidence.kind)}</span>;
+  if (!('groups' in evidence)) return <span>{t(changeKey('phase.' + evidence.kind))}</span>;
   return (
     <>
-      {evidence.kind !== 'measured' && <span>{t('services.changes.phase.' + evidence.kind)}</span>}
+      {evidence.kind !== 'measured' && <span>{t(changeKey('phase.' + evidence.kind))}</span>}
       <RequestCount {...evidence} verified={evidence.kind === 'measured'} />
     </>
   );

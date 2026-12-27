@@ -334,6 +334,54 @@ describe('code evidence for incident response', () => {
     expect(local?.attribution?.state).toBe('changed');
   });
 
+  it('keeps source links for a first occurrence before the window only on the exact prior deployment', () => {
+    const window = { ...live, start: 310, events: [], previous: deployed };
+    const comparison = {
+      state: 'changed' as const,
+      source: deployed.source,
+      eventId: deployed.eventId,
+      repositoryUrl: repo,
+      baselineSource: previous.source,
+      baselineEventId: previous.eventId,
+      baselineVersion: previous.version,
+      baselineRevision: previous.commitSha
+    };
+    const issue = {
+      firstNs: '260000000',
+      release: deployed.version,
+      revision: revision.commitSha,
+      commit: 'c'.repeat(40),
+      path: 'app/quote.java',
+      line: 10,
+      comparison
+    };
+    const resolve = (data: ChangeContext = window) => {
+      const rows = releases(data);
+      return compareReleases(data, rows, rows[0], settings).sourceFor;
+    };
+    const links = resolve()(issue);
+    expect(links?.line).toBe(repo + '/-/blob/' + issue.revision + '/app/quote.java#L10');
+    expect(links?.candidate).toBe(repo + '/-/commit/' + issue.commit);
+    expect(links?.attribution).toBeUndefined();
+    expect(links?.comparison).toBeUndefined();
+    for (const mismatch of [
+      { comparison: undefined },
+      { comparison: { ...comparison, eventId: 'other-run' } },
+      { comparison: { ...comparison, source: 'other-ci' } },
+      { comparison: { ...comparison, repositoryUrl: repo + '-fork' } },
+      { revision: previous.commitSha },
+      { release: previous.version },
+      { path: 'other/quote.java' },
+      { firstNs: '249999999' },
+      { firstNs: '250000000' },
+      { firstNs: '501000000' }
+    ])
+      expect(resolve()({ ...issue, ...mismatch })).toBeUndefined();
+    expect(resolve({ ...window, truncated: true })(issue)).toBeUndefined();
+    expect(resolve({ ...window, previous: { ...deployed, rollback: true } })(issue)).toBeUndefined();
+    expect(resolve({ ...window, previous: { ...deployed, eventId: 'redeployed' } })(issue)).toBeUndefined();
+  });
+
   describe('non-merge range for a verified line comparison', () => {
     const commit = 'c'.repeat(40);
     const commits = [revision.commitSha, 'e'.repeat(40), commit];

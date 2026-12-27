@@ -569,14 +569,14 @@ async function installAlert(page: Page) {
   await page.route('**' + endpoint + '?*', route => route.fulfill({ json: { code: 0, data, msg: null } }));
 }
 
-async function installIssue(page: Page) {
+async function installIssue(page: Page, last = minute(8)) {
   const id = '0855b683-4d32-4ce5-8b3c-614755d1234f';
   const firstNs = String(minute(8)) + '123456';
   const impact = { unique: 0, unidentified: 1 };
   const issue = {
     id,
     firstNs,
-    lastNs: firstNs,
+    lastNs: String(last) + '123456',
     service: identity.serviceName,
     message: 'Quantity out of bounds',
     occurrences: 1,
@@ -596,7 +596,7 @@ async function installIssue(page: Page) {
         state: 'ready',
         id,
         occurrences: 1,
-        items: [{ uid, release, nanos: firstNs, message: issue.message, destination: 'ready' }]
+        items: [{ uid, release, nanos: issue.lastNs, message: issue.message, destination: 'ready' }]
       }
     ],
     ['/' + id + '/lifecycle', { editable: false, timeline: { status: 'open', owner: null, revision: 0, changes: [] } }],
@@ -634,6 +634,55 @@ async function installIssue(page: Page) {
     return route.fulfill({ json: { code: 0, data } });
   });
 }
+
+test('reopens a prior deployment for an earlier first error without attributing the line to the short window', async ({
+  page
+}) => {
+  const narrow = minute(10);
+  const observed = minute(11);
+  const signals = ['logs'];
+  const revisions = [{ repositoryUrl, commitSha: deployed.commitSha, signals }];
+  const versions = [{ version: deployed.version, firstSeen: observed, lastSeen: observed, signals, revisions }];
+  const deploymentEvent = JSON.stringify([deployed.source, deployed.eventId]);
+  await installChanges(page, { ...ready, events: [deployed, baseline] });
+  await installIssue(page, observed);
+  await page.route('**/observations/context/changes?*', route => {
+    const from = Number(new URL(route.request().url()).searchParams.get('start'));
+    if (from !== deployed.time && from !== narrow) return route.fallback();
+    const data = {
+      ...ready,
+      start: from,
+      versions,
+      trend: [],
+      events: from === narrow ? [] : [deployed],
+      previous: from === narrow ? deployed : baseline
+    };
+    return route.fulfill({ json: { code: 0, data } });
+  });
+  const target = new URLSearchParams({
+    ...investigation,
+    ...identity,
+    start: String(narrow),
+    deploymentEvent,
+    inspect: 'commit'
+  });
+  await page.goto('/observability/services?' + target.toString());
+  const panel = page.getByRole('dialog');
+  await expect(panel.getByText(/first retained error predates the window/u)).toBeVisible();
+  await expect(panel.getByRole('link', { name: 'src/Cart.java:31' })).toHaveAttribute(
+    'href',
+    repositoryUrl + '/blob/' + deployed.commitSha + '/src/Cart.java#L31'
+  );
+  const changed = panel.getByText('This release changed the failing line');
+  await expect(changed).toHaveCount(0);
+  await panel.getByRole('button', { name: 'Review from deployment time' }).press('Enter');
+  await expect(changed).toBeVisible();
+  target.set('start', String(deployed.time));
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual(Object.fromEntries(target));
+  await page.goBack();
+  await expect(panel.getByRole('button', { name: 'Review from deployment time' })).toBeVisible();
+  await expect(changed).toHaveCount(0);
+});
 
 test('opens a verified line from an alert and keeps the deployed revision separate from the last edit', async ({
   page

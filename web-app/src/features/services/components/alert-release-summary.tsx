@@ -24,7 +24,7 @@ import type { DeliverySettings } from '../model/delivery-settings';
 import { deliveryLinks } from '../model/delivery-links';
 import { formatMeasure } from '../model/insight-measure';
 import type { alertTraffic, releaseSource } from '../model/release-investigation';
-import type { Release } from '../model/service-changes';
+import { changeKey, type Release } from '../model/service-changes';
 import type { ServiceInsight } from '../model/service-insights';
 import { rollbackFinding, type PhaseResult } from '../model/rollback-evidence';
 import { PhaseCount, PhaseRun } from './rollback-review';
@@ -57,19 +57,19 @@ export function AlertReleaseSummary(props: Props) {
       {selected ? (
         <AlertReleaseLine query={query} selected={selected} settings={props.settings} metrics={props.metrics} />
       ) : (
-        <span>{t('services.changes.' + props.reason)}</span>
+        <span>{t(changeKey(props.reason))}</span>
       )}
       {selected && (
         <div className={styles.line}>
           {finding && <Impact finding={finding} />}
           <WindowRequests {...props} />
-          {!props.other && props.failedTrace && (finding?.kind === 'ERROR_RATE' || !loading) && (
+          {!props.other && props.failedTrace && (
             <Link {...props.failedTrace}>{t('serviceMap.context.openFailedTrace')}</Link>
           )}
           <CodeEvidence {...props} />
           {props.inspect && (
             <Link className={styles.inspect} {...props.inspect}>
-              <FileSearchOutlined aria-hidden /> {t('services.changes.inspectCommit')}
+              <FileSearchOutlined aria-hidden /> {t(changeKey('inspectCommit'))}
             </Link>
           )}
         </div>
@@ -79,7 +79,7 @@ export function AlertReleaseSummary(props: Props) {
       )}
       {props.other && (
         <div className={styles.line}>
-          <strong>{t('services.changes.windowFailure', { version: props.other.value })}</strong>
+          <strong>{t(changeKey('windowFailure'), { version: props.other.value })}</strong>
           <Impact finding={props.other} />
           {props.failedTrace && <Link {...props.failedTrace}>{t('serviceMap.context.openFailedTrace')}</Link>}
         </div>
@@ -94,7 +94,7 @@ function WindowRequests({ loading, finding, other, traffic }: Props) {
   const number = new Intl.NumberFormat(i18n.language);
   return (
     <span>
-      {t(traffic.sample ? 'services.changes.traffic.commitRequests' : 'services.changes.windowRequests')}{' '}
+      {t(changeKey(traffic.sample ? 'traffic.commitRequests' : 'windowRequests'))}{' '}
       <strong>
         {number.format(traffic.errors)} / {number.format(traffic.requests)}
       </strong>
@@ -114,12 +114,12 @@ function AfterRollback({
   return (
     <div>
       <div className={styles.line}>
-        <span>{t('services.changes.rolledBackTo', { version: row.version })}</span>
+        <span>{t(changeKey('rolledBackTo'), { version: row.version })}</span>
         <PhaseRun row={row} settings={settings} />
-        <span>{t('services.changes.afterErrors')}</span>
+        <span>{t(changeKey('afterErrors'))}</span>
         <PhaseCount evidence={evidence} />
-        {'errors' in evidence && evidence.errors > 0 && <strong>{t('services.changes.rollbackErrors')}</strong>}
-        {finding && <span>{t('services.changes.traffic.' + finding)}</span>}
+        {'errors' in evidence && evidence.errors > 0 && <strong>{t(changeKey('rollbackErrors'))}</strong>}
+        {finding && <span>{t(changeKey('traffic.' + finding))}</span>}
       </div>
       <RevisionTraffic {...{ query, origin, settings, evidence }} />
     </div>
@@ -136,17 +136,17 @@ function AlertReleaseLine({
   return (
     <div className={styles.line}>
       <DeploymentUnitOutlined aria-hidden />
-      <span>{t('services.changes.preAlert')}</span>
-      <strong>{selected.version || t('services.changes.noVersion')}</strong>
+      <span>{t(changeKey('preAlert'))}</span>
+      <strong>{selected.version || t(changeKey('noVersion'))}</strong>
       <PhaseRun row={selected} settings={settings} />
-      {selected.event?.rollback && <span>{t('services.changes.rollback')}</span>}
+      {selected.event?.rollback && <span>{t(changeKey('rollback'))}</span>}
       {query.anchor !== undefined && (
         <time>
           <AlertOffset anchor={query.anchor} time={selected.time} />
         </time>
       )}
       <span>{[query.serviceName, query.serviceNamespace, query.environment].filter(Boolean).join(' / ')}</span>
-      {metrics && <Link {...metrics}>{t('services.changes.serviceMetrics')}</Link>}
+      {metrics && <Link {...metrics}>{t(changeKey('serviceMetrics'))}</Link>}
     </div>
   );
 }
@@ -160,7 +160,7 @@ function Impact({ finding }: { finding: ServiceInsight }) {
       <strong>{formatMeasure(kind, cohort, i18n.language)}</strong>
       {kind === 'ERROR_RATE' && (
         <span>
-          {t('services.changes.failedRequests')} {cohort.errors} / {cohort.requests}
+          {t(changeKey('failedRequests'))} {cohort.errors} / {cohort.requests}
         </span>
       )}
       <span>
@@ -173,8 +173,8 @@ function Impact({ finding }: { finding: ServiceInsight }) {
 function CodeEvidence({ source, settings, loading }: Props) {
   const { t } = useTranslation();
   const { code, kind } = source;
-  if (kind === 'ambiguous') return <span>{t('services.changes.ambiguousRevision')}</span>;
-  if (!code?.repositoryUrl && !code?.commitSha) return <span>{t('services.changes.noCommit')}</span>;
+  if (kind === 'ambiguous') return <span>{t(changeKey('ambiguousRevision'))}</span>;
+  if (!code?.repositoryUrl && !code?.commitSha) return <span>{t(changeKey('noCommit'))}</span>;
   const links = deliveryLinks(code, settings);
   return (
     <>
@@ -183,13 +183,13 @@ function CodeEvidence({ source, settings, loading }: Props) {
       )}
       {code.commitSha && (
         <span>
-          {t(kind === 'runtime' ? 'services.changes.runtimeCommit' : 'services.changes.commit')}{' '}
+          {t(changeKey(kind === 'runtime' ? 'runtimeCommit' : 'commit'))}{' '}
           <Outbound url={links.commit}>
             <code>{code.commitSha.slice(0, 8)}</code>
           </Outbound>
         </span>
       )}
-      {code.repositoryUrl && !links.repository && !loading && <span>{t('services.changes.unconfirmed')}</span>}
+      {code.repositoryUrl && !links.repository && !loading && <span>{t(changeKey('unconfirmed'))}</span>}
     </>
   );
 }

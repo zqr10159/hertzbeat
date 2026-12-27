@@ -17,7 +17,9 @@
 
 import { servicesExactWindow, validServiceChangeHints, type ServicesQuery } from '@/shared/navigation/services-path';
 import { normalizeDeliveryUrl } from '@/shared/service-catalog/delivery-url';
-import type { ChangeContext } from './service-changes';
+import { deliveryLinks } from './delivery-links';
+import type { DeliverySettings } from './delivery-settings';
+import { pipelineLabel, releases, sameSourceVersion, selectRelease, type ChangeContext } from './service-changes';
 
 export type RuntimeCommitScope = {
   serviceName: string;
@@ -28,6 +30,7 @@ export type RuntimeCommitScope = {
   version: string;
   repositoryUrl: string;
   commitSha: string;
+  sampleTime: number | undefined;
 };
 
 export function runtimeQuery(scope: RuntimeCommitScope): ServicesQuery | undefined {
@@ -48,4 +51,16 @@ export function traceRevision(scope: RuntimeCommitScope | undefined, data: Chang
       item.commitSha === scope.commitSha.toLowerCase() &&
       item.signals.includes('traces')
   );
+}
+
+export function traceBuild(scope: RuntimeCommitScope, data: ChangeContext, settings: DeliverySettings) {
+  const { sampleTime } = scope;
+  if (!sampleTime || sampleTime < data.start || sampleTime > data.end || data.truncated || data.telemetry !== 'ready')
+    return;
+  // A rollback may redeploy an earlier SHA. Check the success at span start, never the latest matching SHA.
+  const active = selectRelease(releases(data), sampleTime);
+  const event = active?.event;
+  if (!event || event.time === sampleTime || !sameSourceVersion(event, scope)) return;
+  const { run } = deliveryLinks(event, settings);
+  if (run) return { url: run, label: pipelineLabel(active, run) };
 }

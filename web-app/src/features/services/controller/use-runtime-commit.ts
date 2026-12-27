@@ -16,14 +16,15 @@
  */
 
 import { deliveryLinks } from '../model/delivery-links';
-import { runtimeQuery, traceRevision, type RuntimeCommitScope } from '../model/runtime-commit';
+import { runtimeQuery, traceBuild, traceRevision, type RuntimeCommitScope } from '../model/runtime-commit';
 import { useDeliverySettings } from './use-delivery-settings';
 import { useServiceChangeRead } from './use-service-changes';
 
-type RuntimeCommit = {
+export type RuntimeCommit = {
   state: 'idle' | 'loading' | 'verified' | 'unverified' | 'unavailable';
   repository?: string | undefined;
   commit?: string | undefined;
+  run?: ReturnType<typeof traceBuild>;
 };
 
 export function useRuntimeCommit(scope: RuntimeCommitScope | undefined): RuntimeCommit {
@@ -35,20 +36,23 @@ export function useRuntimeCommit(scope: RuntimeCommitScope | undefined): Runtime
   if (!scope) return { state: 'idle' };
   if (!query) return { state: 'unverified' };
   if (!workspace) return { state: 'unavailable' };
-  return resolveCommit({ read, data, revision, settings });
+  return resolveCommit({ read, data, revision, settings, scope });
 }
 
 type Resolution = Pick<ReturnType<typeof useServiceChangeRead>, 'read' | 'data'> & {
   revision: ReturnType<typeof traceRevision>;
+  scope: RuntimeCommitScope;
   settings: ReturnType<typeof useDeliverySettings>;
 };
 
-function resolveCommit({ read, data, revision, settings }: Resolution): RuntimeCommit {
+function resolveCommit({ read, data, revision, settings, scope }: Resolution): RuntimeCommit {
   if (read.isError) return { state: 'unavailable' };
   if (read.isFetching || !data) return { state: 'loading' };
   if (!revision || !data.entityId) return { state: data.telemetry === 'unavailable' ? 'unavailable' : 'unverified' };
   if (settings.isError) return { state: 'unavailable' };
   if (settings.isFetching || !settings.data) return { state: 'loading' };
   const { repository, commit } = deliveryLinks(revision, settings.data);
-  return commit && repository ? { state: 'verified', repository, commit } : { state: 'unverified' };
+  return commit && repository
+    ? { state: 'verified', repository, commit, run: traceBuild(scope, data, settings.data) }
+    : { state: 'unverified' };
 }
