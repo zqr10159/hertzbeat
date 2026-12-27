@@ -21,8 +21,12 @@ import { normalizeInvestigationTimeZone } from '@/shared/query-context';
 import { alertRoutePaths, applicationRoutePaths, entityRoutePaths } from '@/shared/navigation/app-paths';
 import { signalDashboardPath } from '@/shared/navigation/signal-dashboard-paths';
 
+export function ownsAlertWindow(pathname: string) {
+  return Boolean(matchPath(alertRoutePaths.investigation, pathname));
+}
+
 export function exactWindowTimeZone(pathname: string, search: string) {
-  const ownsZone = matchPath(entityRoutePaths.detail, pathname) || matchPath(alertRoutePaths.investigation, pathname);
+  const ownsZone = matchPath(entityRoutePaths.detail, pathname) || ownsAlertWindow(pathname);
   const routedZone = ownsZone ? normalizeInvestigationTimeZone(new URLSearchParams(search).get('timeZone')) : undefined;
   return routedZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
 }

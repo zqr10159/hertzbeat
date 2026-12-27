@@ -28,6 +28,42 @@ vi.mock('react-i18next', () => ({
 describe('Alert investigation header', () => {
   afterEach(cleanup);
 
+  it('separates the last verified firing duration and current collection from the fixed trigger window', () => {
+    const snapshot = alertInvestigationSnapshot();
+    const current = {
+      checkedAt: 4_712_500,
+      collection: { outcome: 'FAILURE' as const, observedAt: 4_705_000 },
+      failed: false
+    };
+    render(
+      <AlertInvestigationHeader route={alertReadyRoute()} snapshot={snapshot} current={current} onBack={vi.fn()} />
+    );
+    const live = screen.getByRole('region', { name: 'alertInvestigation.current.title' });
+    expect(live).toHaveTextContent('alert.status.firing');
+    expect(live).toHaveTextContent('1 hr 18 min');
+    expect(live).toHaveTextContent('monitorSignals.collection.outcomes.failure');
+    expect(live).toHaveTextContent('01:18:25');
+    expect(live).toHaveTextContent('01:18:32');
+    expect(live).not.toHaveTextContent('00:00:01');
+    expect(screen.getByText('alertInvestigation.exactWindow').nextElementSibling).toHaveTextContent('00:00:01');
+  });
+
+  it('marks a failed refresh without reusing a historical observation as the latest one', () => {
+    const current = { checkedAt: 65_000, failed: true };
+    render(
+      <AlertInvestigationHeader
+        route={alertReadyRoute()}
+        snapshot={alertInvestigationSnapshot()}
+        current={current}
+        onBack={vi.fn()}
+      />
+    );
+    const live = screen.getByRole('region', { name: 'alertInvestigation.current.title' });
+    expect(live).toHaveTextContent('alertInvestigation.current.failed');
+    expect(live).not.toHaveTextContent('monitorSignals.collection.outcomes.failure');
+    expect(live).not.toHaveTextContent('alertInvestigation.current.duration');
+  });
+
   it('names the linked monitor only when its identity is verified, and refreshes the same window', () => {
     const snapshot = alertInvestigationSnapshot();
     snapshot.alert.labels = { instancename: 'gateway-probe', instance: 'user:private@somewhere' };

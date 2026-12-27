@@ -5949,7 +5949,16 @@
   "alertInvestigation": {
     "title": "アラート調査",
     "unnamedAlert": "名前のないアラート",
-    "exactWindow": "正確な時間範囲",
+    "exactWindow": "発報時の範囲（固定）",
+    "current": {
+      "title": "現在のアラート状態",
+      "duration": "継続時間",
+      "latest": "直近の収集",
+      "empty": "過去 15 分間に記録なし",
+      "updated": "自動更新",
+      "failed": "状態の更新に失敗",
+      "lastKnown": "前回の確認"
+    },
     "startedAt": "発生時刻",
     "anchor": "発報時刻",
     "resolvedAt": "復旧時刻",

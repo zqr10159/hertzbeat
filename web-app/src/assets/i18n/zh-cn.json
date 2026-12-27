@@ -5949,7 +5949,16 @@
   "alertInvestigation": {
     "title": "告警调查",
     "unnamedAlert": "未命名告警",
-    "exactWindow": "精确时间窗口",
+    "exactWindow": "触发窗口（固定）",
+    "current": {
+      "title": "当前告警状态",
+      "duration": "已持续",
+      "latest": "最近采集",
+      "empty": "近 15 分钟无记录",
+      "updated": "自动更新于",
+      "failed": "状态更新失败",
+      "lastKnown": "上次确认"
+    },
     "startedAt": "首次异常",
     "anchor": "触发时间",
     "resolvedAt": "恢复时间",

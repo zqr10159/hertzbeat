@@ -25,6 +25,7 @@ export {
   loadMonitorAppHierarchyCatalog,
   loadMonitorApps,
   loadMonitorNavigationApps,
+  loadMonitorInvestigation,
   loadMonitorMetricCatalog,
   loadMonitors
 } from './api/monitor-api';

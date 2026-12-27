@@ -538,7 +538,7 @@ test('offers registration only for an unassigned, observed deployment without a 
   await expect(deployments(page).getByRole('button', { pressed: true })).toHaveText('2.1');
 });
 
-async function installAlert(page: Page, resolvedAt?: number) {
+async function installAlert(page: Page, resolvedAt?: number, monitorId: number | null = null) {
   const endpoint = '/api/alerts/7/investigation';
   const snapshot = signalBody(endpoint, new URLSearchParams(range), 'alert-investigation');
   if (!snapshot || !('alertId' in snapshot)) throw new Error('Missing alert investigation fixture');
@@ -548,7 +548,7 @@ async function installAlert(page: Page, resolvedAt?: number) {
     deploymentEnvironment: null,
     entityId: null,
     entityType: null,
-    monitorId: null
+    monitorId
   };
   const log = {
     ...sample,
@@ -571,6 +571,79 @@ async function installAlert(page: Page, resolvedAt?: number) {
   };
   await page.route('**' + endpoint + '?*', route => route.fulfill({ json: { code: 0, data, msg: null } }));
 }
+
+test('keeps the trigger window and keyboard focus while live checks change and the alert resolves', async ({
+  page
+}) => {
+  await page.clock.install({ time: new Date(minute(122)) });
+  await installChanges(page);
+  await installAlert(page, undefined, 42);
+  let checks = 0;
+  let details = 0;
+  page.on('request', request => {
+    if (new URL(request.url()).pathname === '/api/alerts/7/investigation') details++;
+  });
+  await page.route('**/api/monitor/42/investigation?*', route => {
+    const params = new URL(route.request().url()).searchParams;
+    const window = { start: Number(params.get('start')), end: Number(params.get('end')) };
+    expect(window.end - window.start).toBe(900_000);
+    expect(window.start).toBeGreaterThan(end);
+    checks++;
+    const firing = checks < 3;
+    const event = {
+      observedAt: window.end - 1_000,
+      durationMillis: 10,
+      outcome: checks === 1 ? 'FAILURE' : 'SUCCESS',
+      collectorId: 'collector',
+      target: 'checkout',
+      metricSet: 'summary',
+      failureClass: checks === 1 ? 'COLLECTION' : 'NONE',
+      phase: 'UNKNOWN',
+      fieldCount: 2,
+      rowCount: 1
+    };
+    const data = {
+      monitorId: 42,
+      window,
+      collection: { state: 'ready', source: 'greptime_collection_events', event },
+      binding: { state: 'empty', identity: null },
+      alerts: {
+        source: 'current_alerts',
+        scope: 'current',
+        state: firing ? 'ready' : 'empty',
+        activeCount: firing ? 1 : 0,
+        previews: firing ? [{ id: 7, activeAt: anchor, status: 'firing', severity: 'critical', summary: null }] : []
+      }
+    };
+    return route.fulfill({ json: { code: 0, data } });
+  });
+  await page.goto(
+    '/alerts/7/investigate?' + new URLSearchParams({ ...range, timeZone: investigation.timeZone }).toString()
+  );
+  const root = page.locator('[data-alert-investigation]');
+  const status = root.getByRole('region', { name: 'Current alert status' });
+  await expect(status).toContainText('Failed');
+  await expect(status).toContainText('1 hr 50 min');
+  const fixed = await root.locator('header dl').innerText();
+  const initial = page.url();
+  const tab = root.getByRole('tab').nth(1);
+  await root.getByRole('tab').first().press('ArrowRight');
+  await page.clock.fastForward(10_100);
+  await expect(status).toContainText('Succeeded');
+  await expect(status).toContainText('Firing');
+  expect(details).toBe(1);
+  await expect(tab).toBeFocused();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  expect(await root.locator('header dl').innerText()).toBe(fixed);
+  await installAlert(page, minute(123), 42);
+  await page.clock.fastForward(10_100);
+  await expect(root.locator('header')).toContainText('Resolved');
+  await expect(status).toHaveCount(0);
+  await page.clock.fastForward(61_000);
+  expect(checks).toBe(3);
+  expect(details).toBe(2);
+  expect(page.url()).toBe(initial);
+});
 
 test('alert evidence tabs stay visible and keyboard accessible together at 390px', async ({ page }) => {
   const errors: string[] = [];

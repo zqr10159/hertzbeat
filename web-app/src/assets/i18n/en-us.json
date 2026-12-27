@@ -5949,7 +5949,16 @@
   "alertInvestigation": {
     "title": "Alert investigation",
     "unnamedAlert": "Unnamed alert",
-    "exactWindow": "Exact window",
+    "exactWindow": "Trigger window (fixed)",
+    "current": {
+      "title": "Current alert status",
+      "duration": "Active for",
+      "latest": "Latest collection",
+      "empty": "No data in the last 15 minutes",
+      "updated": "Auto-updated",
+      "failed": "Status update failed",
+      "lastKnown": "Last confirmed"
+    },
     "startedAt": "Started at",
     "anchor": "Triggered at",
     "resolvedAt": "Resolved at",

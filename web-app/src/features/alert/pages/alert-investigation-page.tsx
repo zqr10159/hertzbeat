@@ -54,6 +54,7 @@ export function AlertInvestigationPage() {
       <AlertInvestigationView
         key={JSON.stringify([state.route.alertId, state.route.window])}
         state={state}
+        current={controller.current}
         refreshing={controller.refreshing}
         onRefresh={() => void controller.refetch()}
         onBack={() => void navigate(state.route.returnTo)}

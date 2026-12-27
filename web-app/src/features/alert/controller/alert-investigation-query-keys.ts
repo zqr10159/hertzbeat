@@ -15,9 +15,12 @@
  * limitations under the License.
  */
 
+import type { QueryKey } from '@tanstack/react-query';
 import type { InvestigationTimeWindow } from '@/shared/query-context';
 
 export const alertInvestigationQueryKeys = {
+  current: (detail: QueryKey, anchor?: number, monitorId?: number | null, status?: string | null) =>
+    [...detail, 'current', anchor, monitorId, status] as const,
   detail: (workspaceId: string, alertId: number, window: InvestigationTimeWindow, refreshRevision: number) =>
     [
       'alert-investigation',

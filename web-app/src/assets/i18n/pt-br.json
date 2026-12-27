@@ -5949,7 +5949,16 @@
   "alertInvestigation": {
     "title": "Investigação de alerta",
     "unnamedAlert": "Alerta sem nome",
-    "exactWindow": "Janela exata",
+    "exactWindow": "Janela do disparo (fixa)",
+    "current": {
+      "title": "Estado atual do alerta",
+      "duration": "Em alerta há",
+      "latest": "Última coleta",
+      "empty": "Sem registros nos últimos 15 minutos",
+      "updated": "Atualização automática",
+      "failed": "Falha ao atualizar o estado",
+      "lastKnown": "Última confirmação"
+    },
     "startedAt": "Início",
     "anchor": "Disparo",
     "resolvedAt": "Resolução",

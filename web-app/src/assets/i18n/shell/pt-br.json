@@ -63,6 +63,7 @@
       "route_owned": "Tempo da página",
       "none": "Sem tempo compartilhado",
       "unknown": "Política de tempo desconhecida",
+      "alertWindow": "Janela do disparo",
       "globalLabel": "{{range}} · {{refresh}}",
       "off": "Desligado",
       "remaining": "{{seconds}}s",

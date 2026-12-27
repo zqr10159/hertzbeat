@@ -114,6 +114,12 @@ type AlertInvestigationCollectionEvent = {
   rowCount: number;
 };
 
+export type CurrentAlertStatus = {
+  checkedAt: number;
+  failed: boolean;
+  collection?: Pick<AlertInvestigationCollectionEvent, 'observedAt' | 'outcome'> | 'empty' | 'unavailable' | undefined;
+};
+
 export type AlertInvestigationSnapshot = {
   alertId: number;
   window: { start: number; end: number; anchor: number };

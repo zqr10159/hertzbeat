@@ -16,6 +16,7 @@
  */
 
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMemo } from 'react';
 
 import { useSession } from '@/core/auth/session-context';
 import { servicesQueryRoot } from '@/shared/service-catalog/service-profile';
@@ -26,6 +27,7 @@ import { AlertInvestigationContractError } from '../api/alert-investigation-sche
 import type { AlertInvestigationViewState } from '../model/alert-investigation-contract';
 import { createAlertInvestigationPersesResults } from '../model/alert-investigation-perses-model';
 import type { AlertInvestigationRoute } from '../model/alert-investigation-route';
+import { useCurrentAlert } from './use-current-alert';
 import { alertInvestigationQueryKeys } from './alert-investigation-query-keys';
 
 export function useAlertInvestigationController(route: AlertInvestigationRoute) {
@@ -35,27 +37,36 @@ export function useAlertInvestigationController(route: AlertInvestigationRoute) 
   const workspaceId = session.session?.workspaceId ?? undefined;
   const queryScope = readyRoute && workspaceId ? { readyRoute, workspaceId } : undefined;
   const refreshRevision = useSharedTimeOptional()?.refreshRevision ?? 0;
+  const queryKey = queryScope
+    ? alertInvestigationQueryKeys.detail(
+        queryScope.workspaceId,
+        queryScope.readyRoute.alertId,
+        queryScope.readyRoute.window,
+        refreshRevision
+      )
+    : ['alert-investigation', 'inactive'];
   const query = useQuery({
-    queryKey: queryScope
-      ? alertInvestigationQueryKeys.detail(
-          queryScope.workspaceId,
-          queryScope.readyRoute.alertId,
-          queryScope.readyRoute.window,
-          refreshRevision
-        )
-      : ['alert-investigation', 'inactive'],
+    queryKey,
     queryFn: queryScope
       ? ({ signal }) => loadAlertInvestigation(queryScope.readyRoute.alertId, queryScope.readyRoute.window, signal)
       : skipToken,
     retry: false,
     staleTime: 30_000
   });
+  const snapshot = query.error ? undefined : query.data;
+  const live = useCurrentAlert(queryKey, snapshot, query.dataUpdatedAt);
+  const perses = useMemo(() => snapshot && createAlertInvestigationPersesResults(snapshot), [snapshot]);
   return {
-    state: investigationState(route, query, session.loading, workspaceId),
+    state: investigationState(route, query, session.loading, workspaceId, perses),
+    current: live.current,
     refreshing: query.isFetching,
     refetch: async () => {
       if (!queryScope) return;
-      await Promise.all([query.refetch(), client.invalidateQueries({ queryKey: servicesQueryRoot, type: 'active' })]);
+      await Promise.all([
+        query.refetch(),
+        live.refresh(),
+        client.invalidateQueries({ queryKey: servicesQueryRoot, type: 'active' })
+      ]);
     }
   };
 }
@@ -67,7 +78,8 @@ function investigationState(
     error: Error | null;
   },
   sessionLoading: boolean,
-  workspaceId: string | undefined
+  workspaceId: string | undefined,
+  perses: ReturnType<typeof createAlertInvestigationPersesResults> | undefined
 ): AlertInvestigationViewState {
   if (route.kind !== 'ready') return { kind: 'invalid' as const };
   if (!workspaceId) return { kind: sessionLoading ? ('loading' as const) : ('unavailable' as const), route };
@@ -78,11 +90,11 @@ function investigationState(
       route
     };
   }
-  if (!query.data) return { kind: 'loading' as const, route };
+  if (!query.data || !perses) return { kind: 'loading' as const, route };
   return {
     kind: 'ready',
     route,
     snapshot: query.data,
-    perses: createAlertInvestigationPersesResults(query.data)
+    perses
   };
 }

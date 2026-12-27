@@ -63,6 +63,7 @@
       "route_owned": "Page time",
       "none": "No shared time",
       "unknown": "Time policy unknown",
+      "alertWindow": "Trigger window",
       "globalLabel": "{{range}} · {{refresh}}",
       "off": "Off",
       "remaining": "{{seconds}}s",
