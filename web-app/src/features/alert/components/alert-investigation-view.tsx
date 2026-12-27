@@ -15,9 +15,10 @@
  * limitations under the License.
  */
 
-import { Button, Tabs } from 'antd';
-import { useState, type ReactNode } from 'react';
+import { Button } from 'antd';
+import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { LineTabs } from '@/shared/line-tabs';
 
 import type {
   AlertInvestigationTraceSummary,
@@ -53,7 +54,8 @@ export function AlertInvestigationView(props: Props) {
   const { state, onBack, onRefresh, refreshing, onOpenChanges, changeEvidence, onOpenLog, onOpenTrace } = props;
   const { route, snapshot } = state;
   const { t } = useTranslation();
-  const [tab, setTab] = useState<string>();
+  const panelId = useId();
+  const [tab, setTab] = useState<Signal>();
   const activeKey = tab ?? signals.find(key => snapshot[key].state === 'ready') ?? 'logs';
   return (
     <section className={styles.workspace} data-alert-investigation="true" aria-label={t('alertInvestigation.title')}>
@@ -70,18 +72,21 @@ export function AlertInvestigationView(props: Props) {
           {changeEvidence}
         </section>
       )}
-      <Tabs
-        className={styles.signals ?? ''}
-        aria-label={t('alertInvestigation.availability')}
-        activeKey={activeKey}
-        onChange={setTab}
-        destroyOnHidden
-        items={signals.map(key => ({
-          key,
-          label: <SignalLabel {...{ snapshot }} name={key} />,
-          children: signalPanel(key, props)
-        }))}
-      />
+      <div className={styles.signals}>
+        <LineTabs
+          className={styles.tabs}
+          label={t('alertInvestigation.availability')}
+          panelId={panelId}
+          tabs={signals}
+          selected={activeKey}
+          onChange={setTab}
+        >
+          {name => <SignalLabel snapshot={snapshot} name={name} />}
+        </LineTabs>
+        <div role="tabpanel" id={panelId} aria-labelledby={panelId + '-' + activeKey} tabIndex={0}>
+          {signalPanel(activeKey, props)}
+        </div>
+      </div>
     </section>
   );
 }

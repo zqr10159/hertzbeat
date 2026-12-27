@@ -91,6 +91,46 @@ describe('AlertInvestigationView', () => {
     );
   });
 
+  it('keeps one focusable evidence tab and labels the mounted panel after keyboard navigation', () => {
+    const snapshot = alertInvestigationSnapshot();
+    render(
+      <AlertInvestigationView
+        state={{
+          kind: 'ready',
+          route: alertReadyRoute(),
+          snapshot,
+          perses: createAlertInvestigationPersesResults(snapshot)
+        }}
+        onBack={vi.fn()}
+        onOpenTrace={vi.fn()}
+        onOpenLog={vi.fn()}
+      />
+    );
+    const tabs = within(screen.getByRole('tablist', { name: 'alertInvestigation.availability' })).getAllByRole('tab');
+    const check = (index: number) => {
+      const current = tabs[index]!;
+      const panel = screen.getByRole('tabpanel');
+      expect(current).toHaveFocus();
+      expect(tabs.filter(tab => tab.tabIndex === 0)).toEqual([current]);
+      expect(current).toHaveAttribute('aria-selected', 'true');
+      expect(current).toHaveAttribute('aria-controls', panel.id);
+      expect(panel).toHaveAttribute('aria-labelledby', current.id);
+    };
+    tabs[0]!.focus();
+    check(0);
+    for (const [from, key, to] of [
+      [0, 'ArrowLeft', 4],
+      [4, 'ArrowRight', 0],
+      [0, 'End', 4],
+      [4, 'Home', 0],
+      [0, 'ArrowRight', 1]
+    ] as const) {
+      fireEvent.keyDown(tabs[from]!, { key });
+      check(to);
+    }
+    expect(screen.queryByTestId('perses-logs')).toBeNull();
+  });
+
   it('excludes a later failure from the alert shortcut while keeping every log in the investigation', () => {
     const snapshot = alertInvestigationSnapshot();
     const row = snapshot.logs.records[0]!;

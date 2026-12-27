@@ -15,9 +15,9 @@
  * limitations under the License.
  */
 
-import type { KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MetricView } from '@/platform/perses';
+import { LineTabs } from '@/shared/line-tabs';
 import styles from './metric-view-tabs.module.css';
 
 type Tab = 'chart' | 'split' | 'table' | 'number';
@@ -37,40 +37,16 @@ const labels = {
 export function MetricViewTabs({ mode, panelId, onChange, scalar = true }: Props) {
   const { t } = useTranslation();
   const tabs: Tab[] = scalar || mode === 'number' ? ['chart', 'table', 'number', 'split'] : ['chart', 'table', 'split'];
-  const selected = mode;
-  function navigate(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const next = {
-      Home: 0,
-      End: tabs.length - 1,
-      ArrowLeft: (index + tabs.length - 1) % tabs.length,
-      ArrowRight: (index + 1) % tabs.length
-    }[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    const tab = tabs[next]!;
-    event.currentTarget.parentElement?.querySelector<HTMLButtonElement>(`[data-metric-view-tab="${tab}"]`)?.focus();
-    if (tab !== selected) onChange(tab);
-  }
   return (
-    <div className={styles.tabs} role="tablist" aria-label={t('exploreMetric.resultDisplay')} data-hb-line-tabs="">
-      {tabs.map((value, index) => (
-        <button
-          key={value}
-          type="button"
-          role="tab"
-          data-metric-view-tab={value}
-          id={panelId ? `${panelId}-${value}` : undefined}
-          aria-controls={panelId}
-          aria-selected={selected === value}
-          tabIndex={selected === value ? 0 : -1}
-          onClick={() => {
-            if (value !== selected) onChange(value);
-          }}
-          onKeyDown={event => navigate(event, index)}
-        >
-          {t(labels[value])}
-        </button>
-      ))}
-    </div>
+    <LineTabs
+      className={styles.tabs}
+      label={t('exploreMetric.resultDisplay')}
+      panelId={panelId}
+      tabs={tabs}
+      selected={mode}
+      onChange={onChange}
+    >
+      {tab => t(labels[tab])}
+    </LineTabs>
   );
 }

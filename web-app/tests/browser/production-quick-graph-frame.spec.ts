@@ -47,7 +47,7 @@ test('metric samples tab remains readable in the dark theme', async ({ page }) =
   await tab.click();
   await expect(tab).toHaveAttribute('aria-selected', 'true');
   const result = await new AxeBuilder({ page })
-    .include('[data-metric-view-tab]')
+    .include('[data-hb-line-tabs] > [role="tab"]')
     .withRules(['color-contrast'])
     .analyze();
   expect(result.violations.flatMap(item => item.nodes.map(node => node.failureSummary))).toEqual([]);

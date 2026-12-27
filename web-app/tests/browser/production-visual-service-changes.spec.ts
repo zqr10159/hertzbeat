@@ -572,6 +572,31 @@ async function installAlert(page: Page, resolvedAt?: number) {
   await page.route('**' + endpoint + '?*', route => route.fulfill({ json: { code: 0, data, msg: null } }));
 }
 
+test('alert evidence tabs stay visible and keyboard accessible together at 390px', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installChanges(page);
+  await installAlert(page);
+  await page.goto(
+    '/alerts/7/investigate?' + new URLSearchParams({ ...range, timeZone: investigation.timeZone }).toString()
+  );
+  const root = page.locator('[data-alert-investigation]');
+  const bar = root.getByRole('tablist');
+  const tabs = bar.getByRole('tab');
+  await expect(tabs).toHaveCount(5);
+  await expect(root.getByRole('region', { name: 'Alert log records' })).toContainText('Checkout failed');
+  await bar.scrollIntoViewIfNeeded();
+  for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ ratio: 0.99 });
+  await tabs.first().press('End');
+  await expect(tabs.last()).toBeFocused();
+  await expect(tabs.last()).toHaveAttribute('aria-selected', 'true');
+  await tabs.last().press('ArrowRight');
+  await expect(tabs.first()).toBeFocused();
+  await expect(root.getByRole('tabpanel')).toContainText('Checkout failed');
+  expect(errors).toEqual([]);
+});
+
 test('keeps a later incident in the log list without promoting it above the resolved alert', async ({ page }) => {
   const resolved = minute(14);
   await installChanges(page);
