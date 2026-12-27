@@ -91,6 +91,15 @@ test('vendor chunks stay within the application chunk warning boundary', () => {
   assert.deepEqual(bundleLimits.persesDynamicRuntimeSources, ['src/platform/perses/runtime/perses-signal-runtime.tsx']);
 });
 
+test('production CSS modules keep readable selectors and a scope hash without source locations', async () => {
+  const configFile = fileURLToPath(new URL('../vite.config.ts', import.meta.url));
+  const production = await loadConfigFromFile({ command: 'build', mode: 'production' }, configFile);
+  const development = await loadConfigFromFile({ command: 'serve', mode: 'development' }, configFile);
+
+  assert.match(production.config.css?.modules?.generateScopedName ?? '', /^\[local\]_\[hash:base64:[6-9]\]$/);
+  assert.equal(development.config.css?.modules?.generateScopedName, undefined);
+});
+
 test('manual vendor splitting preserves dependency execution order', async () => {
   const configFile = fileURLToPath(new URL('../vite.config.ts', import.meta.url));
   const loadedConfig = await loadConfigFromFile({ command: 'build', mode: 'production' }, configFile);

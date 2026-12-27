@@ -54,7 +54,7 @@ const startupMessages = Object.fromEntries(
   })
 );
 
-export default defineConfig({
+const config = defineConfig({
   define: { __HB_STARTUP_MESSAGES__: JSON.stringify(startupMessages) },
   plugins: [react(), localeCatalogPlugin(fileURLToPath(new URL('./src/assets/i18n/', import.meta.url)))],
   resolve: {
@@ -162,3 +162,9 @@ export default defineConfig({
     hookTimeout: vitestResourcePolicy.timeoutMilliseconds
   }
 });
+
+export default defineConfig(({ command }) => ({
+  ...config,
+  // Production embeds every scoped name in both CSS and JS. Keep source line numbers in development only.
+  css: command === 'build' ? { modules: { generateScopedName: '[local]_[hash:base64:6]' } } : undefined
+}));
