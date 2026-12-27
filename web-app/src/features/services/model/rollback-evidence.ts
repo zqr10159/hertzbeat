@@ -24,15 +24,20 @@ import {
   type ChangeContext,
   type ChangeIdentity,
   type DeploymentEvent,
+  type RequestGroup,
   type Release
 } from './service-changes';
 
 type Deployment = Release & { event: DeploymentEvent };
-export type Phase = Pick<ChangeContext, 'workspaceId' | 'entityId' | 'start' | 'end'> & { row: Deployment };
+export type Phase = Pick<ChangeContext, 'workspaceId' | 'entityId' | 'start' | 'end'> & {
+  row: Deployment;
+  prior?: DeploymentEvent | undefined;
+};
 export type PhaseResult = Phase & { evidence: PhaseEvidence };
+export type GroupEvidence = RequestGroup & { role: 'target' | 'previous' | 'other' | 'unknown' };
 export type PhaseEvidence =
-  | { kind: 'measured'; requests: number; errors: number }
-  | { kind: 'noRequests' | 'unavailable' | 'mixed' | 'unverified' | 'loading' | 'outside' };
+  | { kind: 'measured' | 'mixed' | 'different' | 'unknown'; requests: number; errors: number; groups: GroupEvidence[] }
+  | { kind: 'noRequests' | 'unavailable' | 'unverified' | 'loading' | 'outside' };
 
 function uniqueSuccess(rows: Release[], row: Release | undefined, identity: ChangeIdentity): row is Deployment {
   return (
@@ -56,8 +61,20 @@ function sameArtifact(base: DeploymentEvent, restored: DeploymentEvent) {
   );
 }
 
+function phase(data: ChangeContext, row: Deployment, next?: Release, prior?: DeploymentEvent): Phase {
+  return {
+    row,
+    prior,
+    workspaceId: data.workspaceId,
+    entityId: data.entityId,
+    // Neither side owns events with the same millisecond timestamp as a cutover.
+    start: Math.max(data.start, row.time + 1),
+    end: next ? Math.min(data.end, next.time - 1) : data.end
+  };
+}
+
 export function rollbackPair(data: ChangeContext, rows: Release[], selected: Release | undefined) {
-  const { identity, workspaceId, entityId } = data;
+  const { identity } = data;
   if (data.state !== 'ready' || !identity || data.truncated || !uniqueSuccess(rows, selected, identity)) return;
   // Rows are newest first. An OTLP success also ends an interval, even without CI metadata.
   const successful = rows.filter(row => row.status === 'SUCCESS');
@@ -67,21 +84,29 @@ export function rollbackPair(data: ChangeContext, rows: Release[], selected: Rel
   const before = successful[afterIndex + 1];
   if (!uniqueSuccess(rows, after, identity) || !after.event.rollback || !uniqueSuccess(rows, before, identity)) return;
   const base = successful[afterIndex + 2];
-  const phase = (row: Deployment, next?: Release): Phase => ({
-    row,
-    workspaceId,
-    entityId,
-    // Neither side owns events with the same millisecond timestamp as a cutover.
-    start: Math.max(data.start, row.time + 1),
-    end: next ? Math.min(data.end, next.time - 1) : data.end
-  });
-  const baseline = uniqueSuccess(rows, base, identity) ? phase(base, before) : undefined;
+  const baseline = uniqueSuccess(rows, base, identity) ? phase(data, base, before) : undefined;
   return {
     baseline,
-    before: phase(before, after),
-    after: phase(after, successful[afterIndex - 1]),
+    before: phase(data, before, after, baseline?.row.event),
+    after: phase(data, after, successful[afterIndex - 1], before.event),
     restoredArtifact: !!baseline && sameArtifact(baseline.row.event, after.event)
   };
+}
+
+export function deploymentPlan(data: ChangeContext, rows: Release[], selected: Release | undefined) {
+  const rollback = rollbackPair(data, rows, selected);
+  if (rollback) return rollback;
+  const { identity } = data;
+  if (!identity || data.state !== 'ready' || data.telemetry !== 'ready' || data.truncated) return;
+  if (!uniqueSuccess(rows, selected, identity) || selected.event.rollback) return;
+  const successes = rows.filter(item => item.status === 'SUCCESS');
+  const index = successes.findIndex(item => item.key === selected.key);
+  const next = successes[index - 1];
+  const prior = successes[index + 1];
+  if (index < 0 || !uniqueSuccess(rows, prior, identity)) return;
+  const before = phase(data, selected, next, prior.event);
+  if (!phaseQuery(before)) return;
+  return { before, baseline: phase(data, prior, selected), after: undefined, restoredArtifact: false };
 }
 
 export function phaseQuery({ row, start, end }: Phase): ServicesQuery | undefined {
@@ -109,24 +134,40 @@ function sameWindow({ row, start, end, workspaceId, entityId }: Phase, data: Cha
 
 export function phaseEvidence(phase: Phase, data: ChangeContext): PhaseEvidence {
   const traffic = serviceTraffic(data);
-  if (!traffic || !sameWindow(phase, data)) return { kind: 'unavailable' };
+  if (!traffic?.groups || !sameWindow(phase, data)) return { kind: 'unavailable' };
   if (data.deployments.length || data.events.some(item => item.status === 'SUCCESS')) return { kind: 'unavailable' };
   const { requests, errors } = traffic;
   if (!requests) return { kind: 'noRequests' };
-  const verified = verifyTraffic(data, phase.row.event);
-  return verified ?? { kind: 'measured', requests, errors };
+  const groups = traffic.groups.map(group => ({ ...group, role: requestRole(phase, data, group) }));
+  groups.sort((a, b) => b.errors - a.errors || b.requests - a.requests);
+  return { kind: trafficKind(groups), requests, errors, groups };
 }
 
-function verifyTraffic(data: ChangeContext, event: DeploymentEvent): PhaseEvidence | undefined {
-  // Metrics may arrive from a drained process. Corroborate service request counts with traces only.
-  const versions = data.versions.filter(version => version.signals.includes('traces'));
-  const revisions = versions[0]?.revisions.filter(revision => revision.signals.includes('traces')) ?? [];
-  if (versions.length > 1 || revisions.length > 1) return { kind: 'mixed' };
+function trafficKind(groups: GroupEvidence[]) {
+  if (groups.length > 1) return 'mixed';
+  const role = groups[0]?.role;
+  if (role === 'target') return 'measured';
+  return role === 'unknown' ? 'unknown' : 'different';
+}
+
+export function rollbackFinding(evidence: PhaseEvidence) {
+  if (!('groups' in evidence)) return;
+  if (evidence.groups.some(group => group.role === 'previous')) return 'residual';
+  if (evidence.kind === 'measured' && !evidence.errors) return 'noErrors';
+}
+
+function requestRole(phase: Phase, data: ChangeContext, group: RequestGroup): GroupEvidence['role'] {
+  const { version, repositoryUrl, commitSha } = group;
+  if (!version || !repositoryUrl || !commitSha) return 'unknown';
+  const observed = data.versions.find(item => item.version === version && item.signals.includes('traces'));
   if (
-    versions[0]?.version !== event.version ||
-    !revisions[0] ||
-    revisions[0].repositoryUrl !== event.repositoryUrl ||
-    revisions[0].commitSha !== event.commitSha
+    !observed?.revisions.some(
+      item => item.repositoryUrl === repositoryUrl && item.commitSha === commitSha && item.signals.includes('traces')
+    )
   )
-    return { kind: 'unverified' };
+    return 'unknown';
+  const matches = (event?: DeploymentEvent) =>
+    event?.version === version && event.repositoryUrl === repositoryUrl && event.commitSha === commitSha;
+  if (matches(phase.row.event)) return 'target';
+  return matches(phase.prior) ? 'previous' : 'other';
 }

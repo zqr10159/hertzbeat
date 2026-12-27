@@ -19,26 +19,29 @@ import { DeploymentUnitOutlined, FileSearchOutlined } from '@ant-design/icons';
 import { Link, type LinkProps } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { ServicesQuery } from '@/shared/navigation/services-path';
+import type { ServiceLocation } from '@/shared/navigation/service-visit';
 import type { DeliverySettings } from '../model/delivery-settings';
 import { deliveryLinks } from '../model/delivery-links';
 import { formatMeasure } from '../model/insight-measure';
-import type { releaseSource } from '../model/release-investigation';
-import type { Release, serviceTraffic } from '../model/service-changes';
+import type { alertTraffic, releaseSource } from '../model/release-investigation';
+import type { Release } from '../model/service-changes';
 import type { ServiceInsight } from '../model/service-insights';
-import type { PhaseResult } from '../model/rollback-evidence';
+import { rollbackFinding, type PhaseResult } from '../model/rollback-evidence';
 import { PhaseCount, PhaseRun } from './rollback-review';
+import { RevisionTraffic } from './revision-traffic';
 import { AlertOffset, Outbound } from './change-release';
 import styles from './alert-release-summary.module.css';
 
 type Props = {
   query: ServicesQuery;
+  origin: ServiceLocation;
   selected: Release | undefined;
   reason: string;
   other: ServiceInsight | undefined;
   source: ReturnType<typeof releaseSource>;
   settings: DeliverySettings | undefined;
   finding: ServiceInsight | undefined;
-  traffic: ReturnType<typeof serviceTraffic>;
+  traffic: ReturnType<typeof alertTraffic>;
   loading: boolean;
   after: PhaseResult | undefined;
   metrics: Pick<LinkProps, 'to' | 'state'> | undefined;
@@ -59,10 +62,10 @@ export function AlertReleaseSummary(props: Props) {
       {selected && (
         <div className={styles.line}>
           {finding && <Impact finding={finding} />}
-          {finding?.kind === 'ERROR_RATE' && props.failedTrace && (
+          <WindowRequests {...props} />
+          {!props.other && props.failedTrace && (finding?.kind === 'ERROR_RATE' || !loading) && (
             <Link {...props.failedTrace}>{t('serviceMap.context.openFailedTrace')}</Link>
           )}
-          <WindowRequests {...props} />
           <CodeEvidence {...props} />
           {props.inspect && (
             <Link className={styles.inspect} {...props.inspect}>
@@ -71,7 +74,9 @@ export function AlertReleaseSummary(props: Props) {
           )}
         </div>
       )}
-      {props.after && <AfterRollback phase={props.after} settings={props.settings} />}
+      {props.after && (
+        <AfterRollback phase={props.after} settings={props.settings} query={query} origin={props.origin} />
+      )}
       {props.other && (
         <div className={styles.line}>
           <strong>{t('services.changes.windowFailure', { version: props.other.value })}</strong>
@@ -89,7 +94,7 @@ function WindowRequests({ loading, finding, other, traffic }: Props) {
   const number = new Intl.NumberFormat(i18n.language);
   return (
     <span>
-      {t('services.changes.windowRequests')}{' '}
+      {t(traffic.sample ? 'services.changes.traffic.commitRequests' : 'services.changes.windowRequests')}{' '}
       <strong>
         {number.format(traffic.errors)} / {number.format(traffic.requests)}
       </strong>
@@ -97,16 +102,26 @@ function WindowRequests({ loading, finding, other, traffic }: Props) {
   );
 }
 
-function AfterRollback({ phase, settings }: { phase: PhaseResult; settings: DeliverySettings | undefined }) {
+function AfterRollback({
+  phase,
+  settings,
+  query,
+  origin
+}: Pick<Props, 'query' | 'origin' | 'settings'> & { phase: PhaseResult }) {
   const { t } = useTranslation();
   const { row, evidence } = phase;
+  const finding = rollbackFinding(evidence);
   return (
-    <div className={styles.line}>
-      <span>{t('services.changes.rolledBackTo', { version: row.version })}</span>
-      <PhaseRun row={row} settings={settings} />
-      <span>{t('services.changes.afterErrors')}</span>
-      <PhaseCount evidence={evidence} />
-      {evidence.kind === 'measured' && evidence.errors > 0 && <strong>{t('services.changes.rollbackErrors')}</strong>}
+    <div>
+      <div className={styles.line}>
+        <span>{t('services.changes.rolledBackTo', { version: row.version })}</span>
+        <PhaseRun row={row} settings={settings} />
+        <span>{t('services.changes.afterErrors')}</span>
+        <PhaseCount evidence={evidence} />
+        {'errors' in evidence && evidence.errors > 0 && <strong>{t('services.changes.rollbackErrors')}</strong>}
+        {finding && <span>{t('services.changes.traffic.' + finding)}</span>}
+      </div>
+      <RevisionTraffic {...{ query, origin, settings, evidence }} />
     </div>
   );
 }

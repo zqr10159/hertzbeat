@@ -19,6 +19,7 @@ import { CopyOutlined, ExportOutlined } from '@ant-design/icons';
 import { Button } from 'antd';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { IssueSourceLinks } from '@/features/services';
 import { useEvidenceCopy } from './explore-evidence-copy';
 import styles from './log-issue-suspect.module.css';
 
@@ -89,6 +90,51 @@ export function EvidenceCopy({ text, label, showLabel }: { text: string; label: 
         {status !== 'idle' && <span key={sequence}>{t('explore.logFieldMenu.' + status)}</span>}
       </span>
     </>
+  );
+}
+
+type ReleaseCommitProps = {
+  range: NonNullable<NonNullable<IssueSourceLinks['attribution']>['range']>;
+  candidate: string;
+  deployment: string;
+};
+
+export function ReleaseCommits({ range, candidate, deployment }: ReleaseCommitProps) {
+  const { t } = useTranslation();
+  const { commits, truncated } = range;
+  const count = t(truncated ? 'explore.logIssues.suspect.releaseTruncated' : 'explore.logIssues.suspect.releaseCount', {
+    count: commits.length
+  });
+  const same = candidate === deployment;
+  const width = !same && candidate.slice(0, 12) === deployment.slice(0, 12) ? deployment.length : 12;
+  const roles = t(same ? 'explore.logIssues.suspect.sameCommit' : 'explore.logIssues.suspect.distinctCommits', {
+    candidate: candidate.slice(0, width),
+    deployment: deployment.slice(0, width)
+  });
+  const summary = (
+    <>
+      {count}
+      <span className={styles.hint}>{roles}</span>
+    </>
+  );
+  if (!commits.length) return <p className={styles.range}>{summary}</p>;
+  return (
+    <details className={styles.range}>
+      <summary>{summary}</summary>
+      <ol>
+        {commits.map(({ sha, href }) => (
+          <li key={sha}>
+            {sha === candidate && <span>{t('explore.logIssues.suspect.lineCommit')}</span>}
+            {sha === deployment && <span>{t('explore.logIssues.suspect.deployedCommit')}</span>}
+            <CommitSha
+              sha={sha}
+              href={href}
+              label={t('explore.logIssues.suspect.copyNearby', { sha: sha.slice(0, 12) })}
+            />
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }
 

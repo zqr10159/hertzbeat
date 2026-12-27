@@ -53,6 +53,23 @@ const revision = z.object({
   commitSha: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/u),
   signals
 });
+const failedRequest = z.object({
+  traceId: z.string().regex(/^(?!0+$)[0-9a-f]{32}$/u),
+  spanId: z.string().regex(/^(?!0+$)[0-9a-f]{16}$/u),
+  sampleTime: time
+});
+const requestGroup = z
+  .object({
+    version: text.nullish(),
+    repositoryUrl: revision.shape.repositoryUrl.nullish(),
+    commitSha: revision.shape.commitSha.nullish(),
+    requests: count.positive(),
+    errors: count,
+    sample: failedRequest.nullish()
+  })
+  .refine(
+    row => !!row.repositoryUrl === !!row.commitSha && row.errors <= row.requests && (!row.sample || row.errors > 0)
+  );
 const observation = z
   .object({
     version: text,
@@ -77,6 +94,13 @@ const changes = z.object({
     .max(100)
     .refine(rows => new Set(rows.map(item => item.version)).size === rows.length),
   telemetry: z.enum(['ready', 'unavailable']),
+  requestGroups: z
+    .array(requestGroup)
+    .max(100)
+    .refine(rows => {
+      const keys = rows.map(row => JSON.stringify([row.version, row.repositoryUrl, row.commitSha]));
+      return new Set(keys).size === rows.length;
+    }),
   deployments: z.array(z.object({ time, version: z.string().nullish(), logUid: z.string().nullish() })),
   trend: z.array(
     z.object({ time, requests: count, errors: count, latencyP95Ms: z.number().finite().nonnegative().nullish() })
@@ -111,8 +135,10 @@ function matchesQuery(scope: ChangeIdentity, query: ServicesQuery) {
   );
 }
 
-function emptySelection({ identity, previous, events, deployments, trend, versions }: ChangeContext) {
-  return !identity && !previous && [events, deployments, trend, versions].every(items => items.length === 0);
+function emptySelection({ identity, previous, events, deployments, trend, versions, requestGroups }: ChangeContext) {
+  return (
+    !identity && !previous && [events, deployments, trend, versions, requestGroups].every(items => items.length === 0)
+  );
 }
 
 function validScope(result: ChangeContext, query: ServicesQuery) {
@@ -130,6 +156,7 @@ function validEvidence(result: ChangeContext, scope: ChangeIdentity, inside: (va
   return (
     result.events.every(row => inside(row.time) && sameDeployment(scope, row)) &&
     result.deployments.every(row => inside(row.time)) &&
+    result.requestGroups.every(row => !row.sample || inside(row.sample.sampleTime)) &&
     result.versions.every(row => inside(row.firstSeen) && inside(row.lastSeen) && row.firstSeen <= row.lastSeen) &&
     result.trend.every(row => inside(row.time) && row.errors <= row.requests)
   );

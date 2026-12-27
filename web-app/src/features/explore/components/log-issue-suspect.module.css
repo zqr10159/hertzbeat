@@ -147,6 +147,24 @@
 .nearby summary {
   font-weight: var(--hb-font-weight-medium);
 }
+.range .hint {
+  display: block;
+  font-weight: var(--hb-font-weight-medium);
+}
+.range ol {
+  margin: 0;
+  padding-inline-start: var(--hb-space-6);
+}
+.range li {
+  padding-block: var(--hb-space-1);
+  font-size: var(--hb-font-size-secondary);
+  color: var(--hb-text-secondary);
+}
+.range li > span {
+  margin-inline-end: var(--hb-space-2);
+  font-weight: var(--hb-font-weight-strong);
+  color: var(--hb-text-primary);
+}
 @container (max-width: 30rem) {
   .evidence {
     grid-template-columns: minmax(0, 1fr);

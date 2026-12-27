@@ -63,6 +63,7 @@ const data: ChangeContext = {
     { ...event, eventId: '3', time: 2100, status: 'FAILED' }
   ],
   versions: [{ version: event.version, firstSeen: 2300, lastSeen: 4000, signals: ['logs', 'traces'], revisions: [] }],
+  requestGroups: [],
   deployments: [],
   candidates: [],
   monitors: [],

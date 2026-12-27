@@ -23,6 +23,13 @@ import { normalizeDeliveryUrl } from '@/shared/service-catalog/delivery-url';
 
 const hash = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/);
 const text = z.string().min(1);
+const commitRange = z.object({
+  commits: z
+    .array(hash)
+    .max(20)
+    .refine(commits => new Set(commits).size === commits.length),
+  truncated: z.boolean()
+});
 const comparison = z.object({
   repositoryUrl: text.refine(url => normalizeDeliveryUrl(url, 'suggestion') === url),
   source: text,
@@ -31,9 +38,10 @@ const comparison = z.object({
   baselineRevision: hash,
   baselineSource: text,
   baselineEventId: text,
-  state: z.enum(['changed', 'existing', 'unchanged'])
+  state: z.enum(['changed', 'existing', 'unchanged']),
+  range: commitRange.optional()
 });
-const result = z.discriminatedUnion('state', [
+const response = z.discriminatedUnion('state', [
   z.object({
     state: z.literal('matched'),
     commit: hash,
@@ -62,6 +70,17 @@ const result = z.discriminatedUnion('state', [
     ])
   })
 ]);
+const result = response.refine(row => {
+  if (row.state !== 'matched' || !row.comparison?.range) return true;
+  const { baselineRevision, range, state } = row.comparison;
+  return (
+    baselineRevision.length === row.revision.length &&
+    row.commit.length === row.revision.length &&
+    (!range.truncated || range.commits.length > 0) &&
+    range.commits.every(sha => sha.length === row.revision.length && sha !== baselineRevision) &&
+    (state !== 'existing' || !range.commits.includes(row.commit))
+  );
+});
 export type MatchedCommit = Extract<z.infer<typeof result>, { state: 'matched' }>;
 
 export function issueSuspectPath(scope: string, id: string) {

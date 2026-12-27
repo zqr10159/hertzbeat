@@ -24,6 +24,38 @@ function safeBase(value?: string | null) {
   return value && value === value.trim() ? normalizeDeliveryUrl(value) : undefined;
 }
 
+// Track matching prefixes so repeated wildcards never backtrack through untrusted paths.
+function matchesGlob(
+  values: string[],
+  pattern: string[],
+  wildcard: string,
+  matches: (value: string, part: string) => boolean
+) {
+  let prefixes = [true, ...values.map(() => false)];
+  for (const part of pattern) {
+    if (part === wildcard) {
+      const start = prefixes.indexOf(true);
+      if (start === -1) return false;
+      prefixes.fill(true, start);
+    } else {
+      prefixes = [false, ...values.map((value, i) => !!prefixes[i] && matches(value, part))];
+    }
+  }
+  return prefixes[values.length] === true;
+}
+
+function coversLine(paths: string[], path: string) {
+  return (
+    !paths.length ||
+    paths.some(pattern => {
+      if (!/[?*]/u.test(pattern)) return path === pattern || path.startsWith(pattern + '/');
+      return matchesGlob(path.split('/'), pattern.split('/'), '**', (name, segment) =>
+        matchesGlob([...name], [...segment], '*', (letter, token) => token === '?' || token === letter)
+      );
+    })
+  );
+}
+
 function gitLocation(event: Pick<DeploymentEvent, 'repositoryUrl'>, settings: DeliverySettings) {
   const url = safeBase(event.repositoryUrl)?.replace(/\.git$/u, '');
   if (!url) return;
@@ -32,7 +64,10 @@ function gitLocation(event: Pick<DeploymentEvent, 'repositoryUrl'>, settings: De
   );
   const first = locations[0];
   if (!first || locations.some(location => location.provider !== first.provider)) return;
-  return repositoryLinks(url, first.provider);
+  return {
+    ...repositoryLinks(url, first.provider),
+    covers: (path: string) => locations.every(location => coversLine(location.paths, path))
+  };
 }
 
 function runLink(base: string | undefined, value?: string | null) {
@@ -59,10 +94,11 @@ export function unconfirmedPipeline(event: DeploymentEvent | undefined, links: R
   return (event?.runUrl && !links.run) || (event?.jobUrl && !links.job) || (event?.deploymentUrl && !links.deployment);
 }
 
-type LineAttribution = {
+type LineAttribution<Commit> = {
   baselineVersion: string;
   baselineRevision: string;
   state: 'changed' | 'existing' | 'unchanged';
+  range?: { commits: Commit[]; truncated: boolean } | undefined;
 };
 type IssueLocation = { release: string; revision: string; commit: string; path: string; line: number };
 export type IssueSourceLinks = {
@@ -70,13 +106,13 @@ export type IssueSourceLinks = {
   deployment?: string;
   candidate?: string;
   line?: string;
-  attribution?: LineAttribution | undefined;
+  attribution?: LineAttribution<{ sha: string; href?: string | undefined }> | undefined;
   comparison?: { baseline: string; href: string };
 };
 export type IssueOccurrence = IssueLocation & {
   firstNs: string;
   comparison?:
-    | (LineAttribution & {
+    | (LineAttribution<string> & {
         repositoryUrl: string;
         source: string;
         eventId: string;
@@ -87,20 +123,32 @@ export type IssueOccurrence = IssueLocation & {
 };
 export type IssueSourceResolver = (location: IssueOccurrence) => IssueSourceLinks | undefined;
 
+function deployedLineLinks(location: IssueLocation, git: ReturnType<typeof gitLocation>): IssueSourceLinks | undefined {
+  if (!git) return;
+  if (git.rootOnly) return { repository: git.repository };
+  const { path, line, revision, commit } = location;
+  const deployment = git.commit(revision);
+  const candidate = git.commit(commit);
+  // Blame can cross renames. The stack always describes the deployed tree.
+  const target = git.file(revision, path, line);
+  if (deployment && candidate && target && git.covers(path))
+    return { repository: git.repository, deployment, candidate, line: target };
+}
+
 export function sourceLinks(
   location: IssueLocation,
   repositoryUrl: string,
-  settings: DeliverySettings
+  settings: DeliverySettings | undefined,
+  confirmed?: LineAttribution<string>
 ): IssueSourceLinks | undefined {
-  const { path, line, revision, commit } = location;
-  const git = gitLocation({ repositoryUrl }, settings);
-  if (git?.rootOnly) return { repository: git.repository };
-  const deployment = git?.commit(revision);
-  const candidate = git?.commit(commit);
-  // Blame can cross renames. The stack always describes the deployed tree.
-  const target = git?.file(revision, path, line);
-  if (git && deployment && candidate && target)
-    return { repository: git.repository, deployment, candidate, line: target };
+  const git = settings && gitLocation({ repositoryUrl }, settings);
+  const links = deployedLineLinks(location, git);
+  if (!confirmed) return links;
+  const { range, ...attribution } = confirmed;
+  if (!range) return { ...links, attribution };
+  const native = links?.line ? git : undefined;
+  const commits = range.commits.map(sha => ({ sha, href: native?.commit(sha) }));
+  return { ...links, attribution: { ...attribution, range: { commits, truncated: range.truncated } } };
 }
 
 export function versionDiff(

@@ -17,7 +17,7 @@
 
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { changesParams, loadChanges } from '../api/service-changes';
-import { phaseEvidence, phaseQuery, rollbackPair, type Phase, type PhaseEvidence } from '../model/rollback-evidence';
+import { phaseEvidence, phaseQuery, deploymentPlan, type Phase, type PhaseEvidence } from '../model/rollback-evidence';
 import type { ChangeContext, Release } from '../model/service-changes';
 import { servicesQueryKeys } from './services-query-keys';
 
@@ -41,8 +41,8 @@ export function usePhaseEvidence(phase: Phase | undefined): PhaseEvidence {
   return phaseEvidence(phase, read.data);
 }
 
-export function useRollbackEvidence(data: ChangeContext, rows: Release[], selected: Release | undefined) {
-  const plan = rollbackPair(data, rows, selected);
+export function useDeploymentEvidence(data: ChangeContext, rows: Release[], selected: Release | undefined) {
+  const plan = deploymentPlan(data, rows, selected);
   const baseline = usePhaseEvidence(plan?.baseline);
   const before = usePhaseEvidence(plan?.before);
   const after = usePhaseEvidence(plan?.after);
@@ -51,6 +51,6 @@ export function useRollbackEvidence(data: ChangeContext, rows: Release[], select
     restoredArtifact: plan.restoredArtifact,
     baseline: plan.baseline && { ...plan.baseline, evidence: baseline },
     before: { ...plan.before, evidence: before },
-    after: { ...plan.after, evidence: after }
+    after: plan.after && { ...plan.after, evidence: after }
   };
 }

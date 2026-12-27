@@ -25,8 +25,8 @@ import type { ChangeContext, ChangeIdentity } from '../model/service-changes';
 import { useReleaseInspection } from '../controller/use-release-inspection';
 import type { ServiceRuntimeSlot } from '../components/service-runtime-section';
 import type { ChangeSlots } from '../model/change-slots';
-import { useRollbackEvidence } from '../controller/use-rollback-evidence';
-import { RollbackReview } from '../components/rollback-review';
+import { useDeploymentEvidence } from '../controller/use-rollback-evidence';
+import { DeploymentReview } from '../components/rollback-review';
 import { ChangeSummary } from '../components/change-summary';
 import { ChangeImpact } from '../components/change-impact';
 import { ChangeHistory } from '../components/change-history';
@@ -53,7 +53,7 @@ export function ServiceChangeWorkspace(props: Props) {
   const inspection = useReleaseInspection(data, query, settings);
   const { rows, selected, version, diffUrl, restoreKey, inspectCommit } = inspection;
   const timeZone = query.timeZone ?? 'UTC';
-  const review = useRollbackEvidence(data, rows, selected);
+  const review = useDeploymentEvidence(data, rows, selected);
 
   return (
     <div className={styles.workspace}>
@@ -89,7 +89,7 @@ export function ServiceChangeWorkspace(props: Props) {
           findings={insights.result.data.findings}
         />
       )}
-      {review && <RollbackReview {...{ review, selected, select, settings, timeZone }} />}
+      {review && <DeploymentReview {...{ query, review, selected, select, settings, timeZone }} />}
       <ChangeTimeline
         {...{ start: data.start, end: data.end, trend: data.trend }}
         anchor={query.anchor}

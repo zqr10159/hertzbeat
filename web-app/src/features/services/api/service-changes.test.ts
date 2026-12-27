@@ -47,6 +47,7 @@ const data = {
   events: [event],
   versions: [],
   trend: [],
+  requestGroups: [],
   deployments: [],
   telemetry: 'unavailable',
   monitors: [],
@@ -54,6 +55,35 @@ const data = {
 };
 
 describe('changes boundary', () => {
+  it('accepts scoped SERVER failure examples only with their request group', () => {
+    const sample = { traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), sampleTime: 301 };
+    const group = {
+      version: '2.0',
+      requests: 3,
+      errors: 1,
+      sample,
+      repositoryUrl: 'https://git.example/acme/shop',
+      commitSha: 'a'.repeat(40)
+    };
+    const read = (requestGroups: unknown) => parseChanges({ ...data, telemetry: 'ready', requestGroups }, query, 'abc');
+    expect(read([group]).requestGroups).toEqual([group]);
+    expect(read([{ requests: 2, errors: 0 }]).requestGroups[0]?.requests).toBe(2);
+    for (const patch of [
+      { errors: 0 },
+      { errors: 4 },
+      { requests: 0 },
+      { commitSha: null },
+      { repositoryUrl: null },
+      { repositoryUrl: 'https://user@git.example/acme/shop' },
+      { commitSha: 'a'.repeat(8) },
+      { sample: { ...sample, sampleTime: 99 } },
+      { sample: { ...sample, spanId: 'bogus' } },
+      { sample: { ...sample, traceId: '0'.repeat(32) } }
+    ])
+      expect(() => read([{ ...group, ...patch }])).toThrow();
+    expect(() => read([group, group])).toThrow();
+    expect(() => read(undefined)).toThrow();
+  });
   it('accepts deploys without telemetry and refuses data from a different workspace, time or environment', () => {
     expect(parseChanges(data, query, 'abc').events[0]?.version).toEqual('2.0');
     for (const patch of [

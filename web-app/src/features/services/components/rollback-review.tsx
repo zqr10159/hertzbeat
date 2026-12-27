@@ -19,33 +19,37 @@ import { CheckOutlined, RollbackOutlined } from '@ant-design/icons';
 import { Button } from 'antd';
 import { useTranslation } from 'react-i18next';
 import { formatShortLocalTime, formatShortLocalTimeRange } from '@/shared/time';
+import type { ServicesQuery } from '@/shared/navigation/services-path';
 import type { DeliverySettings } from '../model/delivery-settings';
 import { deliveryLinks } from '../model/delivery-links';
 import type { PhaseEvidence, PhaseResult } from '../model/rollback-evidence';
 import { pipelineLabel, type Release } from '../model/service-changes';
 import { Outbound } from './change-release';
+import { RequestCount, RevisionTraffic } from './revision-traffic';
 import styles from './rollback-review.module.css';
 
 type Review = {
   before: PhaseResult;
-  after: PhaseResult;
+  after: PhaseResult | undefined;
   baseline: PhaseResult | undefined;
   restoredArtifact: boolean;
 };
 type Actions = {
+  query: ServicesQuery;
   selected: Release | undefined;
   select: (key: string) => void;
   settings: DeliverySettings | undefined;
   timeZone: string;
 };
 
-export function RollbackReview({ review, ...actions }: Actions & { review: Review }) {
+export function DeploymentReview({ review, ...actions }: Actions & { review: Review }) {
   const { t } = useTranslation();
+  const title = t(review.after ? 'services.changes.rollbackReview' : 'services.changes.traffic.comparison');
   return (
-    <section className={styles.review} aria-label={t('services.changes.rollbackReview')}>
+    <section className={styles.review} aria-label={title}>
       <div className={styles.heading}>
         <strong>
-          <RollbackOutlined aria-hidden /> {t('services.changes.rollbackReview')}
+          {review.after && <RollbackOutlined aria-hidden />} {title}
         </strong>
         <span>{t('services.changes.phaseMeasure')}</span>
         {review.restoredArtifact && (
@@ -56,8 +60,8 @@ export function RollbackReview({ review, ...actions }: Actions & { review: Revie
       </div>
       <ol className={styles.stages} aria-live="polite">
         {review.baseline && <Stage name="baseline" phase={review.baseline} {...actions} />}
-        <Stage name="before" phase={review.before} {...actions} />
-        <Stage name="after" phase={review.after} {...actions} />
+        <Stage name={review.after ? 'before' : 'selected'} phase={review.before} {...actions} />
+        {review.after && <Stage name="after" phase={review.after} {...actions} />}
       </ol>
     </section>
   );
@@ -66,12 +70,13 @@ export function RollbackReview({ review, ...actions }: Actions & { review: Revie
 function Stage({
   name,
   phase,
+  query,
   selected,
   select,
   settings,
   timeZone
 }: Actions & {
-  name: 'baseline' | 'before' | 'after';
+  name: 'baseline' | 'before' | 'after' | 'selected';
   phase: PhaseResult;
 }) {
   const { t } = useTranslation();
@@ -99,10 +104,12 @@ function Stage({
       </div>
       <div className={styles.line}>
         <PhaseRun row={row} settings={settings} />
+        {row.event.commitSha && <code title={row.event.commitSha}>{row.event.commitSha.slice(0, 8)}</code>}
         <time title={period} dateTime={new Date(row.time).toISOString()}>
           {formatShortLocalTime(row.time, { timeZone })}
         </time>
       </div>
+      <RevisionTraffic {...{ evidence, query, settings }} />
     </li>
   );
 }
@@ -114,9 +121,12 @@ export function PhaseRun({ row, settings }: Pick<Actions, 'settings'> & { row: R
 }
 
 export function PhaseCount({ evidence }: { evidence: PhaseEvidence }) {
-  const { t, i18n } = useTranslation();
-  if (evidence.kind !== 'measured') return <span>{t('services.changes.phase.' + evidence.kind)}</span>;
-  const format = new Intl.NumberFormat(i18n.language);
-  const count = format.format(evidence.errors) + ' / ' + format.format(evidence.requests);
-  return <strong className={evidence.errors ? styles.errors : styles.clean}>{count}</strong>;
+  const { t } = useTranslation();
+  if (!('groups' in evidence)) return <span>{t('services.changes.phase.' + evidence.kind)}</span>;
+  return (
+    <>
+      {evidence.kind !== 'measured' && <span>{t('services.changes.phase.' + evidence.kind)}</span>}
+      <RequestCount {...evidence} verified={evidence.kind === 'measured'} />
+    </>
+  );
 }

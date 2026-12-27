@@ -16,7 +16,7 @@
  */
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Grid } from 'antd';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -207,6 +207,62 @@ it.each(['changed', 'existing', 'unchanged'])(
     expect(writeText).toHaveBeenCalledWith('git diff ' + comparison.baselineRevision + ' ' + evidence.revision);
   }
 );
+
+const releaseComparison = {
+  state: 'changed',
+  baselineVersion: '1.9',
+  baselineRevision: 'd'.repeat(64),
+  repositoryUrl: 'https://git.example.org/team/app',
+  source: 'ci',
+  eventId: '2',
+  baselineSource: 'ci',
+  baselineEventId: '1'
+};
+
+it('shows the verified range in server order, labels the two roles and keeps the diff available', async () => {
+  const commits = [evidence.revision, 'e'.repeat(64), evidence.commit];
+  const range = { commits, truncated: false };
+  const repository = releaseComparison.repositoryUrl;
+  const entries = commits.map(sha => ({ sha, href: repository + '/-/commit/' + sha }));
+  const href = repository + '/-/compare/' + releaseComparison.baselineRevision + '..' + evidence.revision;
+  sourceFor.mockReturnValue({
+    attribution: { ...releaseComparison, range: { ...range, commits: entries } },
+    comparison: { baseline: releaseComparison.baselineVersion, href }
+  });
+  renderIssues(true, '2.1');
+  const comparison = { ...releaseComparison, range };
+  suspect.mockResolvedValueOnce({ ...evidence, release: '2.1', firstNs: issue.firstNs, comparison });
+  const summary = await screen.findByText('explore.logIssues.suspect.releaseCount');
+  expect(sourceFor).toHaveBeenCalledWith(expect.objectContaining({ comparison }));
+  expect(screen.getByText('explore.logIssues.suspect.distinctCommits')).toBeVisible();
+  expect(screen.queryByText(evidence.nearby[0]!)).toBeNull();
+  expect(screen.getByRole('link', { name: /serviceMap.context.viewGitDiff/ })).toHaveAttribute('href', href);
+  expect(screen.getByRole('button', { name: 'explore.logIssues.suspect.copyDiff' })).toBeVisible();
+  const details = summary.closest('details')!;
+  expect(details).not.toHaveAttribute('open');
+  fireEvent.click(summary);
+  const rows = within(details).getAllByRole('listitem');
+  expect(rows.map(row => row.querySelector('code')?.textContent)).toEqual(commits);
+  expect(rows[0]).toHaveTextContent('explore.logIssues.suspect.deployedCommit');
+  expect(rows[2]).toHaveTextContent('explore.logIssues.suspect.lineCommit');
+  for (const entry of entries) {
+    const link = within(details).getByRole('link', { name: entry.sha });
+    expect(link).toHaveAttribute('href', entry.href);
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  }
+});
+
+it('never promotes the raw range or directory history when the service rejects the comparison', async () => {
+  const sha = 'e'.repeat(64);
+  const comparison = { ...releaseComparison, range: { commits: [sha], truncated: false } };
+  sourceFor.mockReturnValue({ repository: releaseComparison.repositoryUrl });
+  renderIssues(true, '2.1');
+  suspect.mockResolvedValueOnce({ ...evidence, firstNs: issue.firstNs, release: '2.1', comparison });
+  expect(await screen.findByText('explore.logIssues.suspect.candidateHint')).toBeVisible();
+  expect(screen.queryByText(sha)).toBeNull();
+  expect(screen.queryByText('explore.logIssues.suspect.releaseCount')).toBeNull();
+  expect(screen.getByText(evidence.nearby[0]!).closest('a')).toBeNull();
+});
 
 it('uses service-confirmed source links for the matching first occurrence and deployed line', async () => {
   const repo = 'https://github.com/company/invoice';

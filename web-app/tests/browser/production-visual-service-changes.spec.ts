@@ -75,6 +75,7 @@ const empty = {
   end,
   candidates: [],
   events: [],
+  requestGroups: [],
   deployments: [],
   versions: [],
   trend: [],
@@ -133,8 +134,13 @@ function comparison(params: URLSearchParams) {
   };
 }
 
-async function installChanges(page: Page, context: typeof ready | typeof history = ready) {
+async function installChanges(page: Page, context: typeof ready | typeof history = ready, mixed = false) {
   await installBackendContract(page, { setupComplete: true, authenticated: true });
+  await page.route('**/observations/context/changes?*', route => {
+    const params = new URL(route.request().url()).searchParams;
+    const data = params.get('start') === range.start ? context : phaseResponse(context, params, mixed);
+    return route.fulfill({ json: { code: 0, data } });
+  });
   await page.route('**/observations/context/comparison?*', route => {
     const data = comparison(new URL(route.request().url()).searchParams);
     return route.fulfill({ json: { code: 0, data, msg: null } });
@@ -144,7 +150,7 @@ async function installChanges(page: Page, context: typeof ready | typeof history
   const requests = context.trend.reduce((total, row) => total + row.requests, 0);
   const responses = new Map<string, unknown>([
     ['/api/entities/18/code-locations', settings],
-    [base + 'context/changes', context],
+
     [base + 'context/insights', { ...insights, comparableGroups: 0, requests }],
     [base + 'context/log-insights', { ...noData, comparableGroups: 0, logs: 0, classifiedLogs: 0, errors: null }],
     [base + 'context/infrastructure-insights', { ...noData, observedContainers: 0, observations: 0 }],
@@ -316,41 +322,104 @@ test('a rollback compares both deployed trees in reverse order in the release an
   await expect(dialog.getByRole('link', { name: 'View Git diff' })).toHaveAttribute('href', reverse);
 });
 
-async function installRollback(page: Page) {
+function phaseResponse(context: typeof ready | typeof history, params: URLSearchParams, mixed: boolean) {
+  const stages = context.events.filter(event => event.status === 'SUCCESS').reverse();
+  const index = stages.findIndex(event => event.time + 1 === Number(params.get('start')));
+  const previous = stages[index];
+  const to = stages[index + 1]?.time;
+  const stop = to ? to - 1 : end;
+  expect(Object.fromEntries(params)).toEqual({ ...identity, start: String(previous.time + 1), end: String(stop) });
+  const point = ready.trend.find(item => item.time > previous.time && item.time <= stop)!;
+  const signals = ['traces'];
+  const { version, repositoryUrl, commitSha } = previous;
+  const after = mixed && previous.rollback;
+  const requestGroups = after
+    ? [
+        { version, repositoryUrl, commitSha, requests: 7, errors: 0 },
+        {
+          version,
+          repositoryUrl,
+          commitSha: deployed.commitSha,
+          requests: 3,
+          errors: 2,
+          sample: { ...sample, sampleTime: point.time }
+        },
+        { requests: 2, errors: 0 }
+      ]
+    : [{ version, repositoryUrl, commitSha, requests: point.requests, errors: point.errors }];
+  const revisions = [{ repositoryUrl, commitSha, signals }];
+  if (after) revisions.push({ repositoryUrl, commitSha: deployed.commitSha, signals });
+  return {
+    ...ready,
+    start: previous.time + 1,
+    end: stop,
+    events: [],
+    previous,
+    trend: [after ? { ...point, errors: 2 } : point],
+    requestGroups,
+    versions: [{ firstSeen: point.time, lastSeen: point.time, version, signals, revisions }]
+  };
+}
+
+async function installRollback(page: Page, mixed = false) {
   const original = { ...baseline, artifact: 'sha256:' + 'a'.repeat(64) };
   const restored = { ...release(baseline.version, 16, 'a'), rollback: true, artifact: original.artifact };
-  const stages = [original, deployed, restored];
-  await installChanges(page, { ...ready, events: [restored, failed, deployed, original] });
-  await page.route('**/context/changes?*', route => {
-    const params = new URL(route.request().url()).searchParams;
-    if (params.get('start') === range.start) return route.fallback();
-    const index = stages.findIndex(stage => stage.time + 1 === Number(params.get('start')));
-    const previous = stages[index];
-    const to = stages[index + 1]?.time;
-    const stop = to ? to - 1 : end;
-    expect(Object.fromEntries(params)).toEqual({ ...identity, start: String(previous.time + 1), end: String(stop) });
-    const point = ready.trend[index];
-    const signals = ['traces'];
-    const data = {
-      ...ready,
-      start: previous.time + 1,
-      end: stop,
-      events: [],
-      previous,
-      trend: [point],
-      versions: [
-        {
-          firstSeen: point.time,
-          lastSeen: point.time,
-          version: previous.version,
-          signals,
-          revisions: [{ repositoryUrl, commitSha: previous.commitSha, signals }]
-        }
-      ]
-    };
-    return route.fulfill({ json: { code: 0, data } });
-  });
+  const current = mixed ? { ...deployed, version: baseline.version } : deployed;
+  await installChanges(page, { ...ready, events: [restored, failed, current, original] }, mixed);
 }
+
+test('compares the previous and current deployment until the next success even before a rollback', async ({ page }) => {
+  await installChanges(page);
+  await page.goto(url);
+  const review = page.getByRole('region', { name: 'Before and after deployment' });
+  const stages = review.getByRole('listitem');
+  await expect(stages).toHaveCount(2);
+  await expect(stages.first()).toContainText('2 / 20');
+  await expect(stages.last()).toContainText('2 / 10');
+  await expect(stages.last()).toHaveAttribute('aria-current', 'true');
+  await expect(stages.last().getByRole('link')).toHaveAttribute('href', pipeline.url + '/6');
+  await expect(review).not.toContainText('After rollback');
+});
+
+test('a reused version separates residual failure, target and unknown traffic with a direct trace return', async ({
+  page
+}) => {
+  await installRollback(page, true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  const review = page.getByRole('region', { name: 'Rollback verification' });
+  const after = review.getByRole('listitem').last();
+  for (const text of [
+    'Mixed request sources',
+    '2 / 12',
+    'Previous deployment',
+    '2 / 3',
+    'Target deployment',
+    '0 / 7',
+    'Unattributed',
+    '0 / 2'
+  ])
+    await expect(after).toContainText(text);
+  await expect(after.getByRole('link', { name: 'bbbbbbbb', exact: true })).toHaveAttribute(
+    'href',
+    repositoryUrl + '/commit/' + deployed.commitSha
+  );
+  await expect(after).not.toContainText('with no errors');
+  const failure = after.getByRole('link', { name: 'Open failed trace · 2.0 · bbbbbbbb' });
+  const target = new URL((await failure.getAttribute('href'))!, page.url());
+  expect(target.pathname).toBe('/explore');
+  expect(Object.fromEntries(target.searchParams)).toMatchObject({
+    ...sample,
+    signal: 'traces',
+    ...range,
+    timeZone: investigation.timeZone
+  });
+  const back = new URL(target.searchParams.get('servicesReturnTo')!, page.url());
+  expect(back.pathname).toBe('/observability/services');
+  expect(Object.fromEntries(back.searchParams)).toMatchObject({ ...identity, ...investigation });
+  await expectFitsHorizontally(review);
+  await checkAccessibility(page);
+});
 
 test('compares actual traffic in three cutover windows without combining the two runs of the original version', async ({
   page

@@ -36,6 +36,14 @@ export type DeploymentEvent = ChangeIdentity & {
   artifact?: Text;
 };
 export type ChangePoint = { time: number; requests: number; errors: number; latencyP95Ms?: number | null | undefined };
+export type RequestGroup = {
+  version?: Text;
+  repositoryUrl?: Text;
+  commitSha?: Text;
+  requests: number;
+  errors: number;
+  sample?: { traceId: string; spanId: string; sampleTime: number } | null | undefined;
+};
 type Signal = 'traces' | 'logs' | 'metrics';
 export type ObservedRelease = {
   version: string;
@@ -59,6 +67,7 @@ export type ChangeContext = {
   deployments: { time: number; version?: Text; logUid?: Text }[];
   truncated: boolean;
   trend: ChangePoint[];
+  requestGroups: RequestGroup[];
   monitors: { id: string; name: string }[];
 };
 export type Release = {
@@ -75,7 +84,13 @@ export function serviceTraffic(data: ChangeContext) {
   if (data.state !== 'ready' || data.telemetry !== 'ready' || data.truncated) return;
   const requests = data.trend.reduce((total, point) => total + point.requests, 0);
   const errors = data.trend.reduce((total, point) => total + point.errors, 0);
-  if (Number.isSafeInteger(requests) && Number.isSafeInteger(errors) && errors <= requests) return { requests, errors };
+  if (!Number.isSafeInteger(requests) || !Number.isSafeInteger(errors) || errors > requests) return;
+  // A late export between the two reads can change the totals. Keep the trend but drop disputed attribution.
+  const groups = data.requestGroups;
+  const complete =
+    groups.reduce((sum, row) => sum + row.requests, 0) === requests &&
+    groups.reduce((sum, row) => sum + row.errors, 0) === errors;
+  return { requests, errors, groups: complete ? groups : undefined };
 }
 
 export function sameDeployment(left: ChangeIdentity, right: ChangeIdentity) {

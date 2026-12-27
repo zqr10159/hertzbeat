@@ -42,6 +42,7 @@ const data: ChangeContext = {
   entityId: '3',
   events: [release],
   versions: [],
+  requestGroups: [],
   deployments: [],
   telemetry: 'unavailable',
   trend: [],

@@ -20,9 +20,11 @@ import {
   candidateRevisions,
   matchesRevision,
   selectRelease,
+  serviceTraffic,
   type ChangeContext,
   type DeploymentEvent,
   type ObservedRelease,
+  type RequestGroup,
   type Release
 } from './service-changes';
 import {
@@ -65,6 +67,25 @@ export function releaseSource(data: ChangeContext, rows: Release[], selected: Re
     return { kind: 'ambiguous', code };
   if (incomplete(data)) return { kind: 'partial', code };
   return observedSource(data, selected, code);
+}
+
+export function alertTraffic(
+  data: ChangeContext,
+  rows: Release[],
+  selected: Release | undefined,
+  source: Source
+): Pick<RequestGroup, 'requests' | 'errors' | 'sample'> | undefined {
+  const total = serviceTraffic(data);
+  if (!selected || !source.signals?.includes('traces')) return total;
+  const group = total?.groups?.find(
+    row =>
+      row.version === selected.version &&
+      row.repositoryUrl === source.code?.repositoryUrl &&
+      row.commitSha === source.code?.commitSha
+  );
+  const time = group?.sample?.sampleTime;
+  // A commit may be deployed repeatedly. Its sample must belong to the selected interval.
+  return time && time > selected.time && selectRelease(rows, time)?.key === selected.key ? group : total;
 }
 
 function observedSource(data: ChangeContext, selected: Release, code: Code | undefined): Source {
@@ -114,7 +135,7 @@ function confirmedLine(evidence: IssueOccurrence, rows: Release[], selected: Rel
     })
   )
     return;
-  return { state, baselineVersion, baselineRevision };
+  return { state, baselineVersion, baselineRevision, range: pair.range };
 }
 
 function observedCode(data: ChangeContext, rows: Release[], version: string) {
@@ -161,14 +182,12 @@ export function compareReleases(
     if (first === undefined) return;
     const repository = issueRepository(data, rows, evidence);
     if (!repository) return;
-    const links = settings && sourceLinks(evidence, repository, settings);
     const attribution = confirmedLine(evidence, rows, selected, first);
-    if (!attribution && (!links || evidence.comparison)) return links;
-    const result = { ...links, attribution };
+    const links = sourceLinks(evidence, repository, settings, attribution);
     // The last edit can predate both releases. Compare the deployed trees, never the line owner.
-    if (!links?.line || !baselineVersion) return result;
+    if (!links?.line || !baselineVersion || (evidence.comparison && !attribution)) return links;
     const href = diff(baselineVersion, evidence.release);
-    return href ? { ...result, comparison: { baseline: baselineVersion, href } } : result;
+    return href ? { ...links, comparison: { baseline: baselineVersion, href } } : links;
   };
   return { revisionFor, diff, sourceFor, baselineVersion };
 }

@@ -65,6 +65,7 @@ const evidence = {
   state: 'ready',
   entityId: '23',
   versions,
+  requestGroups: [],
   deployments: [],
   trend: [],
   monitors: [],
@@ -136,17 +137,31 @@ function phase(remainingErrors: number) {
     start: 4001,
     previous: rollback,
     events: [],
+    requestGroups: [
+      {
+        version: rollback.version,
+        repositoryUrl: repo,
+        commitSha: rollback.commitSha,
+        requests: 15,
+        errors: remainingErrors
+      }
+    ],
     versions: [
       { version: rollback.version, firstSeen: 4100, lastSeen: 4900, signals: ['traces'], revisions: [revision] }
     ],
     trend: [{ time: 4100, errors: remainingErrors, requests: 15 }]
   };
 }
-function setup(data: unknown, measurements: unknown = insights, after: unknown = phase(0)) {
+function setup(
+  data: unknown,
+  measurements: unknown = insights,
+  after: unknown = phase(0),
+  delivery: unknown = settings
+) {
   read.mockImplementation(path => {
     if (path.includes('/context/changes?start=4001')) return Promise.resolve(after);
     if (path.includes('/context/changes?')) return Promise.resolve(data);
-    if (path.endsWith('/23/code-locations')) return Promise.resolve(settings);
+    if (path.endsWith('/23/code-locations')) return Promise.resolve(delivery);
     if (path.includes('/context/insights?')) return Promise.resolve(measurements);
     throw new Error('Unexpected read');
   });
@@ -215,6 +230,33 @@ it('reports errors after the rollback and never infers recovery from its success
   expect(await screen.findByText('3 / 15')).toBeVisible();
   expect(screen.getByText('services.changes.rollbackErrors')).toBeVisible();
 });
+it('separates residual errors and links the exact failing request after a rollback back to this alert', async () => {
+  const restored = phase(2);
+  const sample = { traceId: '9'.repeat(32), spanId: 'c'.repeat(16), sampleTime: 4301 };
+  setup(evidence, insights, {
+    ...restored,
+    requestGroups: [
+      { ...restored.requestGroups[0], requests: 8, errors: 0 },
+      { version: deploy.version, repositoryUrl: repo, commitSha: deploy.commitSha, requests: 4, errors: 2, sample },
+      { requests: 3, errors: 0 }
+    ],
+    versions: [...restored.versions, { ...versions[0], firstSeen: 4100, lastSeen: 4400 }]
+  });
+  const result = render(view());
+  const trace = await screen.findByRole('link', { name: /services.changes.traffic.openFailure.*2.4.1/ });
+  expect(result.container).toHaveTextContent('services.changes.traffic.residual');
+  expect(result.container).toHaveTextContent('services.changes.traffic.unknown');
+  expect(result.container).toHaveTextContent('2 / 4');
+  expect(result.container).toHaveTextContent('0 / 8');
+  expect(result.container).toHaveTextContent('0 / 3');
+  expect(result.container).not.toHaveTextContent('services.changes.traffic.noErrors');
+  const target = new URL(trace.getAttribute('href')!, window.location.origin);
+  expect(target.searchParams.get('traceId')).toBe(sample.traceId);
+  expect(target.searchParams.get('spanId')).toBe(sample.spanId);
+  expect(target.searchParams.get('servicesReturnTo')).toContain('anchor=3200');
+  fireEvent.click(trace);
+  expect(screen.getByRole('status')).toHaveTextContent('"alertId":8');
+});
 it('identifies unavailable rollback traffic without replacing a failed read with zero', async () => {
   setup(evidence, insights, null);
   const result = render(view());
@@ -251,6 +293,65 @@ it('keeps a collection failure separate from 27 error-free requests with ordinar
   expect(block).toHaveTextContent('0 / 27');
   expect(screen.queryByRole('link', { name: 'services.changes.inspectCommit' })).toBeNull();
 });
+const sparse = {
+  ...evidence,
+  trend: [{ time: 3100, requests: 4, errors: 1 }],
+  requestGroups: [
+    {
+      version: deploy.version,
+      repositoryUrl: repo,
+      commitSha: deploy.commitSha,
+      requests: 1,
+      errors: 1,
+      sample: { traceId: error.traceId, spanId: error.spanId, sampleTime: error.seenAt }
+    },
+    { requests: 3, errors: 0 }
+  ]
+};
+const noComparison = { ...insights, requests: 4, findings: [], comparableGroups: 0, totalFindings: 0 };
+it('opens a single observed failure on the pre-alert commit without requiring a statistical comparison', async () => {
+  setup(sparse, noComparison);
+  const { container } = render(view());
+  const link = await screen.findByRole('link', { name: 'serviceMap.context.openFailedTrace' });
+  const params = new URL(link.getAttribute('href')!, window.location.origin).searchParams;
+  expect(Object.fromEntries(params)).toMatchObject({
+    traceId: error.traceId,
+    spanId: error.spanId,
+    start: '2000',
+    end: '5000',
+    timeZone: 'UTC'
+  });
+  expect(params.get('servicesReturnTo')).toContain('anchor=3200');
+  expect(container).toHaveTextContent('services.changes.traffic.commitRequests 1 / 1');
+  expect(container).not.toHaveTextContent('100%');
+  expect(read).toHaveBeenCalledTimes(4);
+  fireEvent.click(link);
+  expect(screen.getByRole('status')).toHaveTextContent('/alerts?status=firing');
+});
+it.each([
+  { ...sparse, trend: [{ time: 3100, requests: 5, errors: 1 }] },
+  { ...sparse, truncated: true },
+  { ...sparse, events: [{ ...deploy, time: error.seenAt }] },
+  { ...sparse, events: [{ ...deploy, commitSha: 'e'.repeat(40) }] },
+  {
+    ...sparse,
+    events: [deploy, { ...rollback, time: 3201 }],
+    requestGroups: [
+      { ...sparse.requestGroups[0], sample: { ...sparse.requestGroups[0]!.sample, sampleTime: 3250 } },
+      sparse.requestGroups[1]
+    ]
+  }
+])(
+  'does not associate a failure from a disputed revision, cutover or different rollout with the selected run (%#)',
+  async data => {
+    setup(data, noComparison);
+    const { container } = render(view());
+    await screen.findByText(/services.changes.preAlert/);
+    await waitFor(() => expect(container.querySelector('[aria-busy]')).toHaveAttribute('aria-busy', 'false'));
+    expect(screen.queryByRole('link', { name: 'serviceMap.context.openFailedTrace' })).toBeNull();
+    expect(container).not.toHaveTextContent('services.changes.traffic.commitRequests');
+  }
+);
 it('allows a matched error log without a trace comparison and removes the shortcut for another version', async () => {
   setup({ ...evidence, events: [deploy] }, { ...insights, findings: [], totalFindings: 0 });
   const result = render(view(query, deploy.version));
@@ -281,6 +382,21 @@ it('does not claim one commit for a conflicting version and does not invent a 0%
   await screen.findByText('services.changes.ambiguousRevision');
   expect(screen.queryByRole('link')).toBeNull();
   expect(viewResult.container).not.toHaveTextContent('0%');
+});
+it('keeps a verified CI run when a reused version cannot identify a single code revision', async () => {
+  const pipeline = { id: 'ship', url: 'https://ci.example.org/job/shop' };
+  const runUrl = pipeline.url + '/12';
+  const event = { ...deploy, pipelineId: pipeline.id, runUrl };
+  setup(
+    { ...evidence, events: [event, { ...deploy, time: 2100, eventId: '1', commitSha: 'e'.repeat(40) }] },
+    null,
+    null,
+    { ...settings, pipelines: [pipeline] }
+  );
+  render(view());
+  await screen.findByText('services.changes.ambiguousRevision');
+  expect(await screen.findByRole('link')).toHaveAttribute('href', runUrl);
+  expect(screen.queryByText('aaaaaaaa')).toBeNull();
 });
 it('keeps the rollback and elevated error version distinct even if the alert fired late', async () => {
   setup(evidence);

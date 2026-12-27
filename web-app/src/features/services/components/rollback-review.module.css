@@ -22,6 +22,29 @@
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
+.breakdown {
+  min-width: 0;
+  font-size: var(--hb-font-size-secondary);
+  overflow-wrap: anywhere;
+}
+.revision {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--hb-space-1) var(--hb-space-2);
+  padding-block: var(--hb-space-1);
+  border-top: 1px solid var(--hb-border-subtle);
+}
+.revision strong {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+.revision code {
+  font-size: inherit;
+}
+.breakdown summary {
+  cursor: pointer;
+}
 .heading,
 .line {
   display: flex;

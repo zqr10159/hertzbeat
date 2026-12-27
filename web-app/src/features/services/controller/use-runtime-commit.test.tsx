@@ -48,6 +48,7 @@ const evidence = {
   end: 800,
   events: [],
   candidates: [],
+  requestGroups: [],
   deployments: [],
   monitors: [],
   trend: [],

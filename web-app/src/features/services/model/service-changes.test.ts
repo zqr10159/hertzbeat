@@ -57,6 +57,7 @@ const context: ChangeContext = {
   events: [deployed],
   previous,
   versions: [{ version: '2.0', firstSeen: 260, lastSeen: 400, signals: ['traces'], revisions: [] }],
+  requestGroups: [],
   deployments: [],
   trend: [],
   monitors: [],
@@ -159,7 +160,10 @@ describe('release investigation', () => {
   });
 
   it('adapts source paths independently of the CI host and anchors a Gitea line to the deployed revision', () => {
-    const tea: DeliverySettings = { ...settings, locations: [{ ...settings.locations[0]!, provider: 'gitea' }] };
+    const tea: DeliverySettings = {
+      ...settings,
+      locations: [{ ...settings.locations[0]!, provider: 'gitea', paths: ['lib'] }]
+    };
     expect(deliveryLinks(deployed, tea)).toMatchObject({
       commit: repo + '/commit/' + deployed.commitSha,
       request: repo + '/pulls/25',
@@ -330,13 +334,105 @@ describe('code evidence for incident response', () => {
     expect(local?.attribution?.state).toBe('changed');
   });
 
+  describe('non-merge range for a verified line comparison', () => {
+    const commit = 'c'.repeat(40);
+    const commits = [revision.commitSha, 'e'.repeat(40), commit];
+    const comparison = {
+      state: 'changed' as const,
+      source: deployed.source,
+      eventId: deployed.eventId,
+      repositoryUrl: repo,
+      baselineVersion: previous.version,
+      baselineRevision: previous.commitSha,
+      baselineSource: previous.source,
+      baselineEventId: previous.eventId,
+      range: { commits, truncated: false }
+    };
+    const row = {
+      release: deployed.version,
+      firstNs: '260000000',
+      revision: revision.commitSha,
+      path: 'app/quote.java',
+      line: 10,
+      commit,
+      comparison
+    };
+    const resolve = (data = live, trusted?: DeliverySettings) =>
+      compareReleases(data, releases(data), selected, trusted).sourceFor;
+
+    it('builds ordered links with the configured repository provider and preserves the tree diff', () => {
+      for (const provider of ['gitlab', 'github', 'gitea', 'git'] as const) {
+        const bound = { ...settings, locations: [{ ...settings.locations[0]!, provider, paths: ['app/**'] }] };
+        const result = resolve(live, bound)(row);
+        const prefix = provider === 'gitlab' ? '/-/commit/' : '/commit/';
+        expect(result?.attribution?.range).toEqual({
+          truncated: false,
+          commits: commits.map(sha => ({ sha, href: provider === 'git' ? undefined : repo + prefix + sha }))
+        });
+        if (provider === 'gitlab') expect(result?.comparison?.href).toContain(previous.commitSha + '..' + row.revision);
+      }
+    });
+
+    it('keeps verified SHAs unlinked without a trusted repository binding', () => {
+      for (const trusted of [
+        undefined,
+        { ...settings, locations: [], suggestions: [{ repositoryUrl: repo, paths: [] }] },
+        { ...settings, locations: [{ ...settings.locations[0]!, repositoryUrl: repo + '-fork' }] }
+      ]) {
+        expect(resolve(live, trusted)(row)?.attribution?.range?.commits).toEqual(commits.map(sha => ({ sha })));
+      }
+    });
+
+    it('rejects mismatched events, superseded deployments and rollbacks on either side', () => {
+      for (const mismatch of [
+        { source: 'other' },
+        { eventId: 'other' },
+        { baselineSource: 'other' },
+        { baselineEventId: 'other' },
+        { repositoryUrl: repo + '-fork' }
+      ]) {
+        const bad = { ...row, comparison: { ...comparison, ...mismatch } };
+        expect(resolve(live, settings)(bad)?.attribution).toBeUndefined();
+      }
+      for (const data of [
+        { ...live, previous: { ...previous, rollback: true } },
+        { ...live, events: [{ ...deployed, rollback: true }] },
+        { ...live, events: [deployed, { ...deployed, eventId: 'retry', time: 255 }] },
+        { ...live, truncated: true }
+      ]) {
+        expect(resolve(data, settings)(row)?.attribution).toBeUndefined();
+      }
+    });
+
+    it('limits native line, candidate and release range links to safe lines in the bound source paths', () => {
+      const sibling = resolve(live, settings)({ ...row, path: 'another-service/quote.java' });
+      expect(sibling?.line).toBeUndefined();
+      expect(sibling?.candidate).toBeUndefined();
+      expect(sibling?.comparison).toBeUndefined();
+      expect(sibling?.attribution?.range?.commits.every(item => !item.href)).toBe(true);
+      const unsafe = resolve(live, settings)({ ...row, path: '../quote.java' });
+      expect(unsafe?.attribution?.range?.commits.some(entry => entry.href)).not.toBe(true);
+      const scoped = (paths: string[], path: string) => {
+        const bound = { ...settings, locations: [{ ...settings.locations[0]!, paths }] };
+        return resolve(live, bound)({ ...row, path })?.attribution?.range?.commits[1]?.href;
+      };
+      for (const paths of [[], ['app'], ['app/**'], ['app/quote.java'], ['src/**', 'app/**/*.java']]) {
+        expect(scoped(paths, row.path)).toBe(repo + '/-/commit/' + commits[1]);
+      }
+      expect(scoped(['app/**'], 'app-other/quote.java')).toBeUndefined();
+      expect(scoped(['app/*'], 'app/lib/quote.java')).toBeUndefined();
+      expect(scoped(['app/**/quote.????'], 'app/lib/quote.java')).toBe(repo + '/-/commit/' + commits[1]);
+      expect(scoped(['app/**/quote.????'], 'app/lib/quote.ts')).toBeUndefined();
+    });
+  });
+
   it('links the deployed line and its last edit only for the selected, confirmed log revision', () => {
     const row = {
       firstNs: '260000000',
       release: '2.0',
       revision: revision.commitSha,
       commit: 'c'.repeat(40),
-      path: 'src/a b.ts',
+      path: 'app/src/a b.ts',
       line: 31
     };
     const resolve = (data = live) => compareReleases(data, releases(data), selected, settings).sourceFor;
@@ -345,7 +441,7 @@ describe('code evidence for incident response', () => {
       repository: repo,
       deployment: repo + '/-/commit/' + row.revision,
       candidate: repo + '/-/commit/' + row.commit,
-      line: repo + '/-/blob/' + row.revision + '/src/a%20b.ts#L31',
+      line: repo + '/-/blob/' + row.revision + '/app/src/a%20b.ts#L31',
       comparison: { baseline: '1.0', href: repo + '/-/compare/' + previous.commitSha + '..' + row.revision }
     });
     for (const data of [

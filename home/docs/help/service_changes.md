@@ -135,6 +135,8 @@ First read `GET /api/entities/{entityId}/code-locations`. Send only `locations` 
 
 Each entity supports up to 32 unique repositories and 32 pipelines with unique IDs. Each repository needs a `paths` array with up to 32 relative patterns of at most 512 characters each. Use `[]` for the entire repository. To remove a repository independently, use `DELETE /api/entities/{entityId}/code-locations/{locationId}`. To remove a pipeline, omit it from the replacement list.
 
+Check that the bound paths cover the repository-relative stack file. Use a directory or filename, `*` and `?` within a segment, or `**` for zero or more path segments. For example, `src/main/java/shipping/**` covers `src/main/java/shipping/Quote.java`. Check this mapping if the service cannot open the native line and commit links.
+
 GET, PUT and DELETE return `data.revision`, a 64-character lowercase hexadecimal string for the confirmed settings. The UI sends that value in double quotes in `If-Match` on PUT and DELETE. Independent API clients may omit the header, but then a stale edit can overwrite someone else's changes. Keep `revision` out of the PUT body.
 
 For a conditional update, set `ENTITY_ID` to the verified entity ID. In a new, private directory, save the full GET response and prepare the editable body. Use Bash and the same read token as above.
@@ -255,6 +257,8 @@ In **Alert Center**, choose **Investigate** beside the alert name. For a group, 
 3. Use the error log closest to the alert to open the matching trace. A matching Span ID opens the span inspector. Use **Back to alert investigation** to restore the exact alert and its window. You can also choose **Open trace for failed request** from the version summary when available. Check the failed span's version, repository and commit against the deployment. The span can link to a commit when the same version and revision pair is confirmed by trace observations and the repository is trusted. Choose **Back to releases & changes** to continue with the same window.
 4. The investigation shows up to 100 logs and 50 traces closest to the trigger, using the log timestamp and trace start time. The sample can omit a matching trace. Check the linked monitor's last collection at or before the alert and compare the metrics, traces and logs. A check measures the service's availability. Use the telemetry and the delivery record to identify the running code. If you switch to a different deployment, choose **Back to deployment at alert time** to restore the original selection.
 
+Even without enough traffic for an error-rate comparison, **Failed / total requests for this commit in the window** can open a failed trace. Counts cover the version, repository and commit across the window. The sample must also fall strictly after the selected deployment and before the next success. When one version refers to multiple commits, use the verified pipeline link to check the build.
+
 ## Interpret the timeline
 
 - The page selects the latest success at or before the alert time, or the window end when there is no alert. If multiple successes share that millisecond, select a record yourself, even when the version tags match. Select another marker or history row to inspect a failure or rollback. `previous` is the last successful delivery API event strictly before the window. If several successes share that timestamp, the API omits the preceding release. Expand the window to inspect those events.
@@ -265,6 +269,8 @@ In **Alert Center**, choose **Investigate** beside the alert name. For a group, 
 - The page supports windows up to 24 hours. The changes API accepts up to 30 days, inclusive of both bounds. It returns up to 100 newest in-window delivery events. A `truncated` result may also reflect limits on candidate identities or other evidence. Narrow the window or query an exact deployment.
 
 ### Compare two releases
+
+Start with **Before and after deployment**. Select a success with an unambiguous preceding deployment. Each interval counts inbound requests until the next success, even when the version label is reused. Failed or cancelled builds do not end an interval. Each cutover millisecond is excluded.
 
 Choose **Compare versions**, then select a **Baseline version** and a **Comparison version**. Check version totals, endpoint changes and observed error types. The action needs two distinct versions observed in traces in the same window. Version labels for comparison are limited to 128 characters. A version found only in logs or metrics still appears under **Observed versions**. Request totals and latency require SERVER spans.
 
@@ -279,7 +285,8 @@ If metrics are missing from `signals`, check that the metric series retains `ser
 In **Releases & changes**, select the successful rollback or the success immediately before it. **Rollback verification** needs consecutive, unambiguous delivery records for the same service identity and a complete window. The restored event must report `rollback: true`.
 
 - Compare **failed / total service requests** for **Baseline** (the preceding success, if available), **Before rollback** and **After rollback**. Each interval stays inside the selected window, starting 1 ms after its deployment and ending 1 ms before the next success or at the window end. The millisecond of each cutover is excluded from both intervals.
-- Counts come from observed SERVER spans. Each interval needs one trace-observed version and repository/SHA pair matching the deployment. No requests, mixed versions or commits, missing evidence and a window too short to measure cannot establish recovery. Expand the window and recheck traffic.
+- `requestGroups` counts deduplicated SERVER spans. Check the version, repository and full SHA for the target, previous deployment, other commits and unattributed requests. CLIENT and INTERNAL spans can establish that a build was seen but do not count as inbound traffic. Follow **Open trace for failed request** on the affected group. If requests still reach the pre-rollback build, check routing and running instances.
+- Each group contains `requests`, `errors` and an optional failed `sample` with `traceId`, `spanId` and `sampleTime` in milliseconds. The response includes up to 100 groups. A clean observation requires traffic, a complete result, group totals matching `trend`, all requests matching the rollback target and no observed errors. Check sampling and window bounds for no traffic, mixed builds, short intervals or truncation.
 - **Rollback digest matches baseline** means the baseline and rollback events report the same version, repository, SHA and `sha256:` digest with 64 lowercase hexadecimal digits. Verify the actual artifact in CD. In **Alert investigation**, check **Resolved at** separately. **Time to resolve** runs from the alert trigger to its recorded resolution, independently of the rollback.
 
 ## Investigate errors in one version
@@ -314,7 +321,8 @@ hertzbeat:
           source-directory: services/checkout
 ```
 
-- Use one matching binding per workspace, log source, namespace, service and environment. A configured `environment` must match exactly. Omitting it allows line lookup across environments, which can overlap a specific binding. For deployment comparison, missing matches only missing.
+- A workspace, log source, namespace, service and environment can map to several repositories. Give each binding a distinct `repository-url` and report `vcs.repository.url.full` on the original error resource. One normalized URL must match. Missing, conflicting or duplicate matches leave the repository unresolved. A single binding without a URL supports local line lookup only.
+- A configured `environment` must match exactly. Omitting it allows lookup across environments, which can overlap a specific binding. For deployment comparison, missing matches only missing.
 - Use an absolute path to a read-only, complete local repository. Maintain its history separately. The deployed commit must be reachable from `HEAD`. Set `repository-url` to its trusted HTTPS root for deployment comparison.
 - For Python or unminified JavaScript, `/app/pay.py` in a stack trace maps to `services/checkout/pay.py` in this example. For Java, set `source-directory` to the package root, such as `services/checkout/src/main/java`.
 - Keep a unique `log.record.uid`, `service.version`, full lowercase deployment SHA and a stack with file and line (for example `exception.stacktrace`). The original log must resolve uniquely at the recorded nanosecond. The candidate is the most recent eligible edit to a stack line in the 90 days before that error.
@@ -332,6 +340,8 @@ Use full SHAs. The deployed commit must descend from the baseline and include th
 | `unchanged` | The candidate is absent from baseline history but the deployed line falls outside the diff. |
 
 A candidate can appear without a comparison. Missing evidence leaves the cause open. Test the failing input before attributing the incident.
+
+Expand the release commits to distinguish the last edit to the reported line from the deployed commit. `comparison.range.commits` lists up to 20 non-merge commits in `BASELINE_SHA..DEPLOYED_SHA` in Git topological order, newest first. `truncated` indicates more commits. Use the full SHAs or verified native links. If the range is missing, the line and comparison can still be available. Nearby commits in a source directory are separate from the release range.
 
 ### Reproduce a free shipping failure
 

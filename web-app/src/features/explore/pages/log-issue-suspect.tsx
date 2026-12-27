@@ -20,7 +20,7 @@ import { formatShortLocalTime } from '@/shared/time';
 import { LogIssueSampleLink } from './log-issue-sample-link';
 import type { IssueSourceResolver, IssueSourceLinks } from '@/features/services';
 import { LineComparison, SourceDetails } from '../components/log-issue-source';
-import { AttributionNotice, CodeLink, NearbyCommits } from '../components/log-issue-suspect';
+import { AttributionNotice, CodeLink, NearbyCommits, ReleaseCommits } from '../components/log-issue-suspect';
 import type { useLogIssueSuspect, MatchedCommit } from '../controller/use-log-issue-suspect';
 import type { LogExploreQuery } from '../model/explore-query';
 import type { IssueSample } from '../model/log-error-issues';
@@ -82,10 +82,13 @@ function CommitEvidence({
   const { t } = useTranslation();
   const options = { date: true, year: true, timeZone: query.timeZone };
   const first = Number(BigInt(evidence.firstNs) / 1_000_000n);
+  const { attribution, comparison } = links ?? {};
+  const range = attribution?.range;
   return (
     <>
       {!links && <p className={styles.hint}>{t('explore.logIssues.suspect.scope')}</p>}
-      {links?.attribution && <LineComparison current={evidence} attribution={links.attribution} />}
+      {attribution && <LineComparison current={evidence} attribution={attribution} />}
+      {range && <ReleaseCommits range={range} candidate={evidence.commit} deployment={evidence.revision} />}
       <dl className={styles.evidence}>
         <SourceDetails evidence={evidence} links={links} timeZone={query.timeZone} />
         <dt>{t('explore.logIssues.suspect.occurrence')}</dt>
@@ -101,13 +104,13 @@ function CommitEvidence({
           />
         </dd>
       </dl>
-      {!links?.attribution && <p className={styles.hint}>{t('explore.logIssues.suspect.candidateHint')}</p>}
-      {links?.comparison && (
-        <CodeLink href={links.comparison.href}>
-          {t('serviceMap.context.viewGitDiff')} · <bdi>{links.comparison.baseline}</bdi> → <bdi>{evidence.release}</bdi>
+      {!attribution && <p className={styles.hint}>{t('explore.logIssues.suspect.candidateHint')}</p>}
+      {comparison && (
+        <CodeLink href={comparison.href}>
+          {t('serviceMap.context.viewGitDiff')} · <bdi>{comparison.baseline}</bdi> → <bdi>{evidence.release}</bdi>
         </CodeLink>
       )}
-      <NearbyCommits commits={evidence.nearby} />
+      {!range && <NearbyCommits commits={evidence.nearby} />}
     </>
   );
 }
