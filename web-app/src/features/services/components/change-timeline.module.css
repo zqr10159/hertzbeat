@@ -20,6 +20,9 @@
   padding-block: var(--hb-space-4);
   border-block: 1px solid var(--hb-border-subtle);
 }
+.timeline:has([aria-haspopup='dialog'][aria-expanded='true']) :global(.ant-tooltip) {
+  display: none;
+}
 .tools {
   justify-content: space-between;
 }

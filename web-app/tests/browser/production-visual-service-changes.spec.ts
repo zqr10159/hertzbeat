@@ -708,6 +708,41 @@ test('expands a release thirty minutes before the trigger, inspects its change a
   await expect(panel.getByRole('link', { name: 'View deployment' })).toBeVisible();
 });
 
+test('opening release details clears the active timeline tooltip until the drawer closes', async ({ page }) => {
+  await installChanges(page);
+  await installAlert(page);
+  await page.goto(
+    '/alerts/7/investigate?' + new URLSearchParams({ ...range, timeZone: investigation.timeZone }).toString()
+  );
+  const chart = timeline(page);
+  const bar = chart.getByRole('img').first();
+  const tooltip = chart.getByRole('tooltip');
+  const changes = chart.getByRole('button', { name: /^Changes \(/u });
+  const drawer = page.getByRole('dialog', { name: 'Releases & changes' });
+  await bar.hover();
+  await expect(tooltip).toBeVisible();
+  // Check the first render, before the tooltip's delayed mouse-leave can hide an overlap.
+  const firstFrame = await changes.evaluateHandle(button => {
+    const tip = button.closest('section')!.querySelector('[role="tooltip"]')!;
+    const frame: { visible?: boolean } = {};
+    const observer = new MutationObserver(() => {
+      frame.visible = tip.getClientRects().length > 0;
+      observer.disconnect();
+    });
+    observer.observe(button, { attributeFilter: ['aria-expanded'] });
+    return frame;
+  });
+  await changes.press('Enter');
+  await expect(drawer).toBeVisible();
+  expect(await firstFrame.jsonValue()).toEqual({ visible: false });
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+  await expect(changes).toBeFocused();
+  await page.mouse.move(0, 0);
+  await bar.hover();
+  await expect(tooltip).toBeVisible();
+});
+
 test('pulses only the firing dot and respects reduced motion without a leading stripe', async ({ page }) => {
   await installChanges(page);
   await installAlert(page);
