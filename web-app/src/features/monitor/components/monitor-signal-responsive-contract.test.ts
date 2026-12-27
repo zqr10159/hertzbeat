@@ -33,7 +33,8 @@ describe('Monitor Signal View responsive contract', () => {
     expect(content).toMatch(/min-width:\s*0/);
     expect(content).toMatch(/overflow-x:\s*auto/);
     expect(content).not.toMatch(/overflow-x:\s*(hidden|clip)/);
-    expect(shellStyles).toMatch(/\.content\s*\{[^}]*padding:\s*22px 28px 40px/s);
+    expect(content).not.toMatch(/padding(?:-inline)?:/);
+    expect(shellStyles).toMatch(/\.routeContent\s*\{[^}]*padding:\s*22px 28px 40px/s);
     expect(signalStyles).toMatch(
       /@media \(max-width:\s*700px\)[\s\S]*\.workspace\s*\{[^}]*inline-size:\s*calc\(100vw - var\(--hb-shell-sidebar-width,\s*220px\) - 56px\)[^}]*max-inline-size:\s*100%/s
     );
