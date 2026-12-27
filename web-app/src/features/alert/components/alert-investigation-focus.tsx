@@ -37,66 +37,75 @@ export function AlertInvestigationFocus({ snapshot, timeZone, onOpenLog, onOpenT
   const { t } = useTranslation();
   const sample = alertErrorSample(snapshot);
   const { atAlert, event } = snapshot.collection;
-  if (!sample && !atAlert) return null;
-  const trace = sample?.trace;
+  if (!sample && !atAlert && !event) return null;
   return (
     <section className={styles.focus} aria-label={t('alertInvestigation.focus.title')}>
-      {sample && (
-        <div className={styles.sample}>
-          <div className={styles.line}>
-            <strong>{t('alertInvestigation.focus.nearest')}</strong>
-            <Moment value={sample.timestamp} timeZone={timeZone} />
-          </div>
-          <div className={styles.line}>
-            {sample.exception && <code>{sample.exception}</code>}
-            {sample.http && <span>{sample.http}</span>}
-            {sample.version && <span>{t('alertInvestigation.focus.version', { version: sample.version })}</span>}
-          </div>
-          <div className={styles.line}>
-            <Button size="small" onClick={() => onOpenLog(sample.record)}>
-              {t('alertInvestigation.focus.log')}
-            </Button>
-            {trace && (
-              <Button size="small" onClick={() => onOpenTrace(trace)}>
-                {t('alertInvestigation.focus.trace')}
-              </Button>
-            )}
-          </div>
-        </div>
+      {atAlert && <Reading event={atAlert} timeZone={timeZone} atTrigger />}
+      {event && (!atAlert || (event.observedAt > atAlert.observedAt && event.outcome !== atAlert.outcome)) && (
+        <Reading event={event} timeZone={timeZone} />
       )}
-      {atAlert && (
-        <div className={styles.monitor}>
-          <strong>{t('alertInvestigation.focus.monitor')}</strong>
-          <Reading label={t('alertInvestigation.focus.atAlert')} event={atAlert} timeZone={timeZone} />
-          {event && event.observedAt > atAlert.observedAt && (
-            <Reading label={t('alertInvestigation.focus.last')} event={event} timeZone={timeZone} />
-          )}
-        </div>
-      )}
+      {sample && <ErrorRow {...{ sample, timeZone, onOpenLog, onOpenTrace }} />}
     </section>
   );
 }
 
-function Reading({
-  label,
-  event,
-  timeZone
-}: {
-  label: string;
-  event: NonNullable<AlertInvestigationSnapshot['collection']['event']>;
-  timeZone: string;
+function ErrorRow({
+  sample,
+  timeZone,
+  onOpenLog,
+  onOpenTrace
+}: Omit<Props, 'snapshot'> & {
+  sample: NonNullable<ReturnType<typeof alertErrorSample>>;
 }) {
   const { t } = useTranslation();
-  const outcome = event.outcome.toLowerCase();
-  const known = outcome === 'failure' || outcome === 'success';
+  const { trace } = sample;
   return (
-    <div className={styles.line}>
-      <span>{label}</span>
-      <strong data-outcome={known ? outcome : undefined}>
-        {known ? t('alertInvestigation.focus.' + outcome) : event.outcome}
-      </strong>
-      <Moment value={event.observedAt} timeZone={timeZone} />
-      {event.metricSet && <code>{event.metricSet}</code>}
+    <div className={styles.row}>
+      <span className={styles.label}>{t('alertInvestigation.focus.nearest')}</span>
+      <div className={styles.facts}>
+        <strong data-outcome="FAILURE">{sample.severity}</strong>
+        {sample.http && <span>{sample.http}</span>}
+        {sample.exception && <code>{sample.exception}</code>}
+        {sample.version && <span>{t('alertInvestigation.focus.version', { version: sample.version })}</span>}
+        <Moment value={sample.timestamp} timeZone={timeZone} />
+      </div>
+      <div className={styles.actions}>
+        <Button type="link" size="small" onClick={() => onOpenLog(sample.record)}>
+          {t('alertInvestigation.focus.log')}
+        </Button>
+        {trace && (
+          <Button type="link" size="small" onClick={() => onOpenTrace(trace)}>
+            {t('alertInvestigation.focus.trace')}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Reading({
+  event,
+  timeZone,
+  atTrigger
+}: {
+  event: NonNullable<AlertInvestigationSnapshot['collection']['event']>;
+  timeZone: string;
+  atTrigger?: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className={styles.row}>
+      <span className={styles.label}>
+        {t(atTrigger ? 'alertInvestigation.focus.atAlert' : 'alertInvestigation.focus.last')}
+      </span>
+      <div className={styles.facts}>
+        <strong data-outcome={event.outcome}>
+          {t(event.outcome === 'FAILURE' ? 'alertInvestigation.focus.failure' : 'alertInvestigation.focus.success')}
+        </strong>
+        {event.metricSet && <code>{event.metricSet}</code>}
+        {event.durationMillis >= 0 && <span>{event.durationMillis} ms</span>}
+        <Moment value={event.observedAt} timeZone={timeZone} />
+      </div>
     </div>
   );
 }

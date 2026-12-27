@@ -21,14 +21,12 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: var(--hb-space-2) var(--hb-space-3);
-  padding: var(--hb-space-3) var(--hb-space-4);
-  border: 1px solid var(--hb-border-subtle);
-  border-radius: var(--hb-radius-md);
-  background: var(--hb-surface-container);
   overflow-wrap: anywhere;
 }
 
-.title {
+.title,
+.actions,
+.scope {
   display: flex;
   min-width: 0;
   flex-wrap: wrap;
@@ -37,7 +35,7 @@
 }
 
 .title h1,
-.title p,
+.scope p,
 .times,
 .times dd {
   margin: 0;
@@ -53,8 +51,25 @@
   white-space: normal;
 }
 
+.actions {
+  gap: 0;
+}
+.scope {
+  grid-column: 1 / -1;
+  column-gap: var(--hb-space-4);
+}
+.scope span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--hb-space-2);
+  color: var(--hb-text-secondary);
+}
+.scope bdi {
+  color: var(--hb-text-primary);
+}
 .times {
   display: flex;
+  font-size: var(--hb-font-size-secondary);
   grid-column: 1 / -1;
   flex-wrap: wrap;
   gap: var(--hb-space-1) var(--hb-space-4);
@@ -82,9 +97,10 @@
   .times > div {
     justify-content: space-between;
   }
-}
-
-@media (max-width: 500px) {
+  .actions {
+    grid-row: 1;
+    justify-content: space-between;
+  }
   .contextBand {
     grid-template-columns: minmax(0, 1fr);
   }

@@ -33,6 +33,12 @@ export function alertLifecycle({ alert, window }: AlertInvestigationSnapshot) {
   };
 }
 
+export function linkedMonitorName(id: number | null | undefined, labels: Record<string, string> | null) {
+  if (!id) return;
+  const name = labels?.instancename?.trim();
+  return name && /^[\p{L}\d_.: -]{1,128}$/u.test(name) && !isSensitiveFieldName(name) ? name : '#' + id;
+}
+
 export function alertDescription({ name, summary, content }: AlertInvestigationSnapshot['alert']) {
   // HTTP targets may carry signed query parameters. Keep only the path, even in accessible text.
   const text = (summary?.trim() || content?.trim())?.replace(/(\/[^\s?#]*)[?#]\S*/gu, '$1').trim();

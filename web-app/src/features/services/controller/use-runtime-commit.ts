@@ -16,7 +16,7 @@
  */
 
 import { deliveryLinks } from '../model/delivery-links';
-import { runtimeQuery, traceBuild, traceRevision, type RuntimeCommitScope } from '../model/runtime-commit';
+import { runtimeQuery, runtimeBuild, runtimeRevision, type RuntimeCommitScope } from '../model/runtime-commit';
 import { useDeliverySettings } from './use-delivery-settings';
 import { useServiceChangeRead } from './use-service-changes';
 
@@ -24,13 +24,13 @@ export type RuntimeCommit = {
   state: 'idle' | 'loading' | 'verified' | 'unverified' | 'unavailable';
   repository?: string | undefined;
   commit?: string | undefined;
-  run?: ReturnType<typeof traceBuild>;
+  run?: ReturnType<typeof runtimeBuild>;
 };
 
 export function useRuntimeCommit(scope: RuntimeCommitScope | undefined): RuntimeCommit {
   const query = scope && runtimeQuery(scope);
   const { read, data, workspace } = useServiceChangeRead(query ?? {});
-  const revision = read.isFetching ? undefined : traceRevision(scope, data);
+  const revision = read.isFetching ? undefined : runtimeRevision(scope, data);
   const entity = revision ? (data?.entityId ?? undefined) : undefined;
   const settings = useDeliverySettings(workspace ?? '', entity);
   if (!scope) return { state: 'idle' };
@@ -40,7 +40,7 @@ export function useRuntimeCommit(scope: RuntimeCommitScope | undefined): Runtime
 }
 
 type Resolution = Pick<ReturnType<typeof useServiceChangeRead>, 'read' | 'data'> & {
-  revision: ReturnType<typeof traceRevision>;
+  revision: ReturnType<typeof runtimeRevision>;
   scope: RuntimeCommitScope;
   settings: ReturnType<typeof useDeliverySettings>;
 };
@@ -53,6 +53,6 @@ function resolveCommit({ read, data, revision, settings, scope }: Resolution): R
   if (settings.isFetching || !settings.data) return { state: 'loading' };
   const { repository, commit } = deliveryLinks(revision, settings.data);
   return commit && repository
-    ? { state: 'verified', repository, commit, run: traceBuild(scope, data, settings.data) }
+    ? { state: 'verified', repository, commit, run: runtimeBuild(scope, data, settings.data) }
     : { state: 'unverified' };
 }

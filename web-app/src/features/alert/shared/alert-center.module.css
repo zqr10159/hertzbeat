@@ -329,6 +329,7 @@
 }
 .firingIdentity {
   display: flex;
+  min-width: 0;
   flex-wrap: wrap;
   gap: 4px 10px;
   color: var(--hb-text-secondary);
@@ -358,12 +359,15 @@
 }
 .alertScope {
   display: flex;
+  min-width: 0;
   flex-wrap: wrap;
+  overflow-wrap: anywhere;
   color: var(--hb-text-secondary);
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
   line-height: 18px;
 }
-.alertScopeValue:not(:last-child)::after {
+.alertScope > span:not(:last-child)::after {
   margin-inline: 6px;
   content: '·';
 }
@@ -434,20 +438,37 @@
 }
 
 /* Expanded alert evidence */
+.singleRecord {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  padding-inline: 8px;
+}
+.alertTable :global(.ant-collapse > .ant-collapse-item > .ant-collapse-header .ant-collapse-header-text) {
+  min-width: 0;
+  flex-shrink: 1;
+}
 .alertRecordHeader {
   display: flex;
   min-width: 0;
   align-items: flex-start;
   gap: 12px;
 }
-.alertRecordHeader :global(.ant-typography:last-child) {
+.alertRecordHeader :global(.ant-typography) {
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.singleRecord .statusBadge {
+  margin-inline-start: auto;
+}
 .alertRecordEvidence {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   padding-inline: 28px 8px;
+}
+.singleRecord .alertRecordEvidence {
+  padding-inline: 0;
 }
 .diagnosticActions {
   display: flex;
@@ -497,6 +518,15 @@
   grid-template-columns: 110px minmax(0, 1fr);
   align-items: start;
   gap: 8px;
+  overflow-wrap: anywhere;
+}
+.alertRecordMap :global(.ant-space-item) {
+  min-width: 0;
+  max-width: 100%;
+}
+.alertRecordMap :global(.ant-tag) {
+  margin-inline-end: 0;
+  white-space: normal;
 }
 
 /* Responsive layouts */
@@ -554,7 +584,15 @@
 }
 .resultSurface[data-compact='true'] .alertRecordHeader {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
+}
+.resultSurface[data-compact='true'] .singleRecord .statusBadge {
+  justify-self: start;
+  margin-inline-start: 0;
+}
+.resultSurface[data-compact='true'] .alertRecordMap {
+  grid-template-columns: minmax(0, 1fr);
 }
 .resultSurface[data-compact='true'] .alertRecordEvidence {
   padding: 0;
@@ -571,10 +609,6 @@
 }
 
 @media (max-width: 900px) {
-  .alertRecordHeader,
-  .alertRecordMap {
-    display: grid;
-  }
   .summaryLine {
     gap: 6px;
     padding-inline: 0;

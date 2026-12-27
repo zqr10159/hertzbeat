@@ -97,7 +97,7 @@ it.each(['member', 'suspect'])('keeps the original investigation through the %s 
   );
   render(<RouterProvider router={router} />);
   if (uid === 'suspect') fireEvent.click(screen.getByText('explore.logIssues.suspect.title'));
-  const name = uid === 'suspect' ? 'explore.logIssues.suspect.viewSample' : uid;
+  const name = uid === 'suspect' ? 'explore.logIssues.suspect.viewSample' : /00:00:01/;
   fireEvent.click(await screen.findByRole('link', { name }));
   await screen.findByText('sample');
   const location = router.state.location;

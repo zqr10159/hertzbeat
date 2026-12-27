@@ -19,7 +19,7 @@
   display: grid;
   max-width: 100%;
   min-width: 0;
-  gap: var(--hb-space-4);
+  gap: var(--hb-space-2);
 }
 
 .contextBand {
@@ -28,15 +28,15 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--hb-space-3);
-  padding: var(--hb-space-3) var(--hb-space-4);
-  border: 1px solid var(--hb-border-subtle);
-  border-radius: var(--hb-radius-md);
-  background: var(--hb-surface-container);
+  padding-block: var(--hb-space-1);
+  border-bottom: 1px solid var(--hb-border-subtle);
+  flex-wrap: wrap;
 }
 
 .contextBand > div {
   display: flex;
   min-width: 0;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--hb-space-3);
 }
@@ -57,7 +57,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.availability,
 .signalSection {
   min-width: 0;
   border: 1px solid var(--hb-border-subtle);
@@ -65,45 +64,24 @@
   background: var(--hb-surface-container);
 }
 
-.capabilityGrid {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-.capabilityGrid[data-count='3'] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.capabilityGrid[data-count='5'] {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-}
-
-.capability {
+.availability {
   display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--hb-space-1) var(--hb-space-3);
+  font-size: var(--hb-font-size-secondary);
+  color: var(--hb-text-secondary);
+}
+
+.availability > span {
   min-width: 0;
-  min-height: 56px;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--hb-space-2);
-  padding: var(--hb-space-3);
-  border-right: 1px solid var(--hb-border-subtle);
+  line-height: var(--hb-line-height-body);
+  overflow-wrap: anywhere;
 }
 
-.capability:last-child {
-  border-right: 0;
-}
-
-.stateTag {
-  flex: 0 0 auto;
+.availability > p {
+  flex-basis: 100%;
   margin: 0;
-}
-
-.stateTag:global(.ant-tag-green) {
-  color: color-mix(in srgb, var(--hb-status-available) 45%, var(--hb-text-primary));
-}
-
-.stateTag:global(.ant-tag-gold) {
-  color: color-mix(in srgb, var(--hb-status-degraded) 45%, var(--hb-text-primary));
 }
 
 .sectionHeader {
@@ -164,20 +142,5 @@
 
   .contextActions {
     flex-wrap: wrap;
-  }
-
-  .capabilityGrid,
-  .capabilityGrid[data-count='3'],
-  .capabilityGrid[data-count='5'] {
-    grid-template-columns: 1fr;
-  }
-
-  .capability {
-    border-right: 0;
-    border-bottom: 1px solid var(--hb-border-subtle);
-  }
-
-  .capability:last-child {
-    border-bottom: 0;
   }
 }

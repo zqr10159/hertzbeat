@@ -20,7 +20,7 @@ import { useTranslation } from 'react-i18next';
 import { formatShortLocalTime } from '@/shared/time';
 import { LogIssueSampleLink } from './log-issue-sample-link';
 import type { IssueSourceResolver, IssueSourceLinks } from '@/features/services';
-import { LineComparison, SourceDetails } from '../components/log-issue-source';
+import { SourceDetails } from '../components/log-issue-source';
 import { AttributionNotice, CodeLink, NearbyCommits, ReleaseCommits } from '../components/log-issue-suspect';
 import type { useLogIssueSuspect, MatchedCommit } from '../controller/use-log-issue-suspect';
 import type { LogExploreQuery } from '../model/explore-query';
@@ -61,7 +61,11 @@ export function LogIssueSuspect({
           query={query}
           uid={sample.uid}
           nanos={sample.nanos}
-          label={t(suspectKey('windowSample'), { release: sample.release })}
+          label={
+            sample.release?.trim()
+              ? t(suspectKey('windowSample'), { release: sample.release })
+              : t(suspectKey('viewSample'))
+          }
         />
       )}
     </AttributionNotice>
@@ -76,7 +80,24 @@ function issueLinks(evidence: MatchedCommit, first: string | null, release: stri
 }
 
 function isAvailableSample(row: IssueSample) {
-  return row.destination === 'ready' && row.uid && row.release?.trim();
+  return row.destination === 'ready' && row.uid;
+}
+
+function EvidenceScope({ links }: { links: IssueSourceLinks | undefined }) {
+  const { t } = useTranslation();
+  if (!links) return <p className={styles.hint}>{t(suspectKey('scope'))}</p>;
+  if (!links.beforeWindow) return null;
+  const { expand } = links.beforeWindow;
+  return (
+    <p className={styles.hint}>
+      {t(suspectKey('beforeWindow'))}{' '}
+      {expand && (
+        <Button type="link" size="small" onClick={expand}>
+          {t(suspectKey('expandRelease'))}
+        </Button>
+      )}
+    </p>
+  );
 }
 
 function CommitEvidence({
@@ -89,47 +110,51 @@ function CommitEvidence({
   links: IssueSourceLinks | undefined;
 }) {
   const { t } = useTranslation();
-  const options = { date: true, year: true, timeZone: query.timeZone };
-  const first = Number(BigInt(evidence.firstNs) / 1_000_000n);
-  const { attribution, comparison } = links ?? {};
-  const range = attribution?.range;
+  const range = links?.attribution?.range;
+  const peers = [evidence.commit, evidence.revision, ...(range?.commits.map(item => item.sha) ?? evidence.nearby)];
   return (
     <>
-      {!links && <p className={styles.hint}>{t(suspectKey('scope'))}</p>}
-      {links?.beforeWindow && (
-        <p className={styles.hint}>
-          {t(suspectKey('beforeWindow'))}{' '}
-          {links.beforeWindow.expand && (
-            <Button type="link" size="small" onClick={links.beforeWindow.expand}>
-              {t(suspectKey('expandRelease'))}
-            </Button>
-          )}
-        </p>
-      )}
-      {attribution && <LineComparison current={evidence} attribution={attribution} />}
-      {range && <ReleaseCommits range={range} candidate={evidence.commit} deployment={evidence.revision} />}
+      <EvidenceScope links={links} />
       <dl className={styles.evidence}>
-        <SourceDetails evidence={evidence} links={links} timeZone={query.timeZone} />
-        <dt>{t(suspectKey('occurrence'))}</dt>
-        <dd className={styles.sample}>
-          <time dateTime={new Date(first).toISOString()}>
-            {formatShortLocalTime(first, { ...options, milliseconds: true })}
-          </time>
-          <LogIssueSampleLink
-            query={query}
-            uid={evidence.uid}
-            nanos={evidence.firstNs}
-            label={t(suspectKey('viewSample'))}
-          />
-        </dd>
+        <SourceDetails {...{ evidence, links, peers }} timeZone={query.timeZone} />
+        <FirstSample evidence={evidence} query={query} />
+        {links?.repository && (
+          <>
+            <dt>{t('services.changes.repository')}</dt>
+            <dd>
+              <CodeLink href={links.repository}>{links.repository.replace(/^https:\/\//u, '')}</CodeLink>
+            </dd>
+          </>
+        )}
       </dl>
-      {!attribution && <p className={styles.hint}>{t(suspectKey('candidateHint'))}</p>}
-      {comparison && (
-        <CodeLink href={comparison.href}>
-          {t('serviceMap.context.viewGitDiff')} · <bdi>{comparison.baseline}</bdi> → <bdi>{evidence.release}</bdi>
-        </CodeLink>
+      {links && !links.attribution && !links.beforeWindow && (
+        <p className={styles.hint}>{t(suspectKey('candidateHint'))}</p>
       )}
-      {!range && <NearbyCommits commits={evidence.nearby} />}
+      {range ? (
+        <ReleaseCommits range={range} candidate={evidence.commit} deployment={evidence.revision} />
+      ) : (
+        <NearbyCommits commits={evidence.nearby} peers={peers} />
+      )}
+    </>
+  );
+}
+
+function FirstSample({ evidence, query }: { evidence: MatchedCommit; query: LogExploreQuery }) {
+  const { t } = useTranslation();
+  const options = { date: true, year: true, timeZone: query.timeZone, milliseconds: true };
+  const first = Number(BigInt(evidence.firstNs) / 1_000_000n);
+  return (
+    <>
+      <dt>{t(suspectKey('occurrence'))}</dt>
+      <dd className={styles.sample}>
+        <LogIssueSampleLink
+          query={query}
+          uid={evidence.uid}
+          nanos={evidence.firstNs}
+          label={t(suspectKey('viewSample'))}
+        />
+        <time dateTime={new Date(first).toISOString()}>{formatShortLocalTime(first, options)}</time>
+      </dd>
     </>
   );
 }

@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Button, Tag } from 'antd';
+import { Button } from 'antd';
 import { useTranslation } from 'react-i18next';
 
 import type { InvestigationTimeWindow } from '@/shared/query-context';
@@ -23,12 +23,6 @@ import { formatZonedTimeRange } from '@/shared/time';
 
 import type { InvestigationBlock, InvestigationEvidenceState } from '../model/explore-investigation-contract';
 import styles from './explore-investigation-view.module.css';
-
-export type AvailabilityItem = {
-  key: string;
-  label: string;
-  state: InvestigationEvidenceState;
-};
 
 export function InvestigationContextBand({
   window,
@@ -60,32 +54,33 @@ export function InvestigationContextBand({
 }
 
 export function InvestigationAvailability({
-  items,
-  ariaLabel,
-  stateLabels
+  states,
+  trace = false
 }: {
-  items: AvailabilityItem[];
-  ariaLabel?: string | undefined;
-  stateLabels?: Partial<Record<InvestigationEvidenceState, string>> | undefined;
+  states: Record<'logs' | 'traces' | 'metrics' | 'topology', InvestigationEvidenceState>;
+  trace?: boolean;
 }) {
   const { t } = useInvestigationTranslation();
   return (
     <section
       className={styles.availability}
-      data-investigation-availability
-      aria-label={ariaLabel ?? t('exploreInvestigation.availability')}
+      data-trace-availability={trace || undefined}
+      aria-label={t('exploreInvestigation.availability')}
     >
-      <div className={styles.capabilityGrid} data-count={items.length}>
-        {items.map(item => (
-          <div className={styles.capability} key={item.key}>
-            <strong>{item.label}</strong>
-            <Tag className={styles.stateTag ?? ''} color={stateTone(item.state)}>
-              {stateLabels?.[item.state] ??
-                t(`exploreInvestigation.states.${item.state === 'ready' ? 'available' : item.state}`)}
-            </Tag>
-          </div>
-        ))}
-      </div>
+      {Object.entries(states).map(([signal, state]) => {
+        const label = t(
+          !trace && signal === 'logs' ? 'explore.signals.logs' : 'exploreInvestigation.sections.' + signal
+        );
+        const explanation = t('exploreInvestigation.states.' + (state === 'ready' ? 'available' : state));
+        return (
+          <span key={signal} data-state={state} title={explanation} aria-label={`${label}: ${explanation}`}>
+            {label}: {t('exploreInvestigation.trace.availabilityStates.' + state)}
+          </span>
+        );
+      })}
+      {trace && (states.traces !== 'ready' || states.logs !== 'ready') && (
+        <p role="note">{t('exploreInvestigation.trace.correlationGap')}</p>
+      )}
     </section>
   );
 }
@@ -142,12 +137,6 @@ export function InvestigationBlockState({
         )}
     </div>
   );
-}
-
-function stateTone(state: AvailabilityItem['state']) {
-  if (state === 'ready') return 'green';
-  if (state === 'unavailable') return 'gold';
-  return 'default';
 }
 
 function useInvestigationTranslation() {

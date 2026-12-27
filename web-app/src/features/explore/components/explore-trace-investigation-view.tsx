@@ -30,7 +30,7 @@ import type { SpanRuntimeCommit } from '../model/trace-span-runtime';
 import { TraceSupportingEvidence } from './explore-trace-supporting-evidence';
 import { investigationPrimitiveMessages } from './explore-investigation-messages';
 import { InvestigationTraceEvidence } from './explore-investigation-trace-evidence';
-import { InvestigationContextBand } from './explore-investigation-view-primitives';
+import { InvestigationAvailability, InvestigationContextBand } from './explore-investigation-view-primitives';
 import styles from './explore-investigation-view.module.css';
 import workspaceStyles from './explore-trace-workspace.module.css';
 import { ExploreTraceDetailContext } from './explore-trace-detail-context';
@@ -138,37 +138,12 @@ function TraceInvestigationContext({
             onRefresh={onRefresh}
           />
         )}
-        <TraceAvailability gantt={gantt} logs={logs} metrics={metrics} topology={state.snapshot.dependencies.state} />
+        <InvestigationAvailability
+          trace
+          states={{ traces: gantt, logs, metrics, topology: state.snapshot.dependencies.state }}
+        />
       </div>
     </>
-  );
-}
-
-function TraceAvailability({
-  gantt,
-  logs,
-  metrics,
-  topology
-}: Record<'gantt' | 'logs' | 'metrics' | 'topology', InvestigationEvidenceState>) {
-  const { t } = useTranslation();
-  const states = { traces: gantt, logs, metrics, topology };
-  return (
-    <section
-      className={workspaceStyles.availability}
-      data-trace-availability
-      aria-label={t('exploreInvestigation.availability')}
-    >
-      {Object.entries(states).map(([signal, state]) => {
-        const label = t(`exploreInvestigation.sections.${signal}`);
-        const explanation = t(`exploreInvestigation.states.${state === 'ready' ? 'available' : state}`);
-        return (
-          <span key={signal} data-state={state} title={explanation} aria-label={`${label}: ${explanation}`}>
-            {label}: {t(`exploreInvestigation.trace.availabilityStates.${state}`)}
-          </span>
-        );
-      })}
-      {(gantt !== 'ready' || logs !== 'ready') && <p role="note">{t('exploreInvestigation.trace.correlationGap')}</p>}
-    </section>
   );
 }
 

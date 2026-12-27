@@ -17,6 +17,7 @@
 
 import { skipToken, useQuery } from '@tanstack/react-query';
 
+import { useRuntimeCommit } from '@/features/services';
 import { useSharedTimeOptional } from '@/shared/time';
 
 import { loadLogInvestigation } from '../api/explore-investigation-api';
@@ -25,6 +26,7 @@ import type { LogInvestigationViewState } from '../model/explore-investigation-c
 import { exploreInvestigationRoute } from '../model/explore-investigation-model';
 import { createLogInvestigationPersesResults } from '../model/explore-investigation-perses-model';
 import { exploreQueryContext, type LogExploreQuery } from '../model/explore-model';
+import { logCommitScope } from '../model/trace-span-runtime';
 import { exploreQueryKeys } from './explore-query-keys';
 import { useLogPreferenceScope } from './use-log-preference-scope';
 
@@ -51,9 +53,14 @@ export function useLogInvestigationController(query: LogExploreQuery) {
     refetchOnWindowFocus: false,
     staleTime: 30_000
   });
+  const state = logInvestigationState(query, route, request);
+  const evidenceCurrent = active && !request.isPlaceholderData && !request.isFetching && !request.error;
+  const scope = evidenceCurrent && query.source !== 'self' ? logCommitScope(state) : undefined;
+  const runtime = useRuntimeCommit(scope);
   return {
-    state: logInvestigationState(query, route, request),
-    evidenceCurrent: active && !request.isPlaceholderData && !request.isFetching && !request.error,
+    state,
+    evidenceCurrent,
+    runtimeCommit: scope ? runtime : undefined,
     refetch: () => (active ? request.refetch().then(() => undefined) : Promise.resolve())
   };
 }

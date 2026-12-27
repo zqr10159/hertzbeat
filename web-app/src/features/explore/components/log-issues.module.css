@@ -84,12 +84,25 @@
 .table th:nth-child(n + 3) {
   min-width: 8rem;
 }
+.table tr[aria-selected='true'] {
+  background: var(--hb-bg-selected);
+}
+.table tr[aria-selected='true'] td:first-child {
+  box-shadow: inset 2px 0 var(--hb-brand-accent);
+}
 :global([role='dialog'][aria-modal='true']) .railClose {
   display: none;
 }
 .detailText,
+.context,
 .table small {
   overflow-wrap: anywhere;
+}
+.context:empty {
+  display: none;
+}
+.context bdi + bdi::before {
+  content: ' · ';
 }
 .table small,
 .members span {
@@ -112,6 +125,26 @@
   overflow-wrap: anywhere;
 }
 
-.members a {
+.samples {
+  list-style: none;
+  padding: 0;
+  margin-block: var(--hb-space-2);
+}
+.samples li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--hb-space-1) var(--hb-space-3);
+  align-items: baseline;
+  padding-block: var(--hb-space-1);
+  overflow-wrap: anywhere;
+}
+.samples bdi {
+  color: var(--hb-text-secondary);
+}
+.samples a {
+  font-variant-numeric: tabular-nums;
+}
+.table button[aria-current='true'],
+.samples a {
   color: color-mix(in srgb, var(--hb-brand-accent) 64%, var(--hb-text-primary));
 }

@@ -31,15 +31,45 @@
 }
 
 .changes {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   min-width: 0;
+  gap: var(--hb-space-2);
+  overflow-wrap: anywhere;
+}
+.heading {
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--hb-space-3);
-  padding: var(--hb-space-3) var(--hb-space-4);
-  background: var(--hb-surface-container);
-  border: 1px solid var(--hb-border-subtle);
-  border-inline-start: 3px solid var(--hb-brand-accent);
+  gap: var(--hb-space-2);
+  flex-wrap: wrap;
+}
+.heading h2 {
+  font-size: var(--hb-section-title-size);
+  font-weight: var(--hb-font-weight-strong);
+  margin: 0;
+}
+.signals {
+  min-width: 0;
+}
+.tab {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--hb-space-2);
+}
+.tab small {
+  color: var(--hb-text-secondary);
+  font-size: var(--hb-font-size-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.signals :global(.ant-tabs-nav) {
+  margin-block-end: 0;
+}
+.signals [data-investigation-section] {
+  border: none;
+}
+.signals [data-investigation-section] > header:not(:has(button)) {
+  display: none;
 }
 
 .identifier {
@@ -64,14 +94,6 @@
   text-align: end;
 }
 
-.metricGrid {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--hb-space-3);
-  padding: var(--hb-space-3);
-}
-
 .sampleNote {
   padding: var(--hb-space-2) var(--hb-space-3);
   color: var(--hb-text-secondary);
@@ -83,29 +105,6 @@
   max-width: 100%;
   min-width: 0;
   overflow: hidden;
-}
-
-.logFocusList {
-  display: grid;
-  margin: 0;
-  padding: var(--hb-space-2) var(--hb-space-3);
-  list-style: none;
-}
-
-.logFocusList li {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: var(--hb-space-2);
-  padding: var(--hb-space-2) 0;
-  border-top: 1px solid var(--hb-border-subtle);
-}
-
-.logFocusList code {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .tableScroll {
@@ -134,40 +133,30 @@
   white-space: nowrap;
 }
 
-.factGrid {
+.readings {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--hb-space-3);
-  margin: 0;
-  padding: var(--hb-space-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--hb-space-4);
+  padding-block: var(--hb-space-3);
 }
-
-.fact {
+.readings h3 {
+  margin: 0 0 var(--hb-space-2);
+  font-size: inherit;
+  font-weight: var(--hb-font-weight-strong);
+}
+.facts {
   display: grid;
-  min-width: 0;
-  gap: var(--hb-space-1);
-  padding: var(--hb-space-3);
-  border: 1px solid var(--hb-border-subtle);
-  border-radius: var(--hb-radius-sm);
-}
-
-.fact dt {
-  color: var(--hb-text-secondary);
-}
-
-.fact dd {
-  min-width: 0;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  gap: var(--hb-space-2) var(--hb-space-4);
   margin: 0;
   overflow-wrap: anywhere;
 }
-
-@media (max-width: 900px) {
-  .metricGrid,
-  .factGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.facts dt {
+  color: var(--hb-text-secondary);
 }
-
+.facts dd {
+  margin: 0;
+}
 @media (max-width: 700px) {
   :global(body:has([data-alert-investigation='true'])) {
     min-width: 0;
@@ -177,30 +166,12 @@
     display: none;
   }
 
-  .metricGrid,
-  .factGrid {
-    grid-template-columns: 1fr;
-  }
-
   .anchorMarker {
     grid-template-columns: 1fr;
   }
 
-  .changes {
-    align-items: stretch;
-    flex-direction: column;
-  }
   .anchorMarker > :first-child,
   .anchorMarker > :last-child {
     text-align: center;
-  }
-
-  .logFocusList li {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .logFocusList time {
-    grid-column: 1 / -1;
-    grid-row: 2;
   }
 }

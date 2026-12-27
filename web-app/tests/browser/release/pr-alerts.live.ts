@@ -178,9 +178,7 @@ async function investigate(page: Page, batch: Purchase, group: Alert, monitorId:
   await expect(row).toHaveCount(1);
   await expect(row).toContainText('Firing');
   await button(row, 'Expand alert details').click();
-  const message = button(page, new RegExp('collapsed .*' + tag));
-  await message.click();
-  const open = page.getByRole('link', { name: /^Investigate/ });
+  const open = row.getByRole('link', { name: /Investigate$/u });
   await expect(open).toHaveCount(1);
   const [single] = group.alerts;
   let firing!: NativeSnapshot;

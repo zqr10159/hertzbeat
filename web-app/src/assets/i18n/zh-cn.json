@@ -4992,6 +4992,8 @@
     "name": "告警",
     "labels": "标签",
     "updated": "更新时间（服务器）",
+    "serverTimeHint": "服务器未提供告警组更新时间的时区，无法换算为本地时间。",
+    "triggeredLocal": "触发（本地）",
     "viewDetails": "查看详情",
     "delete": "删除",
     "moreActions": "更多告警操作",
@@ -5062,8 +5064,11 @@
     },
     "summaryUnavailable": "告警概览暂不可用，仍可继续查询告警列表。",
     "investigate": "调查",
+    "investigateHint": "查看本次告警触发前后的证据。",
     "askAi": "询问 AI",
-    "openMonitor": "监控",
+    "openMonitor": "监控现状",
+    "openMonitorHint": "查看关联监控的当前状态和指标。",
+    "linkedMonitor": "关联监控",
     "openEntity": "资源",
     "listUnavailable": "告警列表暂不可用。",
     "listLoadFailed": "告警列表加载失败。",
@@ -5949,26 +5954,25 @@
     "anchor": "触发时间",
     "resolvedAt": "恢复时间",
     "timeToResolve": "触发至恢复",
-    "availability": "证据可用性",
+    "availability": "关联数据",
     "notRecorded": "未记录",
     "sections": {
       "metrics": "告警指标",
       "logs": "日志",
-      "traces": "追踪",
+      "traces": "链路",
       "topology": "拓扑",
-      "collection": "采集健康"
+      "collection": "采集记录"
     },
     "states": {
-      "available": "可用",
       "empty": "此范围内无证据",
-      "unavailable": "证据不可用"
+      "unavailable": "不可用"
     },
     "actions": {
       "back": "返回告警",
       "retry": "重试",
       "openMetrics": "打开指标",
       "openLog": "打开日志",
-      "openTrace": "打开追踪",
+      "openTrace": "打开链路",
       "openTopology": "打开拓扑"
     },
     "query": {
@@ -5989,8 +5993,7 @@
       "after": "之后"
     },
     "logs": {
-      "records": "告警日志记录",
-      "focusActions": "可聚焦调查的日志"
+      "records": "告警日志记录"
     },
     "traces": {
       "traceId": "Trace ID",
@@ -6015,7 +6018,7 @@
       "errors": "错误数"
     },
     "collection": {
-      "lastCollection": "最近采集",
+      "lastCollection": "采集时间",
       "duration": "持续时间",
       "outcome": "结果",
       "collector": "采集器",
@@ -6027,18 +6030,19 @@
     },
     "focus": {
       "title": "告警触发时的证据",
-      "nearest": "样本中最接近告警的错误",
+      "nearest": "距触发最近的错误样本",
       "version": "运行版本 {{version}}",
       "log": "打开错误日志",
       "trace": "打开对应链路",
-      "monitor": "主动监控采集",
-      "atAlert": "截至触发时",
-      "last": "窗口内最新",
+      "monitor": "关联监控",
+      "atAlert": "触发前最近采集",
+      "last": "窗口内最新采集",
       "failure": "采集失败",
       "success": "采集成功"
     },
     "sampledLogs": "仅显示最接近触发时间的 {{size}} 条日志。",
-    "sampledTraces": "仅显示开始时间最接近告警触发时间的 {{size}} 条链路。"
+    "sampledTraces": "仅显示开始时间最接近告警触发时间的 {{size}} 条链路。",
+    "environment": "环境"
   },
   "aiSchedules": {
     "title": "定时任务",
@@ -6152,7 +6156,7 @@
       "chooseRelease": "无法唯一确定发布记录，请在下方选择一次发布。",
       "serviceMetrics": "按版本查看服务指标",
       "noMetrics": "此时间窗内没有上报该服务的指标。",
-      "preAlert": "截至告警时的最近成功发布",
+      "preAlert": "触发前最近成功发布",
       "runtimeCommit": "运行提交",
       "noCommit": "未获得提交信息。请随版本上报仓库地址和完整 SHA。",
       "registeredRepositories": "已登记仓库",
@@ -6202,7 +6206,8 @@
       "afterErrors": "回滚后服务错误请求 / 总请求",
       "rollbackErrors": "回滚后仍有错误",
       "reviewNumber": "代码评审 #{{number}}",
-      "windowRequests": "窗口内服务错误请求 / 总请求"
+      "windowRequests": "窗口内服务错误请求 / 总请求",
+      "repoLabel": "仓库"
     },
     "noHealthEvidence": "尚无可用的健康评估。已关联的监控、活动告警或服务事件可提供依据。",
     "deliverySettings": {

@@ -4777,6 +4777,8 @@
     "name": "アラート",
     "labels": "ラベル",
     "updated": "更新日時（サーバー時刻）",
+    "serverTimeHint": "アラートグループの更新日時にタイムゾーンの情報がないため、現地時刻に変換できません。",
+    "triggeredLocal": "発報（現地時刻）",
     "viewDetails": "詳細を表示",
     "delete": "削除",
     "moreActions": "その他のアラート操作",
@@ -4847,8 +4849,11 @@
     },
     "summaryUnavailable": "アラート概要を利用できません。リストは引き続き検索できます。",
     "investigate": "調査",
+    "investigateHint": "このアラートの発報前後のデータを確認します。",
     "askAi": "AI に質問",
-    "openMonitor": "モニター",
+    "openMonitor": "モニターの状態",
+    "openMonitorHint": "関連モニターの現在の状態とメトリクスを確認します。",
+    "linkedMonitor": "関連モニター",
     "openEntity": "リソース",
     "listUnavailable": "アラート一覧を利用できません。",
     "listLoadFailed": "アラート一覧を読み込めませんでした。",
@@ -5949,19 +5954,18 @@
     "anchor": "発報時刻",
     "resolvedAt": "復旧時刻",
     "timeToResolve": "発報から復旧まで",
-    "availability": "エビデンスの可用性",
+    "availability": "関連データ",
     "notRecorded": "記録なし",
     "sections": {
       "metrics": "アラートメトリクス",
       "logs": "ログ",
       "traces": "トレース",
       "topology": "トポロジー",
-      "collection": "収集状態"
+      "collection": "収集記録"
     },
     "states": {
-      "available": "利用可能",
       "empty": "この範囲にエビデンスはありません",
-      "unavailable": "エビデンスを利用できません"
+      "unavailable": "利用不可"
     },
     "actions": {
       "back": "アラートに戻る",
@@ -5989,8 +5993,7 @@
       "after": "後"
     },
     "logs": {
-      "records": "アラートのログレコード",
-      "focusActions": "フォーカスするログ"
+      "records": "アラートのログレコード"
     },
     "traces": {
       "traceId": "Trace ID",
@@ -6015,7 +6018,7 @@
       "errors": "エラー"
     },
     "collection": {
-      "lastCollection": "最終収集",
+      "lastCollection": "収集時刻",
       "duration": "期間",
       "outcome": "結果",
       "collector": "コレクター",
@@ -6027,18 +6030,19 @@
     },
     "focus": {
       "title": "アラート時の証拠",
-      "nearest": "サンプル中でアラートに最も近いエラー",
+      "nearest": "発報時刻に最も近いエラー",
       "version": "稼働バージョン {{version}}",
       "log": "エラーログを開く",
       "trace": "対応するトレースを開く",
-      "monitor": "アクティブ監視の収集",
-      "atAlert": "発生時点での直近",
-      "last": "期間内の最新",
+      "monitor": "関連モニター",
+      "atAlert": "発生時点の直近の収集",
+      "last": "期間内の最新の収集",
       "failure": "収集失敗",
       "success": "収集成功"
     },
     "sampledLogs": "アラート発生時刻に近いログを {{size}} 件表示しています。",
-    "sampledTraces": "開始時刻がアラート発生時刻に近いトレースを {{size}} 件表示しています。"
+    "sampledTraces": "開始時刻がアラート発生時刻に近いトレースを {{size}} 件表示しています。",
+    "environment": "環境"
   },
   "aiSchedules": {
     "title": "定期タスク",
@@ -6152,7 +6156,7 @@
       "chooseRelease": "対象を特定できません。履歴からデプロイを選択してください。",
       "serviceMetrics": "バージョン別のサービスメトリクス",
       "noMetrics": "選択期間にこのサービスのメトリクスはありません。",
-      "preAlert": "アラート時点で直近の成功したデプロイ",
+      "preAlert": "発生前の直近の成功したデプロイ",
       "runtimeCommit": "実行中のコミット",
       "noCommit": "コミット情報がありません。バージョンと一緒にリポジトリ URL と完全な SHA を送信してください。",
       "registeredRepositories": "登録済みリポジトリ",
@@ -6202,7 +6206,8 @@
       "afterErrors": "復旧操作後のサービスの失敗件数 / リクエスト総数",
       "rollbackErrors": "ロールバック後もエラーを検出",
       "reviewNumber": "コードレビュー #{{number}}",
-      "windowRequests": "期間内のサービスのエラー数 / リクエスト総数"
+      "windowRequests": "期間内のサービスのエラー数 / リクエスト総数",
+      "repoLabel": "リポジトリ"
     },
     "noHealthEvidence": "ヘルス評価はまだありません。関連付けた監視、発生中のアラート、またはサービスのインシデントが評価の根拠になります。",
     "deliverySettings": {

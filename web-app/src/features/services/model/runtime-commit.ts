@@ -22,6 +22,7 @@ import type { DeliverySettings } from './delivery-settings';
 import { pipelineLabel, releases, sameSourceVersion, selectRelease, type ChangeContext } from './service-changes';
 
 export type RuntimeCommitScope = {
+  signal: 'logs' | 'traces';
   serviceName: string;
   serviceNamespace?: string | undefined;
   environment?: string | undefined;
@@ -41,7 +42,7 @@ export function runtimeQuery(scope: RuntimeCommitScope): ServicesQuery | undefin
   return { serviceName, serviceNamespace, environment, start, end, observed: true };
 }
 
-export function traceRevision(scope: RuntimeCommitScope | undefined, data: ChangeContext | undefined) {
+export function runtimeRevision(scope: RuntimeCommitScope | undefined, data: ChangeContext | undefined) {
   if (!scope || !data) return;
   const repository = normalizeDeliveryUrl(scope.repositoryUrl, 'suggestion');
   const version = data.versions.find(item => item.version === scope.version);
@@ -49,15 +50,15 @@ export function traceRevision(scope: RuntimeCommitScope | undefined, data: Chang
     item =>
       item.repositoryUrl === repository &&
       item.commitSha === scope.commitSha.toLowerCase() &&
-      item.signals.includes('traces')
+      item.signals.includes(scope.signal)
   );
 }
 
-export function traceBuild(scope: RuntimeCommitScope, data: ChangeContext, settings: DeliverySettings) {
+export function runtimeBuild(scope: RuntimeCommitScope, data: ChangeContext, settings: DeliverySettings) {
   const { sampleTime } = scope;
   if (!sampleTime || sampleTime < data.start || sampleTime > data.end || data.truncated || data.telemetry !== 'ready')
     return;
-  // A rollback may redeploy an earlier SHA. Check the success at span start, never the latest matching SHA.
+  // A rollback may redeploy an earlier SHA. Check the success at the sample timestamp.
   const active = selectRelease(releases(data), sampleTime);
   const event = active?.event;
   if (!event || event.time === sampleTime || !sameSourceVersion(event, scope)) return;

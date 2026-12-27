@@ -15,11 +15,9 @@
  * limitations under the License.
  */
 
-import { Button } from 'antd';
-import type { ReactNode } from 'react';
+import { Button, Tabs } from 'antd';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-
-import { InvestigationAvailability } from '@/features/explore';
 
 import type {
   AlertInvestigationTraceSummary,
@@ -35,77 +33,89 @@ import styles from './alert-investigation-view.module.css';
 type ReadyState = Extract<AlertInvestigationViewState, { kind: 'ready' }>;
 type LogRecord = ReadyState['snapshot']['logs']['records'][number];
 
-export function AlertInvestigationView({
-  state,
-  onBack,
-  onOpenChanges,
-  changeEvidence,
-  onOpenMetric,
-  onOpenLog,
-  onOpenTrace,
-  onOpenTopology
-}: {
+type Props = {
   state: ReadyState;
   onBack: () => void;
+  onRefresh?: (() => void) | undefined;
+  refreshing?: boolean | undefined;
   changeEvidence?: ReactNode;
   onOpenChanges?: (() => void) | undefined;
   onOpenMetric?: (() => void) | undefined;
   onOpenLog: (record: LogRecord) => void;
   onOpenTrace: (trace: AlertInvestigationTraceSummary) => void;
   onOpenTopology?: (() => void) | undefined;
-}) {
+};
+
+const signals = ['logs', 'traces', 'collection', 'metrics', 'topology'] as const;
+type Signal = (typeof signals)[number];
+
+export function AlertInvestigationView(props: Props) {
+  const { state, onBack, onRefresh, refreshing, onOpenChanges, changeEvidence, onOpenLog, onOpenTrace } = props;
+  const { route, snapshot } = state;
   const { t } = useTranslation();
-  const native =
-    state.snapshot.collection.state === 'ready' && state.snapshot.metrics.reason === 'query_strategy_unavailable';
+  const [tab, setTab] = useState<string>();
+  const activeKey = tab ?? signals.find(key => snapshot[key].state === 'ready') ?? 'logs';
   return (
     <section className={styles.workspace} data-alert-investigation="true" aria-label={t('alertInvestigation.title')}>
-      <AlertInvestigationHeader route={state.route} snapshot={state.snapshot} onBack={onBack} />
+      <AlertInvestigationHeader {...{ route, snapshot, onBack, onRefresh, refreshing }} />
+      <AlertInvestigationFocus snapshot={snapshot} timeZone={route.window.timeZone} {...{ onOpenLog, onOpenTrace }} />
       {onOpenChanges && (
         <section className={styles.changes} aria-label={t('services.changes.title')}>
+          <div className={styles.heading}>
+            <h2>{t('services.changes.title')}</h2>
+            <Button type="link" size="small" onClick={onOpenChanges}>
+              {t('services.openChanges')}
+            </Button>
+          </div>
           {changeEvidence}
-          <Button type="primary" onClick={onOpenChanges}>
-            {t('services.openChanges')}
-          </Button>
         </section>
       )}
-      <AlertInvestigationFocus
-        snapshot={state.snapshot}
-        timeZone={state.route.window.timeZone}
-        {...{ onOpenLog, onOpenTrace }}
+      <Tabs
+        className={styles.signals ?? ''}
+        aria-label={t('alertInvestigation.availability')}
+        activeKey={activeKey}
+        onChange={setTab}
+        destroyOnHidden
+        items={signals.map(key => ({
+          key,
+          label: <SignalLabel {...{ snapshot }} name={key} />,
+          children: signalPanel(key, props)
+        }))}
       />
-      <AlertAvailability state={state} />
-      {!native && <AlertMetricsSection state={state} onOpen={onOpenMetric} />}
-      <AlertLogsSection state={state} onOpenLog={onOpenLog} />
-      <AlertTracesSection state={state} onOpen={onOpenTrace} />
-      {native && <AlertCollectionSection state={state} />}
-      <AlertTopologySection state={state} onOpen={onOpenTopology} />
-      {native ? <AlertMetricsSection state={state} onOpen={onOpenMetric} /> : <AlertCollectionSection state={state} />}
     </section>
   );
 }
 
-function AlertAvailability({ state }: { state: ReadyState }) {
+function signalPanel(name: Signal, { state, onOpenTrace, onOpenMetric, onOpenTopology, onOpenLog }: Props) {
+  switch (name) {
+    case 'logs':
+      return <AlertLogsSection state={state} onOpenLog={onOpenLog} />;
+    case 'traces':
+      return <AlertTracesSection state={state} onOpen={onOpenTrace} />;
+    case 'metrics':
+      return <AlertMetricsSection state={state} onOpen={onOpenMetric} />;
+    case 'collection':
+      return <AlertCollectionSection state={state} />;
+    case 'topology':
+      return <AlertTopologySection state={state} onOpen={onOpenTopology} />;
+  }
+}
+
+function SignalLabel({ snapshot, name }: { snapshot: ReadyState['snapshot']; name: Signal }) {
   const { t } = useTranslation();
-  const stateLabels = {
-    ready: t('alertInvestigation.states.available'),
-    empty: t('alertInvestigation.states.empty'),
-    unavailable: t('alertInvestigation.states.unavailable')
-  };
+  const block = snapshot[name];
+  const count =
+    name === 'logs' ? snapshot.logs.records.length : name === 'traces' ? snapshot.traces.traces.length : undefined;
+  const detail =
+    block.state === 'unavailable'
+      ? t('alertInvestigation.states.unavailable')
+      : block.state === 'empty'
+        ? '0'
+        : count !== undefined && String(count) + ('truncated' in block && block.truncated ? '+' : '');
   return (
-    <InvestigationAvailability
-      ariaLabel={t('alertInvestigation.availability')}
-      stateLabels={stateLabels}
-      items={[
-        { key: 'metrics', label: t('alertInvestigation.sections.metrics'), state: state.snapshot.metrics.state },
-        { key: 'logs', label: t('alertInvestigation.sections.logs'), state: state.snapshot.logs.state },
-        { key: 'traces', label: t('alertInvestigation.sections.traces'), state: state.snapshot.traces.state },
-        { key: 'topology', label: t('alertInvestigation.sections.topology'), state: state.snapshot.topology.state },
-        {
-          key: 'collection',
-          label: t('alertInvestigation.sections.collection'),
-          state: state.snapshot.collection.state
-        }
-      ]}
-    />
+    <span className={styles.tab}>
+      {t('alertInvestigation.sections.' + name)}
+      {detail && <small>{detail}</small>}
+    </span>
   );
 }

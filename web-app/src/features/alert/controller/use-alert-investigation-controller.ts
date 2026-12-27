@@ -15,9 +15,10 @@
  * limitations under the License.
  */
 
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useSession } from '@/core/auth/session-context';
+import { servicesQueryRoot } from '@/shared/service-catalog/service-profile';
 import { useSharedTimeOptional } from '@/shared/time';
 
 import { loadAlertInvestigation } from '../api/alert-investigation-api';
@@ -29,6 +30,7 @@ import { alertInvestigationQueryKeys } from './alert-investigation-query-keys';
 
 export function useAlertInvestigationController(route: AlertInvestigationRoute) {
   const readyRoute = route.kind === 'ready' ? route : undefined;
+  const client = useQueryClient();
   const session = useSession();
   const workspaceId = session.session?.workspaceId ?? undefined;
   const queryScope = readyRoute && workspaceId ? { readyRoute, workspaceId } : undefined;
@@ -50,7 +52,11 @@ export function useAlertInvestigationController(route: AlertInvestigationRoute) 
   });
   return {
     state: investigationState(route, query, session.loading, workspaceId),
-    refetch: () => (queryScope ? query.refetch().then(() => undefined) : Promise.resolve())
+    refreshing: query.isFetching,
+    refetch: async () => {
+      if (!queryScope) return;
+      await Promise.all([query.refetch(), client.invalidateQueries({ queryKey: servicesQueryRoot, type: 'active' })]);
+    }
   };
 }
 

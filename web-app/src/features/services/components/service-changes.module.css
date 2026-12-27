@@ -15,6 +15,9 @@
  * limitations under the License.
  */
 
+[data-service-changes] {
+  scroll-margin-block-start: var(--hb-shell-header-height, 52px);
+}
 .workspace {
   container-type: inline-size;
   display: flex;

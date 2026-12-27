@@ -23,11 +23,12 @@ import { useEvidenceCopy } from './explore-evidence-copy';
 import styles from './explore-span-runtime.module.css';
 
 type Props = {
+  log?: boolean;
   resource: Record<string, string>;
   runtimeCommit: SpanRuntimeCommit | undefined;
 };
 
-export function SpanRuntime({ resource, runtimeCommit }: Props) {
+export function RuntimeSummary({ resource, runtimeCommit, log }: Props) {
   const { t } = useTranslation();
   const runtime = spanRuntime(resource);
   if (!runtime) return null;
@@ -35,7 +36,11 @@ export function SpanRuntime({ resource, runtimeCommit }: Props) {
   const link = confirmedCommit(runtime, runtimeCommit);
   const run = link && runtimeCommit?.run;
   return (
-    <div className={styles.runtime} role="group" aria-label={t('exploreInvestigation.trace.runtime.title')}>
+    <div
+      className={styles.runtime}
+      role="group"
+      aria-label={t(log ? 'exploreInvestigation.logs.runtime' : 'exploreInvestigation.trace.runtime.title')}
+    >
       {version && (
         <span className={styles.version}>
           {t('exploreInvestigation.trace.runtime.version')} <strong title={version}>{version}</strong>

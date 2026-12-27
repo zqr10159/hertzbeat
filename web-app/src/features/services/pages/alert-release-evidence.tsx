@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { buildServicesPath, type ServicesQuery } from '@/shared/navigation/services-path';
 import { serviceEvidenceTarget } from '@/shared/navigation/service-return-state';
@@ -42,6 +43,7 @@ type Props = {
   origin: ServiceLocation;
   evidenceEnd: number;
   errorVersion?: string | undefined;
+  logTraceId?: string | undefined;
 };
 
 export function AlertReleaseEvidence(props: Props) {
@@ -60,6 +62,7 @@ export function AlertReleaseEvidence(props: Props) {
 function ResolvedRelease(props: Props & { data: ChangeContext }) {
   const { data, query, origin, evidenceEnd } = props;
   const rows = releases(data);
+  const timeline = useAlertTimeline(props, rows);
   const selected = selectRelease(rows, query.anchor ?? data.end, undefined, data.truncated);
   const source = releaseSource(data, rows, selected);
   const traffic = alertTraffic(data, rows, selected, source, evidenceEnd);
@@ -75,14 +78,33 @@ function ResolvedRelease(props: Props & { data: ChangeContext }) {
   return (
     <AlertReleaseSummary
       {...{ query, selected, source, origin, traffic, finding, other, loading }}
+      timeline={timeline}
       metrics={source.kind === 'ambiguous' ? undefined : metricTarget(props, selected, data)}
       after={after && { ...after, evidence }}
       settings={settings.data}
       reason={selectionMessage(rows, query.anchor)}
       inspect={inspectionTarget(props, selected, source, finding)}
-      failedTrace={failedTraceTarget(query, other ?? finding, origin, loading ? undefined : traffic.sample)}
+      failedTrace={failedTraceTarget(
+        query,
+        other ?? finding,
+        origin,
+        loading ? undefined : traffic.sample,
+        props,
+        selected
+      )}
     />
   );
+}
+
+function useAlertTimeline({ data, evidenceEnd, query, origin }: Props & { data: ChangeContext }, rows: Release[]) {
+  const navigate = useNavigate();
+  const { start, end, trend } = data;
+  if (end !== evidenceEnd || !trend.length) return;
+  const select = (deploymentEvent: string) => {
+    const to = buildServicesPath({ ...query, deploymentEvent });
+    void navigate(to, { state: serviceEntryState(to, origin.state ?? {}, origin.owner) });
+  };
+  return { start, end, trend, rows, select };
 }
 
 function useReleaseSettings(
@@ -125,14 +147,22 @@ function releaseTarget(
   return { to, state: serviceEntryState(to, origin.state ?? {}, origin.owner) };
 }
 
+function failedRequest(finding: ServiceInsight | undefined) {
+  if (finding?.kind === 'ERROR_RATE' && finding.cohort.errors) return finding;
+}
+
 function failedTraceTarget(
   query: ServicesQuery,
   finding: ServiceInsight | undefined,
   origin: ServiceLocation,
-  sample: ReturnType<typeof alertTraffic>['sample']
+  sample: ReturnType<typeof alertTraffic>['sample'],
+  { logTraceId, errorVersion }: Props,
+  selected: Release | undefined
 ) {
-  const row =
-    finding?.kind === 'ERROR_RATE' && finding.cohort.errors ? { ...finding, sampleTime: finding.seenAt } : sample;
-  const target = row && buildResourceSamplePath(query, row);
+  const failure = failedRequest(finding);
+  const row = failure ? { ...failure, sampleTime: failure.seenAt } : sample;
+  if (!row || row.traceId === logTraceId) return;
+  if (logTraceId && errorVersion && errorVersion === (failure?.value ?? selected?.version)) return;
+  const target = buildResourceSamplePath(query, row);
   return target ? serviceEvidenceTarget(target, query, origin) : undefined;
 }

@@ -49,7 +49,7 @@ describe('AlertInvestigationView', () => {
     vi.clearAllMocks();
   });
 
-  it('focuses the alert heading and keeps the five signal regions in deterministic order', () => {
+  it('opens a single evidence tab without rendering the unavailable or unrelated panels', () => {
     const snapshot = alertInvestigationSnapshot();
     const openChanges = vi.fn();
     render(
@@ -73,21 +73,19 @@ describe('AlertInvestigationView', () => {
     expect(runtime.logs).toHaveBeenCalledWith(
       expect.objectContaining({ ariaLabel: 'alertInvestigation.logs.records', preserveLogOrder: true })
     );
+    expect(screen.getByRole('tab', { name: /sections.logs/u })).toHaveAttribute('aria-selected', 'true');
+    expect(runtime.metrics).not.toHaveBeenCalled();
     const changes = screen.getByRole('region', { name: 'services.changes.title' });
     expect(changes).toHaveTextContent('2.4.1');
     expect(screen.getByText(/00:00:01[.,]500/u)).toHaveTextContent('UTC');
     fireEvent.click(within(changes).getByRole('button', { name: 'services.openChanges' }));
     expect(openChanges).toHaveBeenCalledOnce();
-    expect(screen.getAllByRole('heading', { level: 2 }).map(heading => heading.textContent)).toEqual([
-      'alertInvestigation.sections.metrics',
-      'alertInvestigation.sections.logs',
-      'alertInvestigation.sections.traces',
-      'alertInvestigation.sections.topology',
-      'alertInvestigation.sections.collection'
-    ]);
+    expect(screen.getAllByRole('tab')).toHaveLength(5);
+    expect(screen.getByTestId('perses-logs')).toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: /sections.metrics/u }));
     expect(document.querySelector('[data-alert-investigation="true"]')).toBeInTheDocument();
     expect(screen.getAllByTestId('perses-metric')).toHaveLength(1);
-    expect(screen.getByTestId('perses-logs')).toBeInTheDocument();
+
     expect(runtime.logs).toHaveBeenCalledWith(
       expect.objectContaining({ logDisplay: expect.objectContaining({ timeZone: 'UTC' }) })
     );
@@ -151,7 +149,7 @@ describe('AlertInvestigationView', () => {
     );
     const focus = screen.getByRole('region', { name: 'alertInvestigation.focus.title' });
     expect(screen.getByText('alertInvestigation.sampledLogs')).toBeVisible();
-    expect(screen.getByText('alertInvestigation.sampledTraces')).toBeVisible();
+
     expect(focus).toHaveTextContent('example.QuoteFailure');
     expect(focus).toHaveTextContent('HTTP 500');
     expect(focus).toHaveTextContent('2.8.0');
@@ -162,10 +160,15 @@ describe('AlertInvestigationView', () => {
     fireEvent.click(within(focus).getByRole('button', { name: 'alertInvestigation.focus.trace' }));
     expect(onOpenLog).toHaveBeenCalledWith(focused);
     expect(onOpenTrace).toHaveBeenCalledWith(snapshot.traces.traces[0]);
-    const headings = screen.getAllByRole('heading', { level: 2 }).map(item => item.textContent);
-    expect(headings.indexOf('alertInvestigation.sections.logs')).toBeLessThan(
-      headings.indexOf('alertInvestigation.sections.metrics')
+    expect(focus.textContent.indexOf('alertInvestigation.focus.failure')).toBeLessThan(
+      focus.textContent.indexOf('example.QuoteFailure')
     );
+    fireEvent.click(screen.getByRole('tab', { name: /sections.traces/u }));
+    expect(screen.getByText('alertInvestigation.sampledTraces')).toBeVisible();
+    fireEvent.click(screen.getByRole('tab', { name: /sections.collection/u }));
+    const results = screen.getByRole('region', { name: 'alertInvestigation.sections.collection' });
+    expect(results).toHaveTextContent('UNREACHABLE');
+    expect(results).toHaveTextContent('SUCCESS');
   });
 
   it('does not link a different trace or echo a sensitive identifier in the alert highlight', () => {
@@ -211,6 +214,7 @@ describe('AlertInvestigationView', () => {
       />
     );
 
+    fireEvent.click(screen.getByRole('tab', { name: /sections.collection/u }));
     const region = screen.getByRole('region', { name: 'alertInvestigation.sections.collection' });
     expect(within(region).getAllByText('alertInvestigation.collection.notRecorded').length).toBeGreaterThan(0);
     expect(region).not.toHaveTextContent('-1');
@@ -238,13 +242,17 @@ describe('AlertInvestigationView', () => {
 
     expect(runtime.metrics).not.toHaveBeenCalled();
     expect(runtime.logs).not.toHaveBeenCalled();
-    expect(screen.getAllByText('alertInvestigation.states.unavailable').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('alertInvestigation.states.empty').length).toBeGreaterThan(0);
+    expect(screen.getByRole('tab', { name: /sections.traces/u })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: /sections.metrics/u })).toHaveTextContent(
+      'alertInvestigation.states.unavailable'
+    );
+    expect(screen.getByRole('tab', { name: /sections.logs/u })).toHaveTextContent('0');
     fireEvent.click(screen.getByRole('button', { name: 'alertInvestigation.actions.openTrace' }));
     expect(onOpenTrace).toHaveBeenCalledWith(snapshot.traces.traces[0]);
   });
 
-  it('bounds focused log actions and labels each action with its lossless record UID', () => {
+  it('opens the selected record from any Perses row in trigger order, including rows beyond the first five', () => {
+    const onOpenLog = vi.fn();
     const snapshot = alertInvestigationSnapshot();
     snapshot.logs.records = Array.from({ length: 7 }, (_, index) => ({
       ...snapshot.logs.records[0]!,
@@ -259,14 +267,17 @@ describe('AlertInvestigationView', () => {
           perses: createAlertInvestigationPersesResults(snapshot)
         }}
         onBack={vi.fn()}
-        onOpenLog={vi.fn()}
+        onOpenLog={onOpenLog}
         onOpenTrace={vi.fn()}
       />
     );
 
-    expect(screen.getAllByRole('button', { name: /alertInvestigation\.actions\.openLog:/u })).toHaveLength(5);
-    expect(screen.getByRole('button', { name: 'alertInvestigation.actions.openLog: log-1' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'alertInvestigation.actions.openLog: log-6' })).not.toBeInTheDocument();
+    const { logRowSelection } = runtime.logs.mock.calls[0]![0];
+    expect(logRowSelection.getAriaLabel(6)).toContain('log-7');
+    logRowSelection.onSelect(6);
+    logRowSelection.onSelect(17);
+    expect(onOpenLog).toHaveBeenCalledOnce();
+    expect(onOpenLog).toHaveBeenCalledWith(snapshot.logs.records[6]);
   });
 
   it('does not present failure diagnostics for a successful collection event', () => {
@@ -286,6 +297,7 @@ describe('AlertInvestigationView', () => {
       />
     );
 
+    fireEvent.click(screen.getByRole('tab', { name: /sections.collection/u }));
     const region = screen.getByRole('region', { name: 'alertInvestigation.sections.collection' });
     expect(region).not.toHaveTextContent('alertInvestigation.collection.failureClass');
     expect(region).not.toHaveTextContent('alertInvestigation.collection.phase');

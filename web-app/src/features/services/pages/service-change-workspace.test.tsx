@@ -133,7 +133,11 @@ it('focuses the exact incident release from a commit link and clears inspection 
   const select = vi.fn();
   const { rerender } = render(view(select, '["ci","1"]', 'commit'));
   expect(screen.getByText(/"inspectCommit":true/)).toHaveTextContent('"release":"2.4.1"');
-  expect(screen.getByRole('region', { name: 'services.changes.evidence' })).toHaveFocus();
+  const evidence = screen.getByRole('region', { name: 'services.changes.evidence' });
+  const historical = screen.getByRole('region', { name: 'services.changes.rollbackReview' });
+  expect(evidence).toHaveFocus();
+  expect(evidence.querySelector('h3')).toHaveTextContent('2.4.1');
+  expect(evidence.compareDocumentPosition(historical) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   rerender(view(select, '["ci","2"]'));
   expect(screen.queryByText(/"inspectCommit":true/)).toBeNull();
   rerender(view(select, '["ci","1"]'));

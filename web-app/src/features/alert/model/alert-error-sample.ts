@@ -53,6 +53,7 @@ export function alertErrorSample(snapshot: AlertInvestigationSnapshot) {
   const status = attributes['http.response.status_code'];
   return {
     record,
+    severity: logSeverityCategory(record.severityNumber) ?? logSeverityLabel(record),
     trace: related.length === 1 ? related[0] : undefined,
     timestamp: Number(BigInt(record.timeUnixNano) / 1_000_000n),
     version: displayIdentifier(resourceAttributes['service.version']),

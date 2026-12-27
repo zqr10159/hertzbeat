@@ -111,11 +111,17 @@ function Destination() {
   const location = useLocation();
   return <output>{JSON.stringify(location.state)}</output>;
 }
-function view(q = query, errorVersion?: string, evidenceEnd = q.end) {
+function view(q = query, errorVersion?: string, evidenceEnd = q.end, logTraceId?: string) {
   return (
     <QueryClientProvider client={client}>
       <MemoryRouter>
-        <AlertReleaseEvidence query={q} origin={origin} errorVersion={errorVersion} evidenceEnd={evidenceEnd} />
+        <AlertReleaseEvidence
+          query={q}
+          origin={origin}
+          logTraceId={logTraceId}
+          errorVersion={errorVersion}
+          evidenceEnd={evidenceEnd}
+        />
         <Destination />
       </MemoryRouter>
     </QueryClientProvider>
@@ -166,6 +172,33 @@ function setup(
     throw new Error('Unexpected read');
   });
 }
+
+it('plots real service samples against the alert and keeps the matching log trace as the only shortcut', async () => {
+  const trend = [{ time: 3000, requests: 5, errors: 2 }];
+  setup({ ...evidence, events: [deploy], trend });
+  render(view(query, deploy.version, query.end, error.traceId));
+  await screen.findByText('32.88%');
+  const plot = screen.getByRole('region', { name: 'services.changes.timeline' });
+  expect(plot).toHaveTextContent('services.changes.alert');
+  expect(screen.getByRole('img', { name: /40%/u })).toBeVisible();
+  expect(screen.queryByRole('link', { name: 'serviceMap.context.openFailedTrace' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'services.changes.inspectCommit' })).toBeVisible();
+  expect(screen.queryByText(/services.changes.rolledBackTo/u)).toBeNull();
+});
+
+it('keeps the log-matched trace primary if the same version has a different failing example', async () => {
+  setup({ ...evidence, events: [deploy] });
+  render(view(query, deploy.version, query.end, 'd'.repeat(32)));
+  await screen.findByText('32.88%');
+  expect(screen.queryByRole('link', { name: 'serviceMap.context.openFailedTrace' })).toBeNull();
+});
+
+it('does not draw a full-window trend after recovery into an earlier alert or report an empty series as zero', async () => {
+  setup({ ...evidence, trend: [{ time: 4500, requests: 5, errors: 5 }] }, { ...insights, end: 3999 });
+  render(view(query, deploy.version, 3999));
+  await screen.findByText('32.88%');
+  expect(screen.queryByRole('region', { name: 'services.changes.timeline' })).toBeNull();
+});
 
 it('shows the pre-alert release, measured errors and one confirmed commit before the rollback, then clears the old scope', async () => {
   setup(evidence);

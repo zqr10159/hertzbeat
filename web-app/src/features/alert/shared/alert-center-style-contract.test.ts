@@ -33,4 +33,10 @@ describe('Alert Center selection style contract', () => {
     expect(styles).toMatch(/\.diagnosticActions[\s\S]*min-height:\s*32px/);
     expect(styles).toMatch(/\.diagnosticPrimary,[\s\S]*\.diagnosticSecondary[\s\S]*height:\s*30px/);
   });
+
+  it('wraps record context and expanded labels inside the responsive table', () => {
+    expect(styles).toMatch(/\.alertScope\s*\{[^}]*flex-wrap:\s*wrap;[^}]*overflow-wrap:\s*anywhere;/);
+    expect(styles).toMatch(/\.alertRecordMap :global\(\.ant-tag\)\s*\{[^}]*white-space:\s*normal;/);
+    expect(styles).toMatch(/data-compact='true'\] \.alertRecordMap\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
+  });
 });

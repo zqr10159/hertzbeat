@@ -24,52 +24,62 @@ import styles from './log-issue-suspect.module.css';
 
 type LineEvidence = Parameters<IssueSourceResolver>[0] & { authored: string };
 
-export function LineComparison({
-  current,
-  attribution
-}: {
-  current: LineEvidence;
-  attribution: NonNullable<IssueSourceLinks['attribution']>;
-}) {
+function LineComparison({ current, links }: { current: LineEvidence; links: IssueSourceLinks }) {
   const { t } = useTranslation();
+  const { attribution, comparison } = links;
+  if (!attribution && !comparison) return null;
   return (
-    <div className={styles.verdict}>
-      <strong>{t(suspectKey(attribution.state))}</strong>
-      <span>
-        <bdi>{attribution.baselineVersion}</bdi> → <bdi>{current.release}</bdi>
-      </span>
-      <p>{t(suspectKey('verify'))}</p>
-      <EvidenceCopy
-        label={t(suspectKey('copyDiff'))}
-        text={'git diff ' + attribution.baselineRevision + ' ' + current.revision}
-        showLabel
-      />
-    </div>
+    <>
+      <dt>{t(suspectKey('diff'))}</dt>
+      <dd className={styles.comparison}>
+        {attribution && (
+          <>
+            <strong>{t(suspectKey(attribution.state))}</strong>
+            <span>
+              <bdi>{attribution.baselineVersion}</bdi> → <bdi>{current.release}</bdi>
+            </span>
+          </>
+        )}
+        {comparison && (
+          <CodeLink href={comparison.href}>
+            {t('serviceMap.context.viewGitDiff')}
+            {comparison.baseline !== attribution?.baselineVersion && (
+              <>
+                {' '}
+                · <bdi>{comparison.baseline}</bdi> → <bdi>{current.release}</bdi>
+              </>
+            )}
+          </CodeLink>
+        )}
+        {attribution && (
+          <EvidenceCopy
+            label={t(suspectKey('copyDiff'))}
+            text={'git diff ' + attribution.baselineRevision + ' ' + current.revision}
+            showLabel
+          />
+        )}
+      </dd>
+    </>
   );
 }
 
 export function SourceDetails({
   evidence,
   links,
+  peers,
   timeZone
 }: {
   evidence: LineEvidence;
   links: IssueSourceLinks | undefined;
+  peers: string[];
   timeZone: string | undefined;
 }) {
   const { t } = useTranslation();
   const options = { date: true, year: true, timeZone };
+  const same = evidence.revision === evidence.commit;
   const filenameStart = evidence.path.lastIndexOf('/') + 1;
   return (
     <>
-      {links?.repository && (
-        <>
-          <dt>{t('services.changes.repository')}</dt>
-          <dd>
-            <CodeLink href={links.repository}>{links.repository.replace(/^https:\/\//u, '')}</CodeLink>
-          </dd>
-        </>
-      )}
       <dt>{t(suspectKey('location'))}</dt>
       <dd className={styles.sha}>
         <CodeLink href={links?.line} label={`${evidence.path}:${evidence.line}`}>
@@ -83,11 +93,25 @@ export function SourceDetails({
         <EvidenceCopy text={evidence.path + ':' + evidence.line} label={t(suspectKey('copyLocation'))} />
       </dd>
       <dt>{t(suspectKey('lineOwner'))}</dt>
-      <dd>
-        <CommitSha href={links?.candidate} sha={evidence.commit} label={t(suspectKey('copyCandidate'))} />
+      <dd className={styles.commit}>
+        <CommitSha href={links?.candidate} sha={evidence.commit} peers={peers} label={t(suspectKey('copyCandidate'))} />
+        {same && <span>{t(suspectKey('sameCommit'))}</span>}
         <time dateTime={evidence.authored}>{formatShortLocalTime(Date.parse(evidence.authored), options)}</time>
       </dd>
-      {!links?.attribution && (
+      {!same && (
+        <>
+          <dt>{t(suspectKey('deployment'))}</dt>
+          <dd>
+            <CommitSha
+              href={links?.deployment}
+              sha={evidence.revision}
+              peers={peers}
+              label={t(suspectKey('copyDeployment'))}
+            />
+          </dd>
+        </>
+      )}
+      {!links?.attribution && !links?.comparison && (
         <>
           <dt>{t(suspectKey('release'))}</dt>
           <dd>
@@ -95,10 +119,7 @@ export function SourceDetails({
           </dd>
         </>
       )}
-      <dt>{t(suspectKey('deployment'))}</dt>
-      <dd>
-        <CommitSha href={links?.deployment} sha={evidence.revision} label={t(suspectKey('copyDeployment'))} />
-      </dd>
+      {links && <LineComparison current={evidence} links={links} />}
     </>
   );
 }

@@ -16,10 +16,12 @@
  */
 
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Grid } from 'antd';
 import { BrowserRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '@/assets/i18n/en-us.json';
+import { formatShortLocalTime } from '@/shared/time';
 
 import type { AlertGroup, AlertSummary, ServerLocalDateTime } from '../model/alert-model';
 import { AlertCenterPage } from './alert-center-page';
@@ -127,12 +129,21 @@ describe('AlertCenterPage', () => {
     window.history.replaceState({}, '', '/');
   });
 
-  it('renders server-local time and translated persisted values without browser date parsing', () => {
+  it.each([true, false])('separates local trigger and server update times at the lg breakpoint (%s)', large => {
+    vi.spyOn(Grid, 'useBreakpoint').mockReturnValue({ lg: large });
     const parse = vi.spyOn(Date, 'parse');
     renderCenter();
 
-    expect(screen.getByText('2026-07-17 08:09:10')).toBeInTheDocument();
+    expect(screen.getByText('2026-07-17 08:09:10')).toHaveAttribute('title', 'alert.serverTimeHint');
+    expect(screen.getByText('alert.updated')).toBeVisible();
+    const triggered = screen.getByText('alert.triggeredLocal').querySelector('time');
+    expect(triggered).toHaveAttribute('datetime', new Date(1784250060000).toISOString());
+    expect(triggered).toHaveTextContent(formatShortLocalTime(1784250060000, { date: true, year: true }));
     expect(parse).not.toHaveBeenCalled();
+  });
+
+  it('renders translated persisted values and workspace totals', () => {
+    renderCenter();
     expect(screen.getByText('alert.status.pending')).toBeInTheDocument();
     expect(screen.getByText('alert.severity.info')).toBeInTheDocument();
     expect(screen.getByText('alert.summary.handled')).toBeInTheDocument();
@@ -211,11 +222,13 @@ describe('AlertCenterPage', () => {
     expect(document.querySelector('.ant-empty-image')).not.toBeInTheDocument();
   });
 
-  it('opens an individual firing directly from the group row using its id, time and a safe return', () => {
+  it('opens an individual firing directly from the group row using its id, time and a safe return', async () => {
     window.history.replaceState({}, '', '/alerts?password=secret&status=firing');
     renderCenter();
 
     const direct = screen.getByRole('link', { name: 'Latency · alert.investigate' });
+    fireEvent.focus(direct);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('alert.investigateHint');
     const target = new URL(direct.getAttribute('href')!, window.location.href);
     expect(target.pathname).toBe('/alerts/11/investigate');
     expect(target.searchParams.get('start')).toBe('1784249160000');
@@ -237,6 +250,7 @@ describe('AlertCenterPage', () => {
         'service.name': 'checkout',
         'service.namespace': 'store',
         'deployment.environment.name': 'prod',
+        'hertzbeat.monitor.id': '42',
         instance: 'checkout-2'
       },
       activeAt: null
@@ -247,10 +261,17 @@ describe('AlertCenterPage', () => {
     renderCenter();
 
     expect(screen.queryByRole('link', { name: /alert.investigate/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/alert.linkedMonitor/)).not.toBeInTheDocument();
+    expect(screen.queryByText('alert.triggeredLocal')).not.toBeInTheDocument();
     const choose = screen.getByRole('button', { name: 'Latency · alert.investigate (3)' });
     fireEvent.click(choose);
     expect(choose).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByText('checkout-2')).toBeVisible();
+    expect(screen.getByText('alert.linkedMonitor #42')).toBeVisible();
+    expect(screen.getAllByText('alert.triggeredLocal').map(node => node.querySelector('time')?.dateTime)).toEqual([
+      new Date(first.activeAt!).toISOString(),
+      new Date(second.startAt!).toISOString()
+    ]);
     const links = screen.getAllByRole('link', { name: /alert.investigate/ });
     expect(links).toHaveLength(2);
     expect(links[0]).toHaveAccessibleName('alert.investigate: Latency #11');
@@ -259,23 +280,38 @@ describe('AlertCenterPage', () => {
     expect(links[1]).toHaveAttribute('href', expect.stringContaining('/alerts/12/investigate?start=1784249100000'));
     expect(links[0]!.closest('[role="button"]')).toBeNull();
     expect(screen.queryByText('alert.details.triggerTimes')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('checkout-2'));
+    expect(screen.getAllByRole('link', { name: /alert.investigate/ })).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'alert.askAi' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('source=singleAlert&alertId=12')
+    );
+    expect(screen.getByRole('link', { name: 'alert.openMonitor' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/monitors/42?')
+    );
     fireEvent.click(screen.getByRole('button', { name: 'alert.collapseDetails' }));
     expect(choose).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('withholds a direct investigation for alerts without a usable timestamp', () => {
-    const group = { ...record, alerts: [{ ...record.alerts[0]!, startAt: null, activeAt: null }] };
+  it.each([
+    { startAt: null, activeAt: null },
+    { startAt: 1784250000000, activeAt: 0 }
+  ])('withholds investigation and local trigger time for an unusable anchor %j', times => {
+    const group = { ...record, alerts: [{ ...record.alerts[0]!, ...times }] };
     controller.state = buildState({ list: { kind: 'ready', records: [group], total: 1 } });
     renderCenter();
     expect(screen.queryByRole('link', { name: /alert.investigate/ })).not.toBeInTheDocument();
+    expect(screen.queryByText('alert.triggeredLocal')).not.toBeInTheDocument();
+    expect(screen.getByText('2026-07-17 08:09:10')).toBeVisible();
     expect(screen.getByRole('button', { name: 'alert.expandDetails' })).toBeVisible();
   });
 
-  it('expands a group into the operator-facing child alert evidence from Angular', async () => {
+  it('keeps the single investigation beside the title when the diagnostic actions are expanded', async () => {
     window.history.replaceState({}, '', '/alerts?password=secret&status=firing');
     renderCenter();
 
-    expect(screen.queryByRole('link', { name: 'alert.investigate' })).not.toBeInTheDocument();
+    const investigate = screen.getByRole('link', { name: 'Latency · alert.investigate' });
 
     const expandDetails = screen.getByRole('button', { name: 'alert.expandDetails' });
     expect(expandDetails).toHaveAttribute('aria-expanded', 'false');
@@ -286,25 +322,24 @@ describe('AlertCenterPage', () => {
     expect(screen.queryByRole('button', { name: 'alert.viewDetails' })).not.toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'alert.collapseDetails' })).toHaveLength(1);
 
-    fireEvent.click(screen.getByText('Checkout latency is above 500 ms.'));
-
+    expect(screen.getByText('Checkout latency is above 500 ms.')).toBeVisible();
     expect(screen.getByText('Checkout latency exceeded the threshold.')).toBeInTheDocument();
     expect(screen.getByText('instance=checkout-1')).toBeInTheDocument();
     expect(screen.getByText('alert.details.triggerTimes')).toBeInTheDocument();
     expect(screen.getByText('alert.details.startAt')).toBeInTheDocument();
     expect(screen.getByText('alert.details.activeAt')).toBeInTheDocument();
-    const investigate = screen.getByRole('link', { name: 'alert.investigate: Latency' });
+    expect(screen.getAllByRole('link', { name: /alert.investigate/ })).toHaveLength(1);
+    expect(investigate).toBeVisible();
     expect(investigate).toHaveAttribute('href', expect.stringContaining('/alerts/11/investigate?'));
     expect(investigate).toHaveAttribute('href', expect.stringContaining('start=1784249160000'));
     expect(investigate).toHaveAttribute('href', expect.stringContaining('end=1784250960000'));
     expect(investigate).toHaveAttribute('href', expect.stringContaining('timeZone='));
     expect(investigate).toHaveAttribute('href', expect.stringContaining('returnTo=%2Falerts%3Fstatus%3Dfiring'));
     expect(investigate.getAttribute('href')).not.toContain('password');
-    expect(screen.getByRole('group', { name: 'alert.diagnosticActions' })).toContainElement(investigate);
-    expect(screen.getByRole('link', { name: 'alert.askAi' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('/ai?source=singleAlert&alertId=11')
-    );
+    expect(screen.getByRole('group', { name: 'alert.diagnosticActions' })).not.toContainElement(investigate);
+    const askAi = screen.getByRole('link', { name: 'alert.askAi' });
+    expect(askAi).toHaveAttribute('href', expect.stringContaining('/ai?source=singleAlert&alertId=11'));
+    expect(askAi.getAttribute('href')).not.toContain('password');
 
     fireEvent.click(expandDetails);
     expect(expandDetails).toHaveAccessibleName('alert.expandDetails');
@@ -331,8 +366,8 @@ describe('AlertCenterPage', () => {
         'deployment.environment.name': 'prod'
       },
       startAt: 1_784_250_000_000,
-      activeAt: 1_784_250_060_000,
-      endAt: 1_784_250_120_000
+      activeAt: 1_784_250_060_123,
+      endAt: 1_784_250_120_456
     };
     controller.state = buildState({
       list: {
@@ -344,25 +379,32 @@ describe('AlertCenterPage', () => {
     renderCenter();
 
     fireEvent.click(screen.getByRole('button', { name: 'alert.expandDetails' }));
-    fireEvent.click(screen.getByText('Checkout latency is above 500 ms.'));
+    const diagnostics = screen.getByRole('group', { name: 'alert.diagnosticActions' });
+    expect(diagnostics).toContainElement(screen.getByRole('link', { name: 'alert.askAi' }));
+    for (const time of [telemetryAlert.startAt, telemetryAlert.activeAt, telemetryAlert.endAt]) {
+      const formatted = formatShortLocalTime(time, { date: true, year: true, milliseconds: time % 1000 !== 0 });
+      expect(screen.getAllByText(formatted).at(-1)).toHaveAttribute('datetime', new Date(time).toISOString());
+    }
 
     for (const signal of ['metrics', 'logs', 'traces'] as const) {
       const link = screen.getByRole('link', { name: `explore.signals.${signal}` });
+      expect(diagnostics).toContainElement(link);
       expect(link).toHaveAttribute(
         'href',
-        `/explore?signal=${signal}&timeRange=last-30m${signal === 'logs' ? '&searchSyntax=structured-v1' : ''}&start=1784249160000&end=1784250960000` +
+        `/explore?signal=${signal}&timeRange=last-30m${signal === 'logs' ? '&searchSyntax=structured-v1' : ''}&start=1784249160123&end=1784250960123` +
           '&serviceName=checkout-api&serviceNamespace=commerce&environment=prod'
       );
     }
   });
 
-  it('hands trusted monitor and entity authority to exact resource routes without losing alert context', () => {
+  it('hands trusted monitor and entity authority to exact resource routes without losing alert context', async () => {
     window.history.replaceState({}, '', '/alerts?status=firing');
     const resourceAlert = {
       ...record.alerts[0],
       labels: {
         ...record.alerts[0]?.labels,
         'hertzbeat.monitor.id': '42',
+        instancename: 'api-probe',
         'hertzbeat.entity.id': '7'
       }
     };
@@ -371,17 +413,35 @@ describe('AlertCenterPage', () => {
     });
     renderCenter();
 
+    expect(screen.getByText('alert.linkedMonitor api-probe')).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'alert.expandDetails' }));
-    fireEvent.click(screen.getByText('Checkout latency is above 500 ms.'));
 
-    expect(screen.getByRole('link', { name: 'alert.openMonitor' })).toHaveAttribute(
-      'href',
-      '/monitors/42?returnTo=%2Falerts%3Fstatus%3Dfiring'
-    );
+    const monitor = screen.getByRole('link', { name: 'alert.openMonitor' });
+    expect(screen.getByRole('group', { name: 'alert.diagnosticActions' })).toContainElement(monitor);
+    expect(monitor).toHaveAttribute('href', '/monitors/42?returnTo=%2Falerts%3Fstatus%3Dfiring');
+    fireEvent.focus(monitor);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('alert.openMonitorHint');
     expect(screen.getByRole('link', { name: 'alert.openEntity' })).toHaveAttribute(
       'href',
       '/entities/7?returnTo=%2Falerts%3Fstatus%3Dfiring'
     );
+  });
+
+  it('does not infer a monitor from group labels, a service, an instance or a malformed record id', () => {
+    const labels = { 'service.name': 'checkout', instance: '42', instancename: 'store', 'hertzbeat.monitor.id': '042' };
+    const group = {
+      ...record,
+      commonLabels: { 'hertzbeat.monitor.id': '42', 'service.name': 'checkout' },
+      alerts: [{ ...record.alerts[0]!, labels }]
+    };
+    controller.state = buildState({ list: { kind: 'ready', records: [group], total: 1 } });
+    renderCenter();
+
+    expect(screen.getByText('checkout')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'alert.expandDetails' }));
+    expect(screen.getByRole('link', { name: 'explore.signals.metrics' })).toBeVisible();
+    expect(screen.queryByText(/alert.linkedMonitor/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'alert.openMonitor' })).not.toBeInTheDocument();
   });
 
   it('confirms deletion before delegating the selected alert group', async () => {

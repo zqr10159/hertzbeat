@@ -60,8 +60,12 @@ export function IssueList({ request, query, release = '', sourceFor, inspectComm
       />
       <div ref={results}>
         <IssueResults
-          {...{ read, page, setPage }}
-          inspectCommit={inspectCommit && !selected}
+          {...{ read, page, inspectCommit }}
+          selectedId={selected?.id}
+          setPage={next => {
+            setSelected(null);
+            setPage(next);
+          }}
           zone={query.timeZone}
           select={(issue, trigger) => setSelected(selectIssue(issue, trigger))}
         />
@@ -93,11 +97,12 @@ type ResultsProps = {
   page: number;
   setPage: (page: number) => void;
   inspectCommit: boolean;
+  selectedId: string | undefined;
   zone: string | undefined;
   select: (issue: LogIssue, trigger: HTMLElement) => void;
 };
 
-function IssueResults({ read, page, setPage, inspectCommit, zone, select }: ResultsProps) {
+function IssueResults({ read, page, setPage, inspectCommit, selectedId, zone, select }: ResultsProps) {
   const { t } = useTranslation();
   if (read.isFetching || read.isPending) return <p role="status">{t('common.loading')}</p>;
   if (read.isError)
@@ -116,14 +121,14 @@ function IssueResults({ read, page, setPage, inspectCommit, zone, select }: Resu
           ungrouped: data.ungrouped,
           issues: data.matchedIssues
         })}
-        {inspectCommit && (
+        {inspectCommit && !selectedId && (
           <>
             {' '}
             · {t(data.items.length ? 'explore.logIssues.suspect.chooseIssue' : 'explore.logIssues.suspect.noMatches')}
           </>
         )}
       </p>
-      {data.items.length > 0 && <LogIssueTable items={data.items} zone={zone} select={select} />}
+      {data.items.length > 0 && <LogIssueTable items={data.items} {...{ zone, select, selectedId }} />}
       <PatternPager page={page} size={20} total={data.matchedIssues} onPage={setPage} t={t} />
     </>
   );

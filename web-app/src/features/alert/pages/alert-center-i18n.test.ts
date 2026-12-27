@@ -61,6 +61,11 @@ describe('Alert Center locale coverage', () => {
 
   it('provides every child-alert evidence label in every runtime locale', () => {
     for (const locale of [en, ja, pt, zhCn, zhTw]) {
+      expect(locale.alert.investigateHint).toBeTruthy();
+      expect(locale.alert.openMonitorHint).toBeTruthy();
+      expect(locale.alert.linkedMonitor).toBeTruthy();
+      expect(locale.alert.triggeredLocal).toBeTruthy();
+      expect(locale.alert.serverTimeHint).toBeTruthy();
       expect(locale.alert.openMonitor).toBeTruthy();
       expect(locale.alert.openEntity).toBeTruthy();
       expect(locale.alert.details.triggerTimes).toBeTruthy();

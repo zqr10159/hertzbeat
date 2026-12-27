@@ -58,21 +58,7 @@ export function LogIssueMembers({ issue, request, filters, query, sourceFor, ins
   const data = read.isFetching || read.isError ? undefined : read.data;
   return (
     <TransactionRailFrame label={t('explore.logIssues.samples')} onClose={close}>
-      <header>
-        <h2 className={styles.detailText}>{issueTitle(issue)}</h2>
-        <Button className={styles.railClose ?? ''} onClick={close}>
-          {t('common.close')}
-        </Button>
-      </header>
-      <p className={styles.detailText}>
-        {t('explore.logIssues.issueId')} <code>{issue.id}</code>
-      </p>
-      {issue.frame && <p className={styles.detailText}>{issue.frame}</p>}
-      {issue.explicitFingerprint !== null && (
-        <p className={styles.detailText}>
-          {t('explore.logIssues.custom')} <code>{JSON.stringify(issue.explicitFingerprint)}</code>
-        </p>
-      )}
+      <IssueHeader issue={issue} close={close} />
       <LogIssueSuspectDisclosure open={inspect} onToggle={setInspect}>
         <LogIssueSuspect
           firstNs={issue.firstNs}
@@ -100,27 +86,65 @@ export function LogIssueMembers({ issue, request, filters, query, sourceFor, ins
         ) : (
           <p role="status">{t(data.state === 'missing' ? 'explore.logIssues.missing' : 'explore.logIssues.budget')}</p>
         ))}
+      <p className={styles.detailText}>
+        {t('explore.logIssues.issueId')} <code>{issue.id}</code>
+      </p>
     </TransactionRailFrame>
+  );
+}
+
+function IssueHeader({ issue, close }: Pick<Props, 'issue' | 'close'>) {
+  const { t } = useTranslation();
+  const title = issueTitle(issue);
+  return (
+    <>
+      <header>
+        <h2 className={styles.detailText} title={title}>
+          {title}
+        </h2>
+        <Button className={styles.railClose ?? ''} onClick={close}>
+          {t('common.close')}
+        </Button>
+      </header>
+      <p className={styles.context}>
+        {issue.service !== title && <bdi>{issue.service}</bdi>}
+        {issue.type && issue.type !== title && <bdi>{issue.type}</bdi>}
+        {issue.frame && <bdi>{issue.frame}</bdi>}
+      </p>
+      {issue.explicitFingerprint !== null && (
+        <p className={styles.detailText}>
+          {t('explore.logIssues.custom')} <code>{JSON.stringify(issue.explicitFingerprint)}</code>
+        </p>
+      )}
+    </>
   );
 }
 
 function MemberList({ rows, query, issue }: { rows: IssueSample[]; query: LogExploreQuery; issue: LogIssue }) {
   const { t } = useTranslation();
+  const samples = rows.map(row => ({ ...row, time: formatIssueTime(row.nanos, query.timeZone) }));
   return (
-    <ul className={styles.members}>
-      {rows.map((row, index) => (
+    <ul className={styles.samples} aria-label={t('explore.logIssues.samples')}>
+      {samples.map((row, index) => (
         <li key={index}>
-          <span>
-            {formatIssueTime(row.nanos, query.timeZone)} · {row.release || '—'} ·{' '}
-            {row.message || issue.type || issue.service}
-          </span>{' '}
           {row.destination === 'ready' && row.uid ? (
-            <LogIssueSampleLink query={query} uid={row.uid} nanos={row.nanos} />
+            <LogIssueSampleLink
+              query={query}
+              uid={row.uid}
+              nanos={row.nanos}
+              time={row.time}
+              showUid={samples.some(other => other.time === row.time && other.uid !== row.uid)}
+            />
           ) : (
-            <span>
-              {t(row.destination === 'unavailable' ? 'explore.logIssues.failed' : 'explore.logIssues.unresolved')}
-            </span>
+            <>
+              <span>{row.time}</span>
+              <span>
+                {t(row.destination === 'unavailable' ? 'explore.logIssues.failed' : 'explore.logIssues.unresolved')}
+              </span>
+            </>
           )}
+          <bdi>{row.release || '—'}</bdi>
+          {row.message && row.message !== issueTitle(issue) && <span>{row.message}</span>}
         </li>
       ))}
     </ul>

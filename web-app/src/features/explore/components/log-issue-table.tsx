@@ -16,12 +16,18 @@
  */
 
 import { Button } from 'antd';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { issueTitle, formatIssueTime, type LogIssue } from '../model/log-error-issues';
 import styles from './log-issues.module.css';
 
-type Props = { items: LogIssue[]; zone: string | undefined; select: (issue: LogIssue, trigger: HTMLElement) => void };
-export function LogIssueTable({ items, zone, select }: Props) {
+type Props = {
+  items: LogIssue[];
+  zone: string | undefined;
+  selectedId: string | undefined;
+  select: (issue: LogIssue, trigger: HTMLElement) => void;
+};
+export function LogIssueTable({ items, zone, selectedId, select }: Props) {
   const { t } = useTranslation();
   return (
     <div className={styles.scroll}>
@@ -35,7 +41,13 @@ export function LogIssueTable({ items, zone, select }: Props) {
         </thead>
         <tbody>
           {items.map(item => (
-            <IssueRow key={item.id} item={item} zone={zone} select={trigger => select(item, trigger)} />
+            <IssueRow
+              key={item.id}
+              item={item}
+              zone={zone}
+              selected={item.id === selectedId}
+              select={trigger => select(item, trigger)}
+            />
           ))}
         </tbody>
       </table>
@@ -46,28 +58,37 @@ export function LogIssueTable({ items, zone, select }: Props) {
 function IssueRow({
   item,
   zone,
+  selected,
   select
 }: {
   item: LogIssue;
   zone: string | undefined;
+  selected: boolean;
   select: (trigger: HTMLElement) => void;
 }) {
   const { t } = useTranslation();
+  const description = useId();
   const impact = (v: LogIssue['users']) =>
     v.unidentified ? t('explore.logIssues.partial', { known: v.unique, missing: v.unidentified }) : String(v.unique);
   return (
-    <tr>
+    <tr aria-selected={selected}>
       <td>
-        <Button type="link" onClick={e => select(e.currentTarget)}>
+        <Button
+          type="link"
+          aria-current={selected || undefined}
+          aria-describedby={description}
+          aria-haspopup="dialog"
+          onClick={e => select(e.currentTarget)}
+        >
           {issueTitle(item)}
         </Button>
-        <small>
+        <small id={description}>
           {[
             item.service,
             item.type,
+            item.frame,
             item.status ? t('explore.logIssues.lifecycle.' + item.status) : null,
             item.owner,
-            item.frame,
             item.explicitFingerprint !== null
               ? t('explore.logIssues.custom') + ' ' + JSON.stringify(item.explicitFingerprint)
               : null

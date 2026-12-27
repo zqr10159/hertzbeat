@@ -109,7 +109,7 @@ export function ExploreFocusedLogPage({
   savedQueries,
   ...common
 }: CommonProps & { query: LogExploreQuery; savedQueries?: SavedQueriesViewModel }) {
-  const { state, evidenceCurrent, refetch } = useLogInvestigationController(query);
+  const { state, evidenceCurrent, refetch, runtimeCommit } = useLogInvestigationController(query);
   const metricsPath = state.kind === 'ready' ? buildLogInvestigationMetricsPath(query, state.snapshot) : undefined;
   const topologyPath =
     state.kind === 'ready' && query.source !== 'self'
@@ -129,6 +129,7 @@ export function ExploreFocusedLogPage({
           <OperationalResultRegion>
             {state.kind === 'ready' ? (
               <ExploreLogInvestigationView
+                runtimeCommit={runtimeCommit}
                 backToAlert={Boolean(focusedAlertReturn(query))}
                 state={state}
                 evidenceCurrent={evidenceCurrent}

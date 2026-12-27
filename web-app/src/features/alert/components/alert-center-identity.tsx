@@ -16,11 +16,14 @@
  */
 
 import { DownOutlined, SearchOutlined } from '@ant-design/icons';
-import { Button } from 'antd';
+import { Button, Tooltip } from 'antd';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLinkClickHandler, useLocation } from 'react-router-dom';
 
+import { formatShortLocalTime } from '@/shared/time';
+
+import { linkedMonitorName } from '../model/alert-investigation-header';
 import { buildAlertInvestigationPath } from '../model/alert-investigation-route';
 import {
   alertGroupName,
@@ -30,6 +33,7 @@ import {
   type AlertSeverity,
   type AlertStatus
 } from '../model/alert-model';
+import { alertMonitorId } from '../model/alert-resource-handoff';
 import { alertScopeValues } from '../model/alert-service-labels';
 import styles from '../shared/alert-center.module.css';
 
@@ -43,7 +47,7 @@ export function AlertIdentityCell({ group, expansion }: { group: AlertGroup; exp
   const name = alertGroupName(group);
   const label = `${name} · ${t('alert.investigate')}`;
   const expanded = expansion.expandedIds.includes(group.id);
-  const [single] = group.alerts;
+  const single = group.alerts.length === 1 ? group.alerts[0] : undefined;
   const summary = group.commonAnnotations?.summary || group.commonAnnotations?.description;
   const scope = alertScopeValues(group).slice(0, 3);
   return (
@@ -67,16 +71,42 @@ export function AlertIdentityCell({ group, expansion }: { group: AlertGroup; exp
         ) : null}
       </div>
       {summary ? <span className={styles.alertSummary}>{summary}</span> : null}
-      {scope.length > 0 ? (
-        <div className={styles.alertScope}>
-          {scope.map(value => (
-            <span className={styles.alertScopeValue} key={value}>
-              {value}
-            </span>
-          ))}
-        </div>
-      ) : null}
+      <AlertScope values={scope} alert={single} />
     </div>
+  );
+}
+
+export function AlertScope({ values, alert }: { values: string[]; alert: AlertRecord | undefined }) {
+  const { t } = useTranslation();
+  const monitor = alert && linkedMonitorName(alertMonitorId(alert), alert.labels);
+  const trigger = alert?.activeAt ?? alert?.startAt;
+  const hasTrigger = trigger != null && trigger > 0;
+  if (!values.length && !monitor && !hasTrigger) return null;
+  return (
+    <span className={styles.alertScope}>
+      {monitor && (
+        <span>
+          {t('alert.linkedMonitor')} {monitor}
+        </span>
+      )}
+      {values.map(value => (
+        <span key={value}>{value}</span>
+      ))}
+      {hasTrigger && (
+        <span>
+          {t('alert.triggeredLocal')} <AlertLocalTime value={trigger} />
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function AlertLocalTime({ value }: { value: number | null }) {
+  if (value === null || value <= 0) return <>—</>;
+  return (
+    <time dateTime={new Date(value).toISOString()}>
+      {formatShortLocalTime(value, { date: true, year: true, milliseconds: value % 1000 !== 0 })}
+    </time>
   );
 }
 
@@ -91,17 +121,19 @@ export function AlertInvestigationLink({ alert, label }: { alert: AlertRecord; l
   const onClick = useLinkClickHandler(href ?? pathname);
   if (!href) return null;
   return (
-    <Button
-      aria-label={label}
-      className={styles.diagnosticPrimary ?? ''}
-      href={href}
-      onClick={onClick}
-      icon={<SearchOutlined aria-hidden />}
-      size="small"
-      type="text"
-    >
-      {t('alert.investigate')}
-    </Button>
+    <Tooltip title={t('alert.investigateHint')} trigger={['hover', 'focus']}>
+      <Button
+        aria-label={label}
+        className={styles.diagnosticPrimary ?? ''}
+        href={href}
+        onClick={onClick}
+        icon={<SearchOutlined aria-hidden />}
+        size="small"
+        type="text"
+      >
+        {t('alert.investigate')}
+      </Button>
+    </Tooltip>
   );
 }
 
@@ -145,7 +177,8 @@ export function CompactAlertRow({
       </div>
       <AlertIdentityCell group={group} expansion={expansion} />
       <span className={styles.updatedCell}>
-        {t('alert.updated')} <span>{group.gmtUpdate ?? '—'}</span>
+        {t('alert.updated')}{' '}
+        <span title={group.gmtUpdate ? t('alert.serverTimeHint') : undefined}>{group.gmtUpdate ?? '—'}</span>
       </span>
     </div>
   );

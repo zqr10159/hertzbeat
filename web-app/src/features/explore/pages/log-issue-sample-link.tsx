@@ -22,12 +22,15 @@ import { exploreServicePath } from '@/shared/navigation/service-return-state';
 import type { LogExploreQuery } from '../model/explore-query';
 import { buildExplorePath } from '../model/explore-url-model';
 
-type Props = { query: LogExploreQuery; nanos: string; uid: string; label?: string };
+type Props = { query: LogExploreQuery; nanos: string; uid: string } & (
+  { label: string } | { time: string; showUid: boolean }
+);
 
-export function LogIssueSampleLink({ query, nanos, uid, label }: Props) {
+export function LogIssueSampleLink(props: Props) {
+  const { query, nanos, uid } = props;
   // Bind the results list first so both return levels refer to the same original selector.
   const list = useServiceEvidenceTarget(buildExplorePath(query));
-  if (!list) return <span>{uid}</span>;
+  if (!list) return <span>{'time' in props ? props.time + ' · ' + uid : uid}</span>;
   const timestamp = Number(BigInt(nanos) / 1_000_000n);
   // A span usually starts before its error log. Keep the investigation window for in-scope
   // samples, but don't expand a query across unrelated releases to reach an older first error.
@@ -47,8 +50,8 @@ export function LogIssueSampleLink({ query, nanos, uid, label }: Props) {
     servicesReturnTo: exploreServicePath(new URL(list.to, 'https://hertzbeat.local').searchParams)
   });
   return (
-    <Link to={path} state={list.state} title={label ? uid : undefined}>
-      {label ?? uid}
+    <Link to={path} state={list.state} title={uid}>
+      {'label' in props ? props.label : props.time + (props.showUid ? ' · ' + uid : '')}
     </Link>
   );
 }

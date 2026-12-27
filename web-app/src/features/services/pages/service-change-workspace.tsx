@@ -16,7 +16,7 @@
  */
 
 import { Button, Flex, Alert } from 'antd';
-import { Suspense } from 'react';
+import { Fragment, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { buildServicesPath, type ServicesQuery } from '@/shared/navigation/services-path';
 import { useChangeInsights } from '../controller/use-service-insights';
@@ -50,25 +50,16 @@ export function ServiceChangeWorkspace(props: Props) {
   const read = useDeliverySettings(data.workspaceId, data.entityId ?? undefined);
   const settings = verifiedSettings(read);
   const inspection = useReleaseInspection(data, query, settings);
-  const { rows, selected, version, diffUrl, restoreKey, inspectCommit } = inspection;
+  const { rows, selected, version, diffUrl, inspectCommit } = inspection;
   const insights = useChangeInsights(query, data.workspaceId, inspection.atAlert);
   const { timeZone = 'UTC', anchor } = query;
   const { start, end, trend } = data;
   const review = useDeploymentEvidence(data, rows, selected);
 
-  return (
-    <div className={styles.workspace}>
-      <div className={styles.heading}>
-        <Flex align="center" wrap gap="small">
-          <h3>{t(changeKey('selection'))}</h3>
-          {restoreKey && (
-            <Button size="small" onClick={() => select(restoreKey)}>
-              {t(changeKey('restoreAtAlert'))}
-            </Button>
-          )}
-        </Flex>
-        <ChangeActions {...props} inspection={inspection} />
-      </div>
+  const focusIssues = inspection.fromLink;
+  const overview = (
+    <Fragment key="release">
+      <ChangeControls {...props} inspection={inspection} />
       {read.isError && (
         <Alert
           showIcon
@@ -92,15 +83,18 @@ export function ServiceChangeWorkspace(props: Props) {
       {review && <DeploymentReview {...{ query, review, selected, select, settings, timeZone }} />}
       <ChangeTimeline {...{ start, end, trend, anchor, rows, selected, select, timeZone }} />
       <ChangeHistory {...{ query, rows, selected, select, settings }} truncated={data.truncated} />
-      <ChangeEvidence
-        key={`${inspection.inspectionId}:${inspectCommit ? 'logs' : query.insightSource}`}
-        onDismiss={query.inspect && selected ? () => select(selected.key) : undefined}
-        {...{ query, insights, MonitorEvidence, RuntimeMetrics, LogIssues, data, inspectCommit }}
-        sourceFor={inspection.compared.sourceFor}
-        selectedVersion={version}
-      />
-    </div>
+    </Fragment>
   );
+  const evidence = (
+    <ChangeEvidence
+      key={`${inspection.inspectionId}:${inspectCommit ? 'logs' : query.insightSource}`}
+      onDismiss={query.inspect && selected ? () => select(selected.key) : undefined}
+      {...{ query, insights, MonitorEvidence, RuntimeMetrics, LogIssues, data, inspectCommit }}
+      sourceFor={inspection.compared.sourceFor}
+      selectedVersion={version}
+    />
+  );
+  return <div className={styles.workspace}>{focusIssues ? [evidence, overview] : [overview, evidence]}</div>;
 }
 
 function verifiedSettings(read: ReturnType<typeof useDeliverySettings>) {
@@ -108,6 +102,25 @@ function verifiedSettings(read: ReturnType<typeof useDeliverySettings>) {
 }
 
 type ActionsProps = Props & { inspection: ReturnType<typeof useReleaseInspection> };
+
+function ChangeControls(props: ActionsProps) {
+  const { t } = useTranslation();
+  const { select, inspection } = props;
+  const { restoreKey } = inspection;
+  return (
+    <div className={styles.heading}>
+      <Flex align="center" wrap gap="small">
+        <h3>{t(changeKey('selection'))}</h3>
+        {restoreKey && (
+          <Button size="small" onClick={() => select(restoreKey)}>
+            {t(changeKey('restoreAtAlert'))}
+          </Button>
+        )}
+      </Flex>
+      <ChangeActions {...props} />
+    </div>
+  );
+}
 
 function lastEvent(data: ChangeContext) {
   return data.events[0] ?? data.previous ?? undefined;

@@ -64,13 +64,15 @@ export function ChangeEvidence(props: Props) {
   const { data, query, insights, inspectCommit } = props;
   const target = useRef<HTMLElement>(null);
   const focusSource = inspectCommit ? 'logs' : query.insightSource;
+  const fromCommitLink = inspectCommit && query.inspect === 'commit';
   useEffect(() => {
     const section = target.current;
     if (!focusSource || !section) return;
     // Browser Back can restore a focused error panel from the query cache before this effect runs.
     if (!section.contains(document.activeElement)) section.focus({ preventScroll: true });
-    section.scrollIntoView?.({ block: 'start' });
-  }, [focusSource]);
+    const start = fromCommitLink && section.closest('[data-service-changes]');
+    (start || section).scrollIntoView?.({ block: 'start' });
+  }, [focusSource, fromCommitLink]);
   const [source, select] = useState<Source>(() => {
     if (focusSource === 'logs') return 'logs';
     if (focusSource === 'infrastructure') return 'metrics';
@@ -95,7 +97,10 @@ export function ChangeEvidence(props: Props) {
       aria-label={heading}
     >
       <div className={styles.heading}>
-        <h3>{heading}</h3>
+        <h3>
+          {heading}
+          {props.selectedVersion && inspectCommit && <span> · {props.selectedVersion}</span>}
+        </h3>
         {signal && (
           <Link to={buildServiceSignalPath(current, signal)}>
             {t({ logs: 'services.openLogs', metrics: 'services.openMetrics', traces: 'services.openTraces' }[signal])}

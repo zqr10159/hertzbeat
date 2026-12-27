@@ -16,48 +16,54 @@
  */
 
 .focus {
-  display: flex;
-  flex-wrap: wrap;
   min-width: 0;
-  gap: var(--hb-space-3) var(--hb-space-5);
-  padding: var(--hb-space-3) var(--hb-space-4);
-  border: 1px solid var(--hb-border-subtle);
+  padding-inline: var(--hb-space-4);
+  border-block: 1px solid var(--hb-border-subtle);
   background: var(--hb-surface-container);
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-.monitor,
-.sample {
-  display: grid;
-  align-content: start;
-  gap: var(--hb-space-2);
-  flex: 1 1 28rem;
-  min-width: 0;
-}
-.line {
+.row,
+.facts,
+.actions {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
   gap: var(--hb-space-1) var(--hb-space-3);
 }
-.line time,
-.line > span,
-.monitor code {
+.row {
+  min-width: 0;
+  padding-block: var(--hb-space-2);
+}
+.row + .row {
+  border-block-start: 1px solid var(--hb-border-subtle);
+}
+.label {
+  flex: 0 1 10rem;
+  color: var(--hb-text-secondary);
+}
+.facts {
+  flex: 1 1 25rem;
+  min-width: 0;
+}
+.facts time {
   font-size: var(--hb-font-size-secondary);
   color: var(--hb-text-secondary);
 }
-.focus strong {
+.facts strong {
   font-weight: var(--hb-font-weight-strong);
 }
-.sample code,
-.line [data-outcome='failure'] {
+.facts [data-outcome='FAILURE'] {
   color: color-mix(in srgb, var(--hb-status-unavailable) 60%, var(--hb-text-primary));
 }
-.line [data-outcome='success'] {
+.facts [data-outcome='SUCCESS'] {
   color: color-mix(in srgb, var(--hb-status-available) 60%, var(--hb-text-primary));
 }
+.actions {
+  gap: var(--hb-space-1);
+}
 @media (max-width: 48rem) {
-  .line button {
+  .actions button {
     min-height: var(--hb-control-height-touch);
     white-space: normal;
     height: auto;

@@ -48,17 +48,22 @@ export function AlertInvestigationPage() {
   const metricPath = buildAlertInvestigationMetricPath(state.route, state.snapshot);
   const topologyPath = buildAlertInvestigationTopologyPath(state.route, state.snapshot);
   const changes = buildAlertChangesLink(state.route, state.snapshot);
+  const sample = alertErrorSample(state.snapshot);
   return (
     <OperationalPage mode="workspace">
       <AlertInvestigationView
+        key={JSON.stringify([state.route.alertId, state.route.window])}
         state={state}
+        refreshing={controller.refreshing}
+        onRefresh={() => void controller.refetch()}
         onBack={() => void navigate(state.route.returnTo)}
         changeEvidence={
           changes && (
             <AlertReleaseEvidence
               query={changes.query}
               evidenceEnd={changes.state.serviceInvestigation.evidenceEnd}
-              errorVersion={alertErrorSample(state.snapshot)?.version}
+              errorVersion={sample?.version}
+              logTraceId={sample?.trace?.traceId}
               origin={{ state: changes.state, owner }}
             />
           )

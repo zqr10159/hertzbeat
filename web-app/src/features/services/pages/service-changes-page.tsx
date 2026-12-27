@@ -38,7 +38,7 @@ export function ServiceChangesPage({ query, ...slots }: Props) {
   const identity = data?.identity;
   const tabQuery = query.entityId ? query : (deployment ?? query);
   return (
-    <div className={styles.pageInset}>
+    <div className={styles.pageInset} data-service-changes>
       <OperationalPage mode="workspace" inset="compact" alignControls>
         <OperationalPageHeading level={1}>{t('services.changes.title')}</OperationalPageHeading>
         <ServiceDetailHeader query={query} identity={identity} loading={state.read.isFetching} />

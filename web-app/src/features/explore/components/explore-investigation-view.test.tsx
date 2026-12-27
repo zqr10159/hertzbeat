@@ -23,7 +23,7 @@ import { i18n, initializeI18n, loadLocale } from '@/core/i18n/i18n';
 
 import type { LogInvestigationViewState, TraceInvestigationViewState } from '../model/explore-investigation-contract';
 import { createTraceInvestigationPersesResults } from '../model/explore-investigation-perses-model';
-import { traceCommitScope } from '../model/trace-span-runtime';
+import { logCommitScope, traceCommitScope } from '../model/trace-span-runtime';
 import { ExploreLogInvestigationView } from './explore-log-investigation-view';
 import { TraceSummary } from './explore-investigation-trace-primary';
 import { ExploreTraceInvestigationView } from './explore-trace-investigation-view';
@@ -194,6 +194,7 @@ describe('focused Explore investigation presentation', () => {
     ready.route.spanId = child.spanId;
     ready.perses = createTraceInvestigationPersesResults({ signal: 'traces', timeRange: 'last-30m' }, ready.snapshot);
     expect(traceCommitScope(ready)).toEqual({
+      signal: 'traces',
       serviceName: 'payment',
       serviceNamespace: 'billing',
       environment: 'stage',
@@ -715,6 +716,52 @@ describe('focused Explore investigation presentation', () => {
     expect(within(inspector).getByRole('button', { name: 'View full message' })).toBeDisabled();
   });
 
+  it('keeps the runtime and confirmed build of the selected log beside the error', () => {
+    const ready = logReady();
+    const log = ready.snapshot.selectedLog.log!;
+    const repository = 'https://git.example.org/shop/checkout';
+    const sha = 'c'.repeat(40);
+    const commit = repository + '/-/commit/' + sha;
+    const run = { url: 'https://ci.example.org/builds/21', label: 'build #21' };
+    log.resourceAttributes = { 'service.version': '2.3', 'vcs.repository.url.full': repository, 'git.commit.sha': sha };
+    expect(logCommitScope(ready)).toEqual({
+      signal: 'logs',
+      serviceName: 'checkout',
+      serviceNamespace: 'shop',
+      environment: 'production',
+      version: '2.3',
+      repositoryUrl: repository,
+      commitSha: sha,
+      sampleTime: ready.snapshot.window.start,
+      ...ready.snapshot.window
+    });
+    renderLog(ready, { runtimeCommit: { state: 'verified', repository, commit, run } });
+    const summary = within(screen.getByRole('group', { name: 'Log runtime' }));
+    expect(summary.getByText('2.3')).toBeVisible();
+    expect(summary.getByRole('link', { name: 'View commit' })).toHaveAttribute('href', commit);
+    expect(summary.getByRole('link', { name: run.label })).toHaveAttribute('href', run.url);
+  });
+
+  it('never links a nearby record or a conflicting, truncated or stale log resource', () => {
+    const ready = logReady();
+    const log = ready.snapshot.selectedLog.log!;
+    const repository = 'https://git.example.org/shop/checkout';
+    const sha = 'd'.repeat(40);
+    const commit = repository + '/-/commit/' + sha;
+    log.resourceAttributes = { 'service.version': '2.3', 'vcs.repository.url.full': repository, 'git.commit.sha': sha };
+    ready.route.logRecordUid = 'other';
+    expect(logCommitScope(ready)).toBeUndefined();
+    ready.route.logRecordUid = log.logRecordUid;
+    log.resourceAttributes['service.name'] = 'other';
+    expect(logCommitScope(ready)).toBeUndefined();
+    log.resourceAttributes['service.name'] = 'checkout';
+    log.truncatedFields = { resourceAttributes: ['service.version'] };
+    expect(logCommitScope(ready)).toBeUndefined();
+    delete log.truncatedFields;
+    renderLog(ready, { evidenceCurrent: false, runtimeCommit: { state: 'verified', repository, commit } });
+    expect(screen.queryByRole('group', { name: 'Log runtime' })).toBeNull();
+  });
+
   it('keeps selected Log and nearby Logs together while using the controller callback for Trace focus', () => {
     const focusTrace = vi.fn();
     const openTopology = vi.fn();
@@ -727,6 +774,10 @@ describe('focused Explore investigation presentation', () => {
       ariaLabel: i18n.t('exploreInvestigation.logs.nearbyScope'),
       logDisplay: { timeZone: 'Asia/Shanghai' }
     });
+    const availability = screen.getByRole('region', { name: i18n.t('exploreInvestigation.availability') });
+    expect(availability.querySelectorAll('[title]')).toHaveLength(4);
+    expect(availability).not.toHaveTextContent(i18n.t('exploreInvestigation.sections.logs'));
+    expect(availability).toHaveTextContent(i18n.t('explore.signals.logs'));
 
     expect(screen.getByRole('region', { name: i18n.t('exploreInvestigation.title') })).toHaveAttribute(
       'data-explore-investigation',

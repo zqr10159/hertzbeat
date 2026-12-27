@@ -45,25 +45,37 @@ it('describes the visible prefix without claiming a total or inventing roles for
   show(commits, true);
   const summary = screen.getByText(/first 20 non-merge commits.*more/i);
   expect(summary).toBeVisible();
-  expect(screen.getByText(/last edited/i)).toHaveTextContent(owner.slice(0, 12));
-  expect(screen.getByText(/last edited/i)).toHaveTextContent(deployed.slice(0, 12));
+  expect(summary).not.toHaveTextContent(owner.slice(0, 12));
+  expect(summary).not.toHaveTextContent(deployed.slice(0, 12));
   fireEvent.click(summary);
   const list = within(screen.getByRole('list'));
   expect(list.getAllByRole('listitem')).toHaveLength(20);
   expect(list.queryByText(en.explore.logIssues.suspect.lineCommit)).toBeNull();
-  expect(list.queryByText(en.explore.logIssues.suspect.deployedCommit)).toBeNull();
+  expect(list.queryByText(en.explore.logIssues.suspect.deployment)).toBeNull();
   expect(list.queryByRole('link')).toBeNull();
 });
 
 it('identifies both roles on a single commit without adding a second entry', () => {
   show([deployed], false, deployed);
   const summary = screen.getByText('Non-merge commits in this release (1)');
-  expect(screen.getByText(/deployed commit .*last edited/i)).toBeVisible();
+  expect(summary).not.toHaveTextContent(deployed.slice(0, 12));
   fireEvent.click(summary);
   const item = screen.getByRole('listitem');
   expect(item).toHaveTextContent(en.explore.logIssues.suspect.lineCommit);
-  expect(item).toHaveTextContent(en.explore.logIssues.suspect.deployedCommit);
-  expect(item).toHaveTextContent(deployed);
+  expect(item).toHaveTextContent(en.explore.logIssues.suspect.deployment);
+  expect(item.querySelector('code')?.textContent).toBe(deployed.slice(0, 12));
+  expect(within(item).getByTitle(deployed)).toBeVisible();
+});
+
+it('distinguishes similar commit prefixes in the release list and copy actions', () => {
+  const similar = 'b'.repeat(12) + 'c'.repeat(28);
+  show([owner, similar], false);
+  fireEvent.click(screen.getByText('Non-merge commits in this release (2)'));
+  for (const sha of [owner, similar]) {
+    const prefix = sha.slice(0, 13);
+    expect(screen.getByTitle(sha).textContent).toBe(prefix);
+    expect(screen.getByRole('button', { name: 'Copy full SHA for commit ' + prefix })).toBeVisible();
+  }
 });
 
 it('reports an explicitly empty range without creating a disclosure or a link', () => {

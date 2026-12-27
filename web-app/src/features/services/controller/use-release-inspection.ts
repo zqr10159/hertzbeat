@@ -32,7 +32,7 @@ export function useReleaseInspection(
   const atAlert = query.anchor === undefined ? undefined : selectRelease(rows, query.anchor, undefined, data.truncated);
   const expand = useEarlierRelease(query, selected);
   const compared = compareReleases(data, rows, selected, settings, expand);
-  const version = selected?.status === 'SUCCESS' ? (selected.version ?? undefined) : undefined;
+  const version = releaseVersion(selected);
   const diffUrl = compared.baselineVersion && version ? compared.diff(compared.baselineVersion, version) : undefined;
   const selectedKey = selected?.key;
   const target = query.inspect === 'commit' && selectedKey === query.deploymentEvent;
@@ -45,8 +45,13 @@ export function useReleaseInspection(
     diffUrl,
     atAlert: selected === atAlert,
     restoreKey: atAlert && atAlert.key !== selectedKey ? atAlert.key : undefined,
+    fromLink: shortcut.inspectCommit && target,
     ...shortcut
   };
+}
+
+function releaseVersion(selected: Release | undefined) {
+  return selected?.status === 'SUCCESS' ? (selected.version ?? undefined) : undefined;
 }
 
 function useEarlierRelease(query: ServicesQuery, selected: Release | undefined) {

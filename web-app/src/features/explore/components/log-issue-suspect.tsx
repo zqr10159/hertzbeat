@@ -57,17 +57,21 @@ export function CodeLink({
   );
 }
 
-export function CommitSha({ sha, label, href }: { sha: string; label: string; href?: string | undefined }) {
+type CommitProps = { sha: string; peers: string[]; label?: string; href?: string | undefined };
+
+export function CommitSha({ sha, peers, label, href }: CommitProps) {
+  const { t } = useTranslation();
+  let width = 12;
+  while (width < sha.length && peers.some(other => other !== sha && other.startsWith(sha.slice(0, width)))) width++;
+  const prefix = sha.slice(0, width);
   return (
     <div className={styles.sha}>
-      <CodeLink href={href}>
-        <code dir="ltr">
-          {sha.slice(0, sha.length / 2)}
-          <wbr />
-          {sha.slice(sha.length / 2)}
+      <CodeLink href={href} label={sha}>
+        <code dir="ltr" title={sha}>
+          {prefix}
         </code>
       </CodeLink>
-      <EvidenceCopy text={sha} label={label} />
+      <EvidenceCopy text={sha} label={label ?? t(suspectKey('copyNearby'), { sha: prefix })} />
     </div>
   );
 }
@@ -106,28 +110,17 @@ export function ReleaseCommits({ range, candidate, deployment }: ReleaseCommitPr
   const count = t(suspectKey(truncated ? 'releaseTruncated' : 'releaseCount'), {
     count: commits.length
   });
-  const same = candidate === deployment;
-  const width = !same && candidate.slice(0, 12) === deployment.slice(0, 12) ? deployment.length : 12;
-  const roles = t(suspectKey(same ? 'sameCommit' : 'distinctCommits'), {
-    candidate: candidate.slice(0, width),
-    deployment: deployment.slice(0, width)
-  });
-  const summary = (
-    <>
-      {count}
-      <span className={styles.hint}>{roles}</span>
-    </>
-  );
-  if (!commits.length) return <p className={styles.range}>{summary}</p>;
+  if (!commits.length) return <p className={styles.hint}>{count}</p>;
+  const peers = [candidate, deployment, ...commits.map(item => item.sha)];
   return (
     <details className={styles.range}>
-      <summary>{summary}</summary>
+      <summary>{count}</summary>
       <ol>
         {commits.map(({ sha, href }) => (
           <li key={sha}>
+            <CommitSha sha={sha} href={href} peers={peers} />
             {sha === candidate && <span>{t(suspectKey('lineCommit'))}</span>}
-            {sha === deployment && <span>{t(suspectKey('deployedCommit'))}</span>}
-            <CommitSha sha={sha} href={href} label={t(suspectKey('copyNearby'), { sha: sha.slice(0, 12) })} />
+            {sha === deployment && <span>{t(suspectKey('deployment'))}</span>}
           </li>
         ))}
       </ol>
@@ -135,14 +128,14 @@ export function ReleaseCommits({ range, candidate, deployment }: ReleaseCommitPr
   );
 }
 
-export function NearbyCommits({ commits }: { commits: readonly string[] }) {
+export function NearbyCommits({ commits, peers }: { commits: string[]; peers: string[] }) {
   const { t } = useTranslation();
   if (!commits.length) return null;
   return (
     <details className={styles.nearby}>
       <summary>{t(suspectKey('nearby'))}</summary>
       {commits.map(sha => (
-        <CommitSha key={sha} sha={sha} label={t(suspectKey('copyNearby'), { sha: sha.slice(0, 12) })} />
+        <CommitSha key={sha} sha={sha} peers={peers} />
       ))}
     </details>
   );
@@ -168,8 +161,7 @@ export function AttributionNotice({
           {t(suspectKey('configure'))} <code>hertzbeat.logs.suspect-commits.repositories</code>
         </p>
       )}
-      <p>{t(suspectKey('fallback'))}</p>
-      {children}
+      {children || <p>{t(suspectKey('fallback'))}</p>}
       {retry && (
         <Button size="small" onClick={retry}>
           {t('common.retry')}

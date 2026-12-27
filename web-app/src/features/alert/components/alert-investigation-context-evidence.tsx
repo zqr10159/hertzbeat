@@ -18,6 +18,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { InvestigationSection } from '@/features/explore';
+import { formatShortLocalTime } from '@/shared/time';
 
 import type { AlertInvestigationViewState } from '../model/alert-investigation-contract';
 import { SignalBlockState } from './alert-investigation-signal-runtime';
@@ -69,30 +70,19 @@ export function AlertTopologySection({ state, onOpen }: { state: ReadyState; onO
 
 export function AlertCollectionSection({ state }: { state: ReadyState }) {
   const { t } = useTranslation();
-  const event = state.snapshot.collection.state === 'ready' ? state.snapshot.collection.event : null;
-  const failure = event?.outcome.toUpperCase() === 'FAILURE';
+  const { event, atAlert } = state.snapshot.collection;
+  const timeZone = state.route.window.timeZone;
   return (
     <InvestigationSection title={t('alertInvestigation.sections.collection')} evidenceCurrent>
       {event ? (
-        <dl className={styles.factGrid}>
-          <Fact label={t('alertInvestigation.collection.lastCollection')} value={formatTime(event.observedAt, state)} />
-          <Fact
-            label={t('alertInvestigation.collection.duration')}
-            value={
-              event.durationMillis < 0 ? t('alertInvestigation.collection.notRecorded') : `${event.durationMillis} ms`
-            }
-          />
-          <Fact label={t('alertInvestigation.collection.outcome')} value={event.outcome} />
-          <Fact label={t('alertInvestigation.collection.collector')} value={factValue(event.collectorId, t)} />
-          <Fact label={t('alertInvestigation.collection.target')} value={factValue(event.target, t)} />
-          <Fact label={t('alertInvestigation.collection.metricSet')} value={factValue(event.metricSet, t)} />
-          {failure ? (
-            <>
-              <Fact label={t('alertInvestigation.collection.failureClass')} value={factValue(event.failureClass, t)} />
-              <Fact label={t('alertInvestigation.collection.phase')} value={factValue(event.phase, t)} />
-            </>
-          ) : null}
-        </dl>
+        <div className={styles.readings}>
+          {atAlert && (
+            <CollectionFacts label={t('alertInvestigation.focus.atAlert')} event={atAlert} timeZone={timeZone} />
+          )}
+          {atAlert?.observedAt !== event.observedAt && (
+            <CollectionFacts label={t('alertInvestigation.focus.last')} event={event} timeZone={timeZone} />
+          )}
+        </div>
       ) : (
         <SignalBlockState state={state.snapshot.collection.state} />
       )}
@@ -100,23 +90,39 @@ export function AlertCollectionSection({ state }: { state: ReadyState }) {
   );
 }
 
-function Fact({ label, value }: { label: string; value: string }) {
+function CollectionFacts({
+  event,
+  label,
+  timeZone
+}: {
+  event: NonNullable<ReadyState['snapshot']['collection']['event']>;
+  label: string;
+  timeZone: string;
+}) {
+  const { t } = useTranslation();
+  const field = (name: string, value: string | null) => (
+    <>
+      <dt>{t('alertInvestigation.collection.' + name)}</dt>
+      <dd>{value ?? t('alertInvestigation.collection.notRecorded')}</dd>
+    </>
+  );
   return (
-    <div className={styles.fact}>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
+    <div>
+      <h3>{label}</h3>
+      <dl className={styles.facts}>
+        {field('lastCollection', formatShortLocalTime(event.observedAt, { timeZone, date: true, milliseconds: true }))}
+        {field('outcome', event.outcome)}
+        {field('duration', event.durationMillis < 0 ? null : event.durationMillis + ' ms')}
+        {field('target', event.target)}
+        {field('collector', event.collectorId)}
+        {field('metricSet', event.metricSet)}
+        {event.outcome === 'FAILURE' && (
+          <>
+            {field('failureClass', event.failureClass)}
+            {field('phase', event.phase)}
+          </>
+        )}
+      </dl>
     </div>
   );
-}
-
-function factValue(value: string | null, t: (key: string) => string) {
-  return value ?? t('alertInvestigation.collection.notRecorded');
-}
-
-function formatTime(value: number, state: ReadyState) {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: 'short',
-    timeStyle: 'medium',
-    timeZone: state.route.window.timeZone
-  }).format(value);
 }

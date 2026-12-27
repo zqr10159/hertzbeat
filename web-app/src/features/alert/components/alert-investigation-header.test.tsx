@@ -28,6 +28,27 @@ vi.mock('react-i18next', () => ({
 describe('Alert investigation header', () => {
   afterEach(cleanup);
 
+  it('names the linked monitor only when its identity is verified, and refreshes the same window', () => {
+    const snapshot = alertInvestigationSnapshot();
+    snapshot.alert.labels = { instancename: 'gateway-probe', instance: 'user:private@somewhere' };
+    const onRefresh = vi.fn();
+    const props = { route: alertReadyRoute(), onBack: vi.fn(), onRefresh };
+    const { rerender } = render(<AlertInvestigationHeader {...props} snapshot={snapshot} />);
+    expect(screen.getByText('gateway-probe')).toBeVisible();
+    expect(screen.getByText('checkout')).toBeVisible();
+    expect(document.body.innerHTML).not.toContain('private');
+    screen.getByRole('button', { name: 'common.refresh' }).click();
+    expect(onRefresh).toHaveBeenCalledOnce();
+    snapshot.identity = {
+      state: 'unavailable',
+      reason: 'identity_unavailable',
+      source: 'persisted_alert',
+      identity: null
+    };
+    rerender(<AlertInvestigationHeader {...props} snapshot={snapshot} />);
+    expect(screen.queryByText('gateway-probe')).toBeNull();
+  });
+
   it.each([
     ['firing', 1_400, 1_800],
     ['acknowledged', 1_400, 1_800],

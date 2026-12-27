@@ -15,7 +15,6 @@
  * limitations under the License.
  */
 
-import { Button } from 'antd';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -26,13 +25,13 @@ import {
   investigationUnixNanoToEpochMillis
 } from '@/features/explore';
 import { HertzBeatLogsTableResult } from '@/platform/perses';
+import { logSeverityLabel } from '@/shared/log-severity';
 import { formatShortLocalTime } from '@/shared/time';
 
 import type { AlertInvestigationViewState } from '../model/alert-investigation-contract';
 import styles from './alert-investigation-view.module.css';
 
 type ReadyState = Extract<AlertInvestigationViewState, { kind: 'ready' }>;
-const maximumLogFocusActions = 5;
 const messageScope = {
   root: 'alertInvestigation',
   empty: 'states.empty',
@@ -70,6 +69,8 @@ export function AlertLogsSection({
 }) {
   const { t } = useTranslation();
   const panel = state.perses.logs;
+  const { records } = state.snapshot.logs;
+  const { timeZone } = state.route.window;
   return (
     <InvestigationSection title={t('alertInvestigation.sections.logs')} evidenceCurrent>
       {state.snapshot.logs.state === 'ready' && panel?.outcome.state === 'ready' ? (
@@ -84,25 +85,30 @@ export function AlertLogsSection({
             title={t('alertInvestigation.sections.logs')}
             ariaLabel={t('alertInvestigation.logs.records')}
             messages={investigationPrimitiveMessages(t, messageScope)}
-            logDisplay={{ timeZone: state.route.window.timeZone, density: 'compact', wrap: false, showTime: true }}
+            logRowSelection={{
+              ariaLabel: t('alertInvestigation.logs.records'),
+              timeZone,
+              controlsId: 'alert-log-detail',
+              getAriaLabel: index => {
+                const row = records[index];
+                return row
+                  ? [
+                      t('alertInvestigation.actions.openLog'),
+                      formatLogTime(row.timeUnixNano, timeZone, t),
+                      row.logRecordUid
+                    ].join(' · ')
+                  : t('alertInvestigation.actions.openLog');
+              },
+              getSeverityLabel: index => logSeverityLabel(records[index] ?? {}),
+              onSelect: index => {
+                const record = records[index];
+                if (record) onOpenLog(record);
+              }
+            }}
+            logDisplay={{ timeZone, density: 'compact', wrap: false, showTime: true }}
             query={panel.query}
             outcome={panel.outcome}
           />
-          <ol className={styles.logFocusList} aria-label={t('alertInvestigation.logs.focusActions')}>
-            {state.snapshot.logs.records.slice(0, maximumLogFocusActions).map(record => (
-              <li key={record.logRecordUid}>
-                <code>{record.logRecordUid}</code>
-                <time>{formatLogTime(record.timeUnixNano, state.route.window.timeZone, t)}</time>
-                <Button
-                  aria-label={`${t('alertInvestigation.actions.openLog')}: ${record.logRecordUid}`}
-                  size="small"
-                  onClick={() => onOpenLog(record)}
-                >
-                  {t('alertInvestigation.actions.openLog')}
-                </Button>
-              </li>
-            ))}
-          </ol>
         </div>
       ) : (
         <SignalBlockState state={state.snapshot.logs.state} />

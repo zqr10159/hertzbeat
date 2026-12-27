@@ -31,7 +31,15 @@ vi.mock('@/core/http/api-message', async original => ({
 const scope = { serviceName: 'checkout', serviceNamespace: 'orders', environment: 'prod' };
 const repo = 'https://git.example.org/acme/checkout';
 const revision = { repositoryUrl: repo, commitSha: 'a'.repeat(40), signals: ['traces'] };
-const selected = { ...scope, ...revision, version: '2.4', start: 200, end: 800, sampleTime: 320 };
+const selected = {
+  ...scope,
+  ...revision,
+  signal: 'traces' as const,
+  version: '2.4',
+  start: 200,
+  end: 800,
+  sampleTime: 320
+};
 const settings = {
   revision: 'c'.repeat(64),
   locations: [{ id: 'one', provider: 'gitlab', repositoryUrl: repo, paths: [] }],
@@ -128,6 +136,25 @@ it.each([
   const { result } = renderHook(() => useRuntimeCommit(selected), { wrapper });
   await waitFor(() => expect(result.current.state).toBe('verified'));
   expect(result.current.run).toBeUndefined();
+});
+it('uses the selected log time and requires its revision to be observed on logs', async () => {
+  const log = { ...selected, signal: 'logs' as const };
+  read
+    .mockResolvedValueOnce({
+      ...evidence,
+      events: [run],
+      versions: [{ ...evidence.versions[0], signals: ['logs'], revisions: [{ ...revision, signals: ['logs'] }] }]
+    })
+    .mockResolvedValueOnce({ ...settings, pipelines: [pipeline] });
+  const { result } = renderHook(() => useRuntimeCommit(log), { wrapper });
+  await waitFor(() => expect(result.current.run).toEqual({ label: 'ship #41', url: run.runUrl }));
+  expect(result.current.commit).toBe(repo + '/-/commit/' + revision.commitSha);
+});
+it('does not grant a log link for a revision seen only on traces', async () => {
+  read.mockResolvedValueOnce(evidence).mockResolvedValueOnce(settings);
+  const { result } = renderHook(() => useRuntimeCommit({ ...selected, signal: 'logs' }), { wrapper });
+  await waitFor(() => expect(result.current).toEqual({ state: 'unverified' }));
+  expect(read).toHaveBeenCalledTimes(1);
 });
 it('never trusts a deployment, a log-only SHA or another service in place of a trace resource', async () => {
   read.mockResolvedValueOnce({

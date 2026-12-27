@@ -15,13 +15,19 @@
  * limitations under the License.
  */
 
+import { ArrowLeftOutlined, ReloadOutlined } from '@ant-design/icons';
 import { Button, Tag } from 'antd';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatShortLocalTime, formatZonedTimeRange } from '@/shared/time';
 
 import type { AlertInvestigationSnapshot } from '../model/alert-investigation-contract';
-import { alertDescription, alertLifecycle, formatResolutionDuration } from '../model/alert-investigation-header';
+import {
+  alertDescription,
+  alertLifecycle,
+  formatResolutionDuration,
+  linkedMonitorName
+} from '../model/alert-investigation-header';
 import type { AlertInvestigationRoute } from '../model/alert-investigation-route';
 import styles from './alert-investigation-header.module.css';
 
@@ -30,18 +36,21 @@ type ReadyRoute = Extract<AlertInvestigationRoute, { kind: 'ready' }>;
 export function AlertInvestigationHeader({
   route,
   snapshot,
-  onBack
+  onBack,
+  onRefresh,
+  refreshing
 }: {
   route: ReadyRoute;
   snapshot: AlertInvestigationSnapshot;
   onBack: () => void;
+  onRefresh?: (() => void) | undefined;
+  refreshing?: boolean | undefined;
 }) {
   const { t } = useTranslation();
   const status = snapshot.alert.status;
   const known = status && ['resolved', 'firing', 'acknowledged', 'pending', 'unknown'].includes(status);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
-  const description = alertDescription(snapshot.alert);
   return (
     <header className={styles.contextBand}>
       <div className={styles.title}>
@@ -52,11 +61,54 @@ export function AlertInvestigationHeader({
           {known ? t('alert.status.' + status) : (status ?? t('alertInvestigation.notRecorded'))}
         </Tag>
         <Tag>{snapshot.alert.severity?.toUpperCase() ?? t('alertInvestigation.notRecorded')}</Tag>
-        {description && <p>{description}</p>}
       </div>
-      <Button onClick={onBack}>{t('alertInvestigation.actions.back')}</Button>
+      <div className={styles.actions}>
+        {onRefresh && (
+          <Button
+            type="text"
+            icon={<ReloadOutlined />}
+            loading={refreshing ?? false}
+            onClick={onRefresh}
+            aria-label={t('common.refresh')}
+            title={t('common.refresh')}
+          />
+        )}
+        <Button type="link" icon={<ArrowLeftOutlined aria-hidden />} onClick={onBack}>
+          {t('alertInvestigation.actions.back')}
+        </Button>
+      </div>
+      <AlertScope snapshot={snapshot} />
       <AlertTimes snapshot={snapshot} window={route.window} />
     </header>
+  );
+}
+
+function AlertScope({ snapshot }: { snapshot: AlertInvestigationSnapshot }) {
+  const { t } = useTranslation();
+  const { alert, identity } = snapshot;
+  const description = alertDescription(alert);
+  const { serviceName, monitorId, deploymentEnvironment } = identity.identity ?? {};
+  const monitor = linkedMonitorName(monitorId, alert.labels);
+  if (!description && !monitor && !serviceName) return null;
+  return (
+    <div className={styles.scope}>
+      {description && <p>{description}</p>}
+      {monitor && (
+        <span>
+          {t('alertInvestigation.focus.monitor')} <bdi>{monitor}</bdi>
+        </span>
+      )}
+      {serviceName && (
+        <span>
+          {t('alertInvestigation.traces.service')} <bdi>{serviceName}</bdi>
+        </span>
+      )}
+      {deploymentEnvironment && (
+        <span>
+          {t('alertInvestigation.environment')} <bdi>{deploymentEnvironment}</bdi>
+        </span>
+      )}
+    </div>
   );
 }
 

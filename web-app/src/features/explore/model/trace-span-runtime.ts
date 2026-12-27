@@ -17,7 +17,11 @@
 
 import { normalizeDeliveryUrl } from '@/shared/service-catalog/delivery-url';
 import type { RuntimeCommit } from '@/features/services';
-import type { InvestigationTraceDetail, TraceInvestigationViewState } from './explore-investigation-contract';
+import type {
+  InvestigationTraceDetail,
+  LogInvestigationViewState,
+  TraceInvestigationViewState
+} from './explore-investigation-contract';
 import { investigationUnixNanoToEpochMillis } from './explore-investigation-model';
 
 export type SpanRuntimeCommit = RuntimeCommit;
@@ -49,7 +53,12 @@ function matchesResource(value: string | null, resource: string | undefined) {
   return !resource || value == null || resource === value;
 }
 
-function spanService(span: InvestigationTraceDetail['spans'][number]) {
+type RuntimeResource = Pick<
+  InvestigationTraceDetail['spans'][number],
+  'resourceAttributes' | 'serviceName' | 'serviceNamespace' | 'deploymentEnvironment'
+>;
+
+function runtimeService(span: RuntimeResource) {
   const resource = span.resourceAttributes;
   const serviceName = span.serviceName ?? resource['service.name'];
   if (
@@ -72,15 +81,35 @@ export function traceCommitScope(state: TraceInvestigationViewState) {
   if (!selectedSpanId || selectedSpanId !== state.route.spanId || gantt.state !== 'ready') return;
   const span = gantt.detail?.spans.find(item => item.spanId === selectedSpanId);
   if (!span) return;
-  const runtime = spanRuntime(span.resourceAttributes);
-  const identity = spanService(span);
+  return runtimeScope(span, 'traces', span.startTimeUnixNano, window);
+}
+
+export function logCommitScope(state: LogInvestigationViewState) {
+  if (state.kind !== 'ready') return;
+  const { selectedLog, window } = state.snapshot;
+  const log = selectedLog.log;
+  if (selectedLog.state !== 'ready' || !log?.identity || log.logRecordUid !== state.route.logRecordUid) return;
+  if (log.truncatedFields?.resourceAttributes?.length) return;
+  const record = { ...log.identity, resourceAttributes: log.resourceAttributes };
+  return runtimeScope(record, 'logs', log.timeUnixNano, window);
+}
+
+function runtimeScope(
+  record: RuntimeResource,
+  signal: 'traces' | 'logs',
+  time: string,
+  window: { start: number; end: number }
+) {
+  const runtime = spanRuntime(record.resourceAttributes);
+  const identity = runtimeService(record);
   if (!identity || !runtime?.version || !runtime.repository || !runtime.commitSha) return;
   return {
     ...identity,
+    signal,
     version: runtime.version,
     repositoryUrl: runtime.repository.url,
     commitSha: runtime.commitSha.toLowerCase(),
-    sampleTime: investigationUnixNanoToEpochMillis(span.startTimeUnixNano),
+    sampleTime: investigationUnixNanoToEpochMillis(time),
     ...window
   };
 }

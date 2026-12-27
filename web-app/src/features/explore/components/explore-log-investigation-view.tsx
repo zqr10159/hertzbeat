@@ -24,6 +24,7 @@ import type {
   InvestigationPersesResults,
   LogInvestigationViewState
 } from '../model/explore-investigation-contract';
+import type { RuntimeCommit } from '@/features/services';
 import { InvestigationLogTrace } from './explore-investigation-log-trace';
 import { InvestigationLogTopology } from './explore-investigation-log-topology';
 import { investigationPrimitiveMessages } from './explore-investigation-messages';
@@ -42,6 +43,7 @@ import styles from './explore-investigation-view.module.css';
 type ReadyState = Extract<LogInvestigationViewState, { kind: 'ready' }>;
 type Props = {
   state: ReadyState;
+  runtimeCommit?: RuntimeCommit | undefined;
   evidenceCurrent: boolean;
   backToAlert?: boolean | undefined;
   onBack: () => void;
@@ -68,13 +70,16 @@ export function ExploreLogInvestigationView(props: Props) {
         onBack={props.onBack}
         onRefresh={props.onRefresh}
       />
-      <LogAvailability
-        logs={state.snapshot.selectedLog.state}
-        traces={traceEvidenceState(state)}
-        metrics={metricsState}
-        topology={props.onOpenTopology ? 'ready' : 'unavailable'}
+      <InvestigationAvailability
+        states={{
+          logs: state.snapshot.selectedLog.state,
+          traces: traceEvidenceState(state),
+          metrics: metricsState,
+          topology: props.onOpenTopology ? 'ready' : 'unavailable'
+        }}
       />
       <LogEvidenceSection
+        runtimeCommit={props.runtimeCommit}
         state={state}
         onFocusTrace={props.onFocusTrace}
         messages={messages}
@@ -98,31 +103,13 @@ export function ExploreLogInvestigationView(props: Props) {
   );
 }
 
-function LogAvailability({
-  logs,
-  traces,
-  metrics,
-  topology
-}: Record<'logs' | 'traces' | 'metrics' | 'topology', InvestigationEvidenceState>) {
-  const { t } = useTranslation();
-  return (
-    <InvestigationAvailability
-      items={[
-        { key: 'logs', label: t('explore.signals.logs'), state: logs },
-        { key: 'traces', label: t('exploreInvestigation.sections.traces'), state: traces },
-        { key: 'metrics', label: t('exploreInvestigation.sections.metrics'), state: metrics },
-        { key: 'topology', label: t('exploreInvestigation.sections.topology'), state: topology }
-      ]}
-    />
-  );
-}
-
 function LogEvidenceSection({
   state,
+  runtimeCommit,
   onFocusTrace,
   messages,
   evidenceCurrent
-}: Pick<Props, 'state' | 'evidenceCurrent' | 'onFocusTrace'> & {
+}: Pick<Props, 'state' | 'evidenceCurrent' | 'onFocusTrace' | 'runtimeCommit'> & {
   messages: ReturnType<typeof investigationPrimitiveMessages>;
 }) {
   const { t } = useTranslation();
@@ -136,6 +123,7 @@ function LogEvidenceSection({
           <InvestigationSelectedLog
             key={selectedLog.logRecordUid}
             row={selectedLog}
+            runtimeCommit={runtimeCommit}
             timeZone={state.route.window.timeZone}
             evidenceCurrent={evidenceCurrent}
             onFocusTrace={traceEvidenceState(state) === 'ready' ? () => onFocusTrace('span') : undefined}

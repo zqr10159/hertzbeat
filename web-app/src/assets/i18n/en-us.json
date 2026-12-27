@@ -4992,6 +4992,8 @@
     "name": "Alert",
     "labels": "Labels",
     "updated": "Updated (server time)",
+    "serverTimeHint": "The server provides the group update time without a time zone, so it cannot be converted to local time.",
+    "triggeredLocal": "Triggered (local)",
     "viewDetails": "View details",
     "delete": "Delete",
     "moreActions": "More alert actions",
@@ -5062,8 +5064,11 @@
     },
     "summaryUnavailable": "Alert summary is unavailable; alert results remain queryable.",
     "investigate": "Investigate",
+    "investigateHint": "Review evidence from around the time this alert fired.",
     "askAi": "Ask AI",
-    "openMonitor": "Monitor",
+    "openMonitor": "Monitor status",
+    "openMonitorHint": "View the linked monitor’s current status and metrics.",
+    "linkedMonitor": "Linked monitor",
     "openEntity": "Resource",
     "listUnavailable": "Alert results are unavailable.",
     "listLoadFailed": "Alert results could not be loaded.",
@@ -5949,19 +5954,18 @@
     "anchor": "Triggered at",
     "resolvedAt": "Resolved at",
     "timeToResolve": "Time to resolve",
-    "availability": "Evidence availability",
+    "availability": "Related data",
     "notRecorded": "Not recorded",
     "sections": {
       "metrics": "Alert Metrics",
       "logs": "Logs",
       "traces": "Traces",
       "topology": "Topology",
-      "collection": "Collection Health"
+      "collection": "Monitor checks"
     },
     "states": {
-      "available": "Available",
       "empty": "No evidence in this scope",
-      "unavailable": "Evidence unavailable"
+      "unavailable": "Unavailable"
     },
     "actions": {
       "back": "Back to alerts",
@@ -5989,8 +5993,7 @@
       "after": "After"
     },
     "logs": {
-      "records": "Alert log records",
-      "focusActions": "Logs available for focused investigation"
+      "records": "Alert log records"
     },
     "traces": {
       "traceId": "Trace ID",
@@ -6015,7 +6018,7 @@
       "errors": "Errors"
     },
     "collection": {
-      "lastCollection": "Last collection",
+      "lastCollection": "Collected at",
       "duration": "Duration",
       "outcome": "Outcome",
       "collector": "Collector",
@@ -6027,18 +6030,19 @@
     },
     "focus": {
       "title": "Evidence at the alert",
-      "nearest": "Closest error in this sample",
+      "nearest": "Error nearest the alert",
       "version": "Version {{version}}",
       "log": "Open error log",
       "trace": "Open matching trace",
-      "monitor": "Active monitor collection",
-      "atAlert": "Latest by trigger",
-      "last": "Latest in window",
+      "monitor": "Linked monitor",
+      "atAlert": "Last check at or before alert",
+      "last": "Latest check in window",
       "failure": "Failed",
       "success": "Succeeded"
     },
     "sampledLogs": "Showing the {{size}} logs closest to the alert trigger.",
-    "sampledTraces": "Showing the {{size}} traces that started closest to the alert trigger."
+    "sampledTraces": "Showing the {{size}} traces that started closest to the alert trigger.",
+    "environment": "Environment"
   },
   "aiSchedules": {
     "title": "Scheduled tasks",
@@ -6202,7 +6206,8 @@
       "afterErrors": "Service errors / requests after rollback",
       "rollbackErrors": "Errors observed after rollback",
       "reviewNumber": "Code review #{{number}}",
-      "windowRequests": "Service errors / requests in this window"
+      "windowRequests": "Service errors / requests in this window",
+      "repoLabel": "Repository"
     },
     "noHealthEvidence": "No health evaluation is available. A linked monitor, an active alert, or a service incident can provide evidence.",
     "deliverySettings": {

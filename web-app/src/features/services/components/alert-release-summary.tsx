@@ -15,13 +15,15 @@
  * limitations under the License.
  */
 
-import { DeploymentUnitOutlined, FileSearchOutlined } from '@ant-design/icons';
+import { FileSearchOutlined } from '@ant-design/icons';
+import type { ComponentProps } from 'react';
 import { Link, type LinkProps } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { ServicesQuery } from '@/shared/navigation/services-path';
 import type { ServiceLocation } from '@/shared/navigation/service-visit';
 import type { DeliverySettings } from '../model/delivery-settings';
 import { deliveryLinks } from '../model/delivery-links';
+import { ChangeTimeline } from './change-timeline';
 import { ImpactMeasure } from './change-impact';
 import type { alertTraffic, releaseSource } from '../model/release-investigation';
 import { changeKey, type Release } from '../model/service-changes';
@@ -36,6 +38,7 @@ type Props = {
   query: ServicesQuery;
   origin: ServiceLocation;
   selected: Release | undefined;
+  timeline: Pick<ComponentProps<typeof ChangeTimeline>, 'start' | 'end' | 'trend' | 'rows' | 'select'> | undefined;
   reason: string;
   other: ServiceInsight | undefined;
   source: ReturnType<typeof releaseSource>;
@@ -51,40 +54,74 @@ type Props = {
 
 export function AlertReleaseSummary(props: Props) {
   const { t } = useTranslation();
-  const { query, selected, finding, loading } = props;
+  const { query, selected, loading, timeline, other, settings, origin } = props;
+  const scope = [query.serviceName, query.serviceNamespace, query.environment].filter(Boolean).join(' / ');
   return (
-    <div className={styles.summary} aria-busy={loading} aria-live="polite">
-      {selected ? (
-        <AlertReleaseLine query={query} selected={selected} settings={props.settings} metrics={props.metrics} />
-      ) : (
-        <span>{t(changeKey(props.reason))}</span>
-      )}
-      {selected && (
-        <div className={styles.line}>
-          {finding && <ImpactMeasure className={styles.metric} row={finding} />}
-          <WindowRequests {...props} />
-          {!props.other && props.failedTrace && (
-            <Link {...props.failedTrace}>{t('serviceMap.context.openFailedTrace')}</Link>
-          )}
-          <CodeEvidence {...props} />
-          {props.inspect && (
-            <Link className={styles.inspect} {...props.inspect}>
-              <FileSearchOutlined aria-hidden /> {t(changeKey('inspectCommit'))}
-            </Link>
+    <div className={styles.summary} aria-busy={loading}>
+      <div className={styles.layout} data-chart={!!timeline}>
+        {timeline && (
+          <div className={styles.chart}>
+            <ChangeTimeline
+              {...timeline}
+              selected={selected}
+              timeZone={query.timeZone ?? 'UTC'}
+              anchor={query.anchor}
+            />
+          </div>
+        )}
+        <div className={styles.details} aria-live="polite">
+          <strong className={styles.identity}>{scope}</strong>
+          {selected ? <Deployment {...props} selected={selected} /> : <span>{t(changeKey(props.reason))}</span>}
+          {other && (
+            <div className={styles.line}>
+              <strong>{t(changeKey('windowFailure'), { version: other.value })}</strong>
+              <ImpactMeasure className={styles.metric} row={other} />
+              {props.failedTrace && <Link {...props.failedTrace}>{t('serviceMap.context.openFailedTrace')}</Link>}
+            </div>
           )}
         </div>
-      )}
-      {props.after && (
-        <AfterRollback phase={props.after} settings={props.settings} query={query} origin={props.origin} />
-      )}
-      {props.other && (
-        <div className={styles.line}>
-          <strong>{t(changeKey('windowFailure'), { version: props.other.value })}</strong>
-          <ImpactMeasure className={styles.metric} row={props.other} />
-          {props.failedTrace && <Link {...props.failedTrace}>{t('serviceMap.context.openFailedTrace')}</Link>}
-        </div>
-      )}
+      </div>
+      {props.after && <AfterRollback phase={props.after} {...{ settings, query, origin }} />}
     </div>
+  );
+}
+
+function Deployment(props: Props & { selected: Release }) {
+  const { t } = useTranslation();
+  const { selected, query, settings, finding, other, inspect, failedTrace, metrics } = props;
+  return (
+    <>
+      <div className={styles.line}>
+        <span>{t(changeKey('preAlert'))}</span>
+        <strong>{selected.version || t(changeKey('noVersion'))}</strong>
+        {selected.event?.rollback && <span>{t(changeKey('rollback'))}</span>}
+        {query.anchor !== undefined && (
+          <time>
+            <AlertOffset anchor={query.anchor} time={selected.time} />
+          </time>
+        )}
+      </div>
+      <div className={styles.line}>
+        {finding && <ImpactMeasure className={styles.metric} row={finding} />}
+        <WindowRequests {...props} />
+      </div>
+      <CodeEvidence {...props} />
+      {selected.event?.pipelineId && (
+        <div className={styles.line}>
+          <span>{t(changeKey('pipeline'))}</span>
+          <PhaseRun row={selected} settings={settings} />
+        </div>
+      )}
+      <div className={styles.links}>
+        {inspect && (
+          <Link className={styles.inspect} {...inspect}>
+            <FileSearchOutlined aria-hidden /> {t(changeKey('inspectCommit'))}
+          </Link>
+        )}
+        {!other && failedTrace && <Link {...failedTrace}>{t('serviceMap.context.openFailedTrace')}</Link>}
+        {metrics && <Link {...metrics}>{t(changeKey('serviceMetrics'))}</Link>}
+      </div>
+    </>
   );
 }
 
@@ -122,31 +159,6 @@ function AfterRollback({
   );
 }
 
-function AlertReleaseLine({
-  query,
-  selected,
-  settings,
-  metrics
-}: Pick<Props, 'query' | 'settings' | 'metrics'> & { selected: Release }) {
-  const { t } = useTranslation();
-  return (
-    <div className={styles.line}>
-      <DeploymentUnitOutlined aria-hidden />
-      <span>{t(changeKey('preAlert'))}</span>
-      <strong>{selected.version || t(changeKey('noVersion'))}</strong>
-      <PhaseRun row={selected} settings={settings} />
-      {selected.event?.rollback && <span>{t(changeKey('rollback'))}</span>}
-      {query.anchor !== undefined && (
-        <time>
-          <AlertOffset anchor={query.anchor} time={selected.time} />
-        </time>
-      )}
-      <span>{[query.serviceName, query.serviceNamespace, query.environment].filter(Boolean).join(' / ')}</span>
-      {metrics && <Link {...metrics}>{t(changeKey('serviceMetrics'))}</Link>}
-    </div>
-  );
-}
-
 function CodeEvidence({ source, settings, loading }: Props) {
   const { t } = useTranslation();
   const { code, kind } = source;
@@ -156,15 +168,18 @@ function CodeEvidence({ source, settings, loading }: Props) {
   return (
     <>
       {code.repositoryUrl && (
-        <Outbound url={links.repository}>{code.repositoryUrl.replace(/^https:\/\//u, '')}</Outbound>
+        <div className={styles.line}>
+          <span>{t(changeKey('repoLabel'))}</span>
+          <Outbound url={links.repository}>{code.repositoryUrl.replace(/^https:\/\/[^/]+\//u, '')}</Outbound>
+        </div>
       )}
       {code.commitSha && (
-        <span>
-          {t(changeKey(kind === 'runtime' ? 'runtimeCommit' : 'commit'))}{' '}
+        <div className={styles.line}>
+          <span>{t(changeKey(kind === 'runtime' ? 'runtimeCommit' : 'commit'))}</span>
           <Outbound url={links.commit}>
             <code>{code.commitSha.slice(0, 8)}</code>
           </Outbound>
-        </span>
+        </div>
       )}
       {code.repositoryUrl && !links.repository && !loading && <span>{t(changeKey('unconfirmed'))}</span>}
     </>

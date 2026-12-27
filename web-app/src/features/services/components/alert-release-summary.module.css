@@ -15,45 +15,94 @@
  * limitations under the License.
  */
 
-.summary {
+.summary,
+.details {
   display: grid;
   gap: var(--hb-space-2);
   min-width: 0;
+  align-content: start;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
+}
+.summary {
+  container-type: inline-size;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  border-block: 1px solid var(--hb-border-subtle);
+}
+.chart {
+  min-width: 0;
+  container-type: inline-size;
+}
+.chart > section {
+  border: none;
+}
+.details {
+  padding-block: var(--hb-space-3);
   color: var(--hb-text-secondary);
 }
+.identity {
+  color: var(--hb-text-primary);
+  font-weight: var(--hb-font-weight-strong);
+  margin-block-end: var(--hb-space-1);
+}
 .line,
+.links,
 .metric {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: var(--hb-space-1) var(--hb-space-3);
 }
-.line > * {
+.line:empty,
+.links:empty {
+  display: none;
+}
+.line > *,
+.links > * {
   min-width: 0;
 }
-.line:first-child > strong {
-  font-size: var(--hb-section-title-size);
+.line > strong {
   color: var(--hb-text-primary);
 }
-.line a {
+.line a,
+.links a {
   color: color-mix(in srgb, var(--hb-brand-accent) 67%, var(--hb-text-primary));
 }
-.inspect {
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
+.links {
+  margin-block-start: var(--hb-space-1);
+  column-gap: var(--hb-space-4);
 }
-.line a:hover {
+.inspect {
+  font-weight: var(--hb-font-weight-strong);
+}
+.summary a:hover {
   text-decoration: underline;
 }
 .metric {
   gap: var(--hb-space-2);
 }
 .metric strong {
-  color: color-mix(in srgb, var(--hb-status-degraded) 57%, var(--hb-text-primary));
+  color: var(--hb-text-primary);
 }
-.metric > span {
-  font-size: var(--hb-font-size-secondary);
+@container (min-width: 900px) {
+  .layout[data-chart='true'] {
+    grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
+    gap: var(--hb-space-5);
+  }
+  .chart {
+    align-self: center;
+  }
+  .layout[data-chart='true'] .details {
+    border-inline-start: 1px solid var(--hb-border-subtle);
+    padding-inline-start: var(--hb-space-4);
+  }
+}
+@container (max-width: 899px) {
+  .chart {
+    grid-row: 2;
+    border-block-start: 1px solid var(--hb-border-subtle);
+  }
 }

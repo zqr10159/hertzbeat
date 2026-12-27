@@ -4777,6 +4777,8 @@
     "name": "Alerta",
     "labels": "Rótulos",
     "updated": "Atualizado (hora do servidor)",
+    "serverTimeHint": "O servidor não informa o fuso horário da atualização do grupo. Não é possível converter esse horário para a hora local.",
+    "triggeredLocal": "Disparo (hora local)",
     "viewDetails": "Ver detalhes",
     "delete": "Excluir",
     "moreActions": "Mais ações do alerta",
@@ -4847,8 +4849,11 @@
     },
     "summaryUnavailable": "O resumo de alertas está indisponível; a lista continua pesquisável.",
     "investigate": "Investigar",
+    "investigateHint": "Veja as evidências de antes e depois do disparo deste alerta.",
     "askAi": "Perguntar à IA",
-    "openMonitor": "Monitor",
+    "openMonitor": "Estado do monitor",
+    "openMonitorHint": "Veja o estado atual e as métricas do monitor vinculado.",
+    "linkedMonitor": "Monitor vinculado",
     "openEntity": "Recurso",
     "listUnavailable": "Os resultados de alertas estão indisponíveis.",
     "listLoadFailed": "Não foi possível carregar os resultados de alertas.",
@@ -5949,26 +5954,25 @@
     "anchor": "Disparo",
     "resolvedAt": "Resolução",
     "timeToResolve": "Do disparo à resolução",
-    "availability": "Disponibilidade de evidências",
+    "availability": "Dados relacionados",
     "notRecorded": "Não registrado",
     "sections": {
       "metrics": "Métricas do alerta",
       "logs": "Logs",
-      "traces": "Traces",
+      "traces": "Rastreamentos",
       "topology": "Topologia",
-      "collection": "Saúde da coleta"
+      "collection": "Coletas do monitor"
     },
     "states": {
-      "available": "Disponível",
       "empty": "Sem evidências neste escopo",
-      "unavailable": "Evidência indisponível"
+      "unavailable": "Indisponível"
     },
     "actions": {
       "back": "Voltar aos alertas",
       "retry": "Tentar novamente",
       "openMetrics": "Abrir métricas",
       "openLog": "Abrir log",
-      "openTrace": "Abrir trace",
+      "openTrace": "Abrir rastreamento",
       "openTopology": "Abrir topologia"
     },
     "query": {
@@ -5989,8 +5993,7 @@
       "after": "Depois"
     },
     "logs": {
-      "records": "Registros de log do alerta",
-      "focusActions": "Logs disponíveis para foco"
+      "records": "Registros de log do alerta"
     },
     "traces": {
       "traceId": "Trace ID",
@@ -6015,7 +6018,7 @@
       "errors": "Erros"
     },
     "collection": {
-      "lastCollection": "Última coleta",
+      "lastCollection": "Coleta em",
       "duration": "Duração",
       "outcome": "Resultado",
       "collector": "Coletor",
@@ -6027,18 +6030,19 @@
     },
     "focus": {
       "title": "Evidências no alerta",
-      "nearest": "Erro da amostra mais próximo do alerta",
+      "nearest": "Erro mais próximo do alerta",
       "version": "Versão {{version}}",
       "log": "Abrir log do erro",
       "trace": "Abrir rastreamento correspondente",
-      "monitor": "Coleta do monitor ativo",
-      "atAlert": "Até o disparo",
-      "last": "Última no período",
+      "monitor": "Monitor vinculado",
+      "atAlert": "Última coleta até o disparo",
+      "last": "Última coleta no período",
       "failure": "Falhou",
       "success": "Com êxito"
     },
     "sampledLogs": "Exibindo os {{size}} logs mais próximos do disparo do alerta.",
-    "sampledTraces": "Exibindo os {{size}} traces iniciados mais perto do disparo do alerta."
+    "sampledTraces": "Exibindo os {{size}} traces iniciados mais perto do disparo do alerta.",
+    "environment": "Ambiente"
   },
   "aiSchedules": {
     "title": "Tarefas agendadas",
@@ -6202,7 +6206,8 @@
       "afterErrors": "Falhas / requisições do serviço após a reversão",
       "rollbackErrors": "Ainda há erros após a reversão",
       "reviewNumber": "Revisão de código #{{number}}",
-      "windowRequests": "Erros do serviço / requisições no período"
+      "windowRequests": "Erros do serviço / requisições no período",
+      "repoLabel": "Repositório"
     },
     "noHealthEvidence": "Ainda não há uma avaliação de saúde. Um monitor vinculado, um alerta ativo ou um incidente do serviço pode fornecer evidências.",
     "deliverySettings": {

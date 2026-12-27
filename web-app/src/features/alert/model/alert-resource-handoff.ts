@@ -34,10 +34,14 @@ export type AlertResourceHandoff = {
   path: string;
 };
 
+export function alertMonitorId(alert: AlertRecord) {
+  return exactAuthorityId(alert.labels?.[resourceAuthorityLabels.monitor]);
+}
+
 export function alertResourceHandoffs(alert: AlertRecord, returnTo: string): AlertResourceHandoff[] {
   if (!alert.labels) return [];
   const safeReturnTo = normalizeAlertCenterReturnTo(returnTo) ?? alertRoutePaths.center;
-  const monitorId = exactAuthorityId(alert.labels[resourceAuthorityLabels.monitor]);
+  const monitorId = alertMonitorId(alert);
   const entityId = exactAuthorityId(alert.labels[resourceAuthorityLabels.entity]);
   return [
     ...(monitorId === undefined

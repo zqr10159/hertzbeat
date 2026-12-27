@@ -82,7 +82,11 @@ export function alertCenterColumns(options: AlertCenterColumnsOptions): ColumnsT
       title: t('alert.updated'),
       dataIndex: 'gmtUpdate',
       width: 168,
-      render: (value: AlertGroup['gmtUpdate']) => <span className={styles.updatedCell}>{value ?? '—'}</span>
+      render: (value: AlertGroup['gmtUpdate']) => (
+        <span className={styles.updatedCell} title={value ? t('alert.serverTimeHint') : undefined}>
+          {value ?? '—'}
+        </span>
+      )
     }
   ];
   return [

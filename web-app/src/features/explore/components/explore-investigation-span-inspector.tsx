@@ -18,7 +18,7 @@ import type { SpanFilterControls } from '../model/explore-span-filter';
 
 import { Button } from 'antd';
 import { SpanEvidenceTabs } from './explore-span-evidence-tabs';
-import { SpanRuntime } from './explore-span-runtime';
+import { RuntimeSummary } from './explore-span-runtime';
 import type { SpanRuntimeCommit } from '../model/trace-span-runtime';
 import {
   LeftOutlined,
@@ -85,7 +85,7 @@ export function InvestigationSpanInspector(props: Props) {
       <SpanTiming span={props.span} timeZone={props.timeZone} />
       <div data-span-error-evidence={error ? '' : undefined}>
         {props.evidenceCurrent && (
-          <SpanRuntime key={span.spanId} resource={span.resourceAttributes} runtimeCommit={props.runtimeCommit} />
+          <RuntimeSummary key={span.spanId} resource={span.resourceAttributes} runtimeCommit={props.runtimeCommit} />
         )}
         {error && (
           <p className={styles.spanError} aria-label={t('exploreInvestigation.errorDetail')}>

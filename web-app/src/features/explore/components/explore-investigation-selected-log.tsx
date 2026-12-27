@@ -20,24 +20,27 @@ import { Button, Tag } from 'antd';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { RuntimeCommit } from '@/features/services';
 import type { InvestigationLogRecord } from '../model/explore-investigation-contract';
 import { investigationLogRow } from '../model/explore-investigation-perses-model';
 import { InspectorContent, type InspectorMode } from './explore-log-inspector-content';
 import { logInspectorFields } from './explore-log-inspector-model';
 import { useLogRecordCopy } from './explore-evidence-copy';
 import { LogCopyStatus } from './explore-log-record-copy';
+import { RuntimeSummary } from './explore-span-runtime';
 import { InspectorRecordSummary } from './explore-log-record-summary';
 import { InvestigationLogPreviewNotice } from './investigation-log-preview-notice';
 import styles from './explore-investigation-log.module.css';
 
 type Props = {
   row: InvestigationLogRecord;
+  runtimeCommit?: RuntimeCommit | undefined;
   timeZone: string;
   evidenceCurrent: boolean;
   onFocusTrace: (() => void) | undefined;
 };
 
-export function InvestigationSelectedLog({ row, timeZone, evidenceCurrent, onFocusTrace }: Props) {
+export function InvestigationSelectedLog({ row, runtimeCommit, timeZone, evidenceCurrent, onFocusTrace }: Props) {
   const { t } = useTranslation();
   const [mode, setMode] = useState<InspectorMode>('fields');
   const displayed = useMemo(() => investigationLogRow(row), [row]);
@@ -65,6 +68,9 @@ export function InvestigationSelectedLog({ row, timeZone, evidenceCurrent, onFoc
         </header>
         <LogCopyStatus status={status} sequence={sequence} />
         <InspectorRecordSummary row={displayed} timeZone={timeZone} evidenceCurrent={evidenceCurrent} />
+        {evidenceCurrent && !row.truncatedFields?.resourceAttributes?.length && (
+          <RuntimeSummary log resource={row.resourceAttributes} runtimeCommit={runtimeCommit} />
+        )}
         <InvestigationLogPreviewNotice rows={[row]} />
         <div className={styles.inspectorBody}>
           <InspectorContent

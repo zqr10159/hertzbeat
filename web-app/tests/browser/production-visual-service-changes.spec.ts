@@ -735,7 +735,7 @@ test('reopens a prior deployment for an earlier first error without attributing 
     'href',
     repositoryUrl + '/blob/' + deployed.commitSha + '/src/Cart.java#L31'
   );
-  const changed = panel.getByText('This release changed the failing line');
+  const changed = panel.getByText('This line changed', { exact: true });
   await expect(changed).toHaveCount(0);
   await panel.getByRole('button', { name: 'Review from deployment time' }).press('Enter');
   await expect(changed).toBeVisible();
@@ -762,20 +762,22 @@ test('opens a verified line from an alert and keeps the deployed revision separa
   await page.goto('/alerts/7/investigate?' + new URLSearchParams(alert).toString());
   await page.getByRole('link', { name: 'Find suspect commit' }).press('Enter');
   const panel = page.getByRole('dialog');
-  await expect(panel.getByText('This release changed the failing line')).toBeVisible();
+  await expect(panel.getByText('This line changed', { exact: true })).toBeVisible();
   await expect(panel.getByRole('link', { name: 'src/Cart.java:31' })).toHaveAttribute(
     'href',
     repositoryUrl + '/blob/' + deployed.commitSha + '/src/Cart.java#L31'
   );
-  await expect(panel.getByRole('link', { name: 'f'.repeat(40) })).toHaveAttribute(
-    'href',
-    repositoryUrl + '/commit/' + 'f'.repeat(40)
-  );
-  await expect(panel.getByRole('link', { name: deployed.commitSha })).toHaveAttribute(
-    'href',
-    repositoryUrl + '/commit/' + deployed.commitSha
-  );
-  await expect(panel.getByRole('button', { name: 'Copy git diff command' })).toBeVisible();
+  for (const [sha, copy] of [
+    ['f'.repeat(40), 'Copy full candidate commit SHA'],
+    [deployed.commitSha, 'Copy full deployed commit SHA']
+  ] as const) {
+    const link = panel.getByRole('link', { name: sha, exact: true });
+    await expect(link).toHaveAttribute('href', repositoryUrl + '/commit/' + sha);
+    await expect(link).toHaveAttribute('aria-label', sha);
+    await expect(link).toHaveText(sha.slice(0, 12));
+    await expect(panel.getByRole('button', { name: copy, exact: true })).toBeVisible();
+  }
+  await expect(panel.getByRole('button', { name: 'Copy git diff command', exact: true })).toBeVisible();
   await checkAccessibility(page);
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
@@ -807,7 +809,7 @@ test('returning from a failed request leaves a dismissed suspect panel closed an
   const inspect = { ...releaseQuery, inspect: 'commit', insightSource: 'logs' };
   await page.goto('/observability/services?' + new URLSearchParams(inspect).toString());
   const panel = page.getByRole('dialog');
-  await expect(panel.getByText('This release changed the failing line')).toBeVisible();
+  await expect(panel.getByText('This line changed', { exact: true })).toBeVisible();
   const sampleLink = panel.locator('a[href*="logRecordUid="]').first();
   const sampleUrl = new URL((await sampleLink.getAttribute('href'))!, page.url());
   const issueReturn = new URL(sampleUrl.searchParams.get('servicesReturnTo')!, page.url());
@@ -829,7 +831,7 @@ test('returning from a failed request leaves a dismissed suspect panel closed an
   await expect(review.getByRole('listitem').last().getByRole('link')).toHaveAttribute('href', pipeline.url + '/16');
   await expect(panel).toHaveCount(0);
   await page.getByRole('button', { name: 'Find suspect commit' }).press('Enter');
-  await expect(panel.getByText('This release changed the failing line')).toBeVisible();
+  await expect(panel.getByText('This line changed', { exact: true })).toBeVisible();
 });
 
 test('link editors restore the exact action after cancellation and keep Escape inside the drawer', async ({ page }) => {
@@ -870,7 +872,7 @@ test('switching from a suspect commit to metrics returns to that signal on the s
   await page.goto('/alerts/7/investigate?' + new URLSearchParams(alert).toString());
   await page.getByRole('link', { name: 'Find suspect commit' }).click();
   const panel = page.getByRole('dialog');
-  await expect(panel.getByText('This release changed the failing line')).toBeVisible();
+  await expect(panel.getByText('This line changed', { exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(panel).toBeHidden();
   const evidence = page.getByRole('region', { name: 'Related evidence' });

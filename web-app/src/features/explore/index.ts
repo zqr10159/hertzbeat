@@ -24,11 +24,7 @@ export { loadCalculatedPage } from './api/explore-log-calculated-v2-api';
 export { classifyExploreSignalError } from './api/explore-signal-api-model';
 export type { LogExploreQuery } from './model/explore-query';
 export type { CalculatedPageResponse } from './model/explore-signal-contract';
-export {
-  InvestigationAvailability,
-  InvestigationBlockState,
-  InvestigationSection
-} from './components/explore-investigation-view-primitives';
+export { InvestigationBlockState, InvestigationSection } from './components/explore-investigation-view-primitives';
 export { investigationPrimitiveMessages } from './components/explore-investigation-messages';
 export { InvestigationMetricPanels } from './components/explore-investigation-metrics';
 export {

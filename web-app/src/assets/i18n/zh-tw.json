@@ -4777,6 +4777,8 @@
     "name": "警報",
     "labels": "標籤",
     "updated": "更新時間（伺服器）",
+    "serverTimeHint": "伺服器未提供警報群組更新時間的時區，無法換算為本地時間。",
+    "triggeredLocal": "觸發（本地）",
     "viewDetails": "查看詳情",
     "delete": "刪除",
     "moreActions": "更多警報操作",
@@ -4847,8 +4849,11 @@
     },
     "summaryUnavailable": "警報概覽暫時無法使用，仍可查詢警報清單。",
     "investigate": "調查",
+    "investigateHint": "查看本次警報觸發前後的證據。",
     "askAi": "詢問 AI",
-    "openMonitor": "監控",
+    "openMonitor": "監控現況",
+    "openMonitorHint": "查看關聯監控的目前狀態和指標。",
+    "linkedMonitor": "關聯監控",
     "openEntity": "資源",
     "listUnavailable": "警報清單暫時無法使用。",
     "listLoadFailed": "警報清單載入失敗。",
@@ -5949,19 +5954,18 @@
     "anchor": "觸發時間",
     "resolvedAt": "恢復時間",
     "timeToResolve": "觸發至恢復",
-    "availability": "證據可用性",
+    "availability": "關聯資料",
     "notRecorded": "未記錄",
     "sections": {
       "metrics": "告警指標",
       "logs": "日誌",
       "traces": "追蹤",
       "topology": "拓撲",
-      "collection": "採集健康"
+      "collection": "採集紀錄"
     },
     "states": {
-      "available": "可用",
       "empty": "此範圍內無證據",
-      "unavailable": "證據不可用"
+      "unavailable": "無法使用"
     },
     "actions": {
       "back": "返回告警",
@@ -5989,8 +5993,7 @@
       "after": "之後"
     },
     "logs": {
-      "records": "告警日誌記錄",
-      "focusActions": "可聚焦調查的日誌"
+      "records": "告警日誌記錄"
     },
     "traces": {
       "traceId": "Trace ID",
@@ -6015,7 +6018,7 @@
       "errors": "錯誤數"
     },
     "collection": {
-      "lastCollection": "最近採集",
+      "lastCollection": "採集時間",
       "duration": "持續時間",
       "outcome": "結果",
       "collector": "採集器",
@@ -6027,18 +6030,19 @@
     },
     "focus": {
       "title": "警報觸發時的證據",
-      "nearest": "樣本中最接近警報的錯誤",
+      "nearest": "最接近觸發時間的錯誤樣本",
       "version": "執行版本 {{version}}",
       "log": "開啟錯誤日誌",
       "trace": "開啟對應追蹤",
-      "monitor": "主動監控採集",
-      "atAlert": "截至觸發時",
-      "last": "期間內最新",
+      "monitor": "關聯監控",
+      "atAlert": "觸發前最近採集",
+      "last": "期間內最新採集",
       "failure": "採集失敗",
       "success": "採集成功"
     },
     "sampledLogs": "僅顯示最接近觸發時間的 {{size}} 筆日誌。",
-    "sampledTraces": "僅顯示開始時間最接近告警觸發時間的 {{size}} 條追蹤。"
+    "sampledTraces": "僅顯示開始時間最接近告警觸發時間的 {{size}} 條追蹤。",
+    "environment": "環境"
   },
   "aiSchedules": {
     "title": "定時任務",
@@ -6152,7 +6156,7 @@
       "chooseRelease": "無法唯一確定發布記錄，請在下方選擇一次發布。",
       "serviceMetrics": "依版本查看服務指標",
       "noMetrics": "本時段內未上報此服務的指標。",
-      "preAlert": "截至告警時的最近成功發布",
+      "preAlert": "觸發前最近成功部署",
       "runtimeCommit": "執行中的提交",
       "noCommit": "沒有提交資訊。請隨版本回報儲存庫網址和完整 SHA。",
       "registeredRepositories": "已登記的儲存庫",
@@ -6202,7 +6206,8 @@
       "afterErrors": "回滾後服務錯誤請求 / 總請求",
       "rollbackErrors": "回滾後仍有錯誤",
       "reviewNumber": "程式碼審查 #{{number}}",
-      "windowRequests": "時間範圍內服務錯誤請求 / 總請求"
+      "windowRequests": "時間範圍內服務錯誤請求 / 總請求",
+      "repoLabel": "儲存庫"
     },
     "noHealthEvidence": "尚無可用的健康評估。已關聯的監控、作用中的警報或服務事件可提供依據。",
     "deliverySettings": {
