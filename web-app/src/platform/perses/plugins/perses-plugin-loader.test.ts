@@ -25,6 +25,20 @@ import { LogsTable, getPluginModule as getLogsModule } from '@perses-dev/logs-ta
 import { StatChart, getPluginModule as getStatModule } from '@perses-dev/stat-chart-plugin/lib/index.js';
 import { GaugeChart, getPluginModule as getGaugeModule } from '@perses-dev/gauge-chart-plugin/lib/index.js';
 import { Table, getPluginModule as getTableModule } from '@perses-dev/table-plugin/lib/index.js';
+import { BarChart, getPluginModule as getBarModule } from '@perses-dev/bar-chart-plugin/lib/index.js';
+import { PieChart, getPluginModule as getPieModule } from '@perses-dev/pie-chart-plugin/lib/index.js';
+import { HistogramChart, getPluginModule as getHistogramModule } from '@perses-dev/histogram-chart-plugin/lib/index.js';
+import { HeatMapChart, getPluginModule as getHeatMapModule } from '@perses-dev/heatmap-chart-plugin/lib/index.js';
+import { ScatterChart, getPluginModule as getScatterModule } from '@perses-dev/scatter-chart-plugin/lib/index.js';
+import {
+  TimeSeriesTable,
+  getPluginModule as getTimeSeriesTableModule
+} from '@perses-dev/timeseries-table-plugin/lib/index.js';
+import { Markdown, getPluginModule as getMarkdownModule } from '@perses-dev/markdown-plugin/lib/index.js';
+import {
+  TracingGanttChart,
+  getPluginModule as getGanttModule
+} from '@perses-dev/tracing-gantt-chart-plugin/lib/index.js';
 import {
   TimeSeriesChart,
   TimeSeriesChartPanel,
@@ -50,6 +64,17 @@ import {
 import { hertzBeatPersesMultiSignalPluginLoader } from './perses-multi-signal-plugin-loader';
 
 describe('HertzBeat Perses plugin loader', () => {
+  const lazyPanels = [
+    { resource: getBarModule(), implementation: BarChart },
+    { resource: getPieModule(), implementation: PieChart },
+    { resource: getHistogramModule(), implementation: HistogramChart },
+    { resource: getHeatMapModule(), implementation: HeatMapChart },
+    { resource: getScatterModule(), implementation: ScatterChart },
+    { resource: getTimeSeriesTableModule(), implementation: TimeSeriesTable },
+    { resource: getMarkdownModule(), implementation: Markdown },
+    { resource: getGanttModule(), implementation: TracingGanttChart }
+  ];
+
   it('preserves the complete official plugin resources from installed package metadata', async () => {
     const resources = await hertzBeatPersesMultiSignalPluginLoader.getInstalledPlugins();
     expect(resources[1]).toEqual(getTimeSeriesModule());
@@ -57,6 +82,7 @@ describe('HertzBeat Perses plugin loader', () => {
     expect(resources[3]).toEqual(getStatModule());
     expect(resources[4]).toEqual(getGaugeModule());
     expect(resources[5]).toEqual(getTableModule());
+    expect(resources.slice(6)).toEqual(lazyPanels.map(panel => panel.resource));
   });
 
   it('delegates unchanged panel props and optional timestamp context to the official renderer', async () => {
@@ -114,28 +140,20 @@ describe('HertzBeat Perses plugin loader', () => {
     // __mf/css/async/__federation_expose_LogsTable.eedb54d8.css and adds only
     // the trailing POSIX newline expected for a source file.
     const resources = await hertzBeatPersesMultiSignalPluginLoader.getInstalledPlugins();
-    expect(resources.map(resource => resource.metadata.name)).toEqual([
-      'hertzbeat-perses-runtime',
-      '@perses-dev/timeseries-chart-plugin',
-      '@perses-dev/logs-table-plugin',
-      '@perses-dev/stat-chart-plugin',
-      '@perses-dev/gauge-chart-plugin',
-      '@perses-dev/table-plugin',
-      '@perses-dev/bar-chart-plugin',
-      '@perses-dev/pie-chart-plugin',
-      '@perses-dev/histogram-chart-plugin',
-      '@perses-dev/heatmap-chart-plugin',
-      '@perses-dev/scatter-chart-plugin',
-      '@perses-dev/timeseries-table-plugin',
-      '@perses-dev/markdown-plugin',
-      '@perses-dev/tracing-gantt-chart-plugin'
-    ]);
-
-    for (const resource of resources.slice(6)) {
-      const plugins = await hertzBeatPersesMultiSignalPluginLoader.importPluginModule(resource);
+    for (const { resource, implementation } of lazyPanels) {
+      const plugins = (await hertzBeatPersesMultiSignalPluginLoader.importPluginModule(resource)) as Record<
+        string,
+        unknown
+      >;
       for (const panel of resource.spec.plugins) {
         expect(panel.kind).toBe('Panel');
-        expect(plugins).toHaveProperty(panel.spec.name);
+        const key = getPluginModuleCompoundKey({
+          kind: panel.kind,
+          name: panel.spec.name,
+          version: resource.metadata.version
+        });
+        expect(plugins[panel.spec.name]).toBe(implementation);
+        expect(plugins[key]).toBe(implementation);
       }
     }
     const snapshotResource = resources[0]!;

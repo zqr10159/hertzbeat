@@ -25,7 +25,7 @@ import { LogsTable } from '@perses-dev/logs-table-plugin/lib/index.js';
 import { StatChart } from '@perses-dev/stat-chart-plugin/lib/index.js';
 import { GaugeChart } from '@perses-dev/gauge-chart-plugin/lib/index.js';
 import { Table } from '@perses-dev/table-plugin/lib/index.js';
-import type { PanelPlugin, PluginModuleResource } from '@perses-dev/plugin-system';
+import type { DynamicImportPlugin, PanelPlugin, PluginModuleResource } from '@perses-dev/plugin-system';
 import { name as logName, version as logVersion, perses as logSpec } from '@perses-dev/logs-table-plugin/package.json';
 import {
   name as statName,
@@ -50,14 +50,38 @@ import {
   type TimeSeriesChartProps
 } from '@perses-dev/timeseries-chart-plugin/lib/index.js';
 
-import { getPluginModule as getBarChartModule } from '@perses-dev/bar-chart-plugin/lib/getPluginModule.js';
-import { getPluginModule as getPieChartModule } from '@perses-dev/pie-chart-plugin/lib/getPluginModule.js';
-import { getPluginModule as getHistogramChartModule } from '@perses-dev/histogram-chart-plugin/lib/getPluginModule.js';
-import { getPluginModule as getHeatMapChartModule } from '@perses-dev/heatmap-chart-plugin/lib/getPluginModule.js';
-import { getPluginModule as getScatterChartModule } from '@perses-dev/scatter-chart-plugin/lib/getPluginModule.js';
-import { getPluginModule as getTimeSeriesTableModule } from '@perses-dev/timeseries-table-plugin/lib/getPluginModule.js';
-import { getPluginModule as getMarkdownModule } from '@perses-dev/markdown-plugin/lib/getPluginModule.js';
-import { getPluginModule as getTracingGanttChartModule } from '@perses-dev/tracing-gantt-chart-plugin/lib/getPluginModule.js';
+import { name as barName, version as barVersion, perses as barSpec } from '@perses-dev/bar-chart-plugin/package.json';
+import { name as pieName, version as pieVersion, perses as pieSpec } from '@perses-dev/pie-chart-plugin/package.json';
+import {
+  name as histogramName,
+  version as histogramVersion,
+  perses as histogramSpec
+} from '@perses-dev/histogram-chart-plugin/package.json';
+import {
+  name as heatMapName,
+  version as heatMapVersion,
+  perses as heatMapSpec
+} from '@perses-dev/heatmap-chart-plugin/package.json';
+import {
+  name as scatterName,
+  version as scatterVersion,
+  perses as scatterSpec
+} from '@perses-dev/scatter-chart-plugin/package.json';
+import {
+  name as timeSeriesTableName,
+  version as timeSeriesTableVersion,
+  perses as timeSeriesTableSpec
+} from '@perses-dev/timeseries-table-plugin/package.json';
+import {
+  name as markdownName,
+  version as markdownVersion,
+  perses as markdownSpec
+} from '@perses-dev/markdown-plugin/package.json';
+import {
+  name as ganttName,
+  version as ganttVersion,
+  perses as ganttSpec
+} from '@perses-dev/tracing-gantt-chart-plugin/package.json';
 import { hasAnomalyEdge, withAnomalyBands } from '../runtime/metric-anomaly-chart';
 import { hertzBeatSnapshotPluginModule } from './hertzbeat-snapshot-query';
 import { hertzBeatSnapshotPlugin, withCompoundPluginKeys } from './perses-plugin-loader';
@@ -97,33 +121,20 @@ function HostTimeSeriesChartPanel(props: TimeSeriesChartProps) {
   });
 }
 
-// Select only public registry metadata, not npm scripts/dependencies. Contract tests compare
-// every resource field with the installed packages' official getPluginModule() results.
-const timeSeriesResource = {
-  kind: 'PluginModule',
-  metadata: { name: timeSeriesName, version: timeSeriesVersion },
-  spec: timeSeriesSpec
-} as PluginModuleResource;
-const logResource = {
-  kind: 'PluginModule',
-  metadata: { name: logName, version: logVersion },
-  spec: logSpec
-} as PluginModuleResource;
-const statResource = {
-  kind: 'PluginModule',
-  metadata: { name: statName, version: statVersion },
-  spec: statSpec
-} as PluginModuleResource;
-const gaugeResource = {
-  kind: 'PluginModule',
-  metadata: { name: gaugeName, version: gaugeVersion },
-  spec: gaugeSpec
-} as PluginModuleResource;
-const tableResource = {
-  kind: 'PluginModule',
-  metadata: { name: tableName, version: tableVersion },
-  spec: tableSpec
-} as PluginModuleResource;
+// JSON imports widen the plugin kind to string. Keep the package's complete Perses spec after narrowing it.
+function isPanelSpec(spec: typeof timeSeriesSpec): spec is PluginModuleResource['spec'] {
+  return spec.plugins.every(plugin => plugin.kind === 'Panel');
+}
+
+function panelPlugin(
+  name: string,
+  version: string,
+  spec: typeof timeSeriesSpec,
+  importPlugin: DynamicImportPlugin['importPlugin']
+): DynamicImportPlugin {
+  if (!isPanelSpec(spec)) throw new Error(`Expected panel plugins in ${name}`);
+  return { resource: { kind: 'PluginModule', metadata: { name, version }, spec }, importPlugin };
+}
 
 export const hertzBeatPersesMultiSignalPluginLoader = withCompoundPluginKeys(
   dynamicImportPluginLoader([
@@ -131,48 +142,50 @@ export const hertzBeatPersesMultiSignalPluginLoader = withCompoundPluginKeys(
       resource: hertzBeatSnapshotPluginModule,
       importPlugin: () => Promise.resolve(hertzBeatSnapshotPlugin)
     },
-    {
-      resource: timeSeriesResource,
-      importPlugin: () => Promise.resolve({ TimeSeriesChart: timeSeriesRuntime })
-    },
-    {
-      resource: logResource,
-      importPlugin: () => Promise.resolve({ LogsTable })
-    },
-    { resource: statResource, importPlugin: () => Promise.resolve({ StatChart }) },
-    { resource: gaugeResource, importPlugin: () => Promise.resolve({ GaugeChart }) },
-    { resource: tableResource, importPlugin: () => Promise.resolve({ Table }) },
-    {
-      resource: getBarChartModule(),
-      importPlugin: () => import('@perses-dev/bar-chart-plugin/lib/index.js')
-    },
-    {
-      resource: getPieChartModule(),
-      importPlugin: () => import('@perses-dev/pie-chart-plugin/lib/index.js')
-    },
-    {
-      resource: getHistogramChartModule(),
-      importPlugin: () => import('@perses-dev/histogram-chart-plugin/lib/index.js')
-    },
-    {
-      resource: getHeatMapChartModule(),
-      importPlugin: () => import('@perses-dev/heatmap-chart-plugin/lib/index.js')
-    },
-    {
-      resource: getScatterChartModule(),
-      importPlugin: () => import('@perses-dev/scatter-chart-plugin/lib/index.js')
-    },
-    {
-      resource: getTimeSeriesTableModule(),
-      importPlugin: () => import('@perses-dev/timeseries-table-plugin/lib/index.js')
-    },
-    {
-      resource: getMarkdownModule(),
-      importPlugin: () => import('@perses-dev/markdown-plugin/lib/index.js')
-    },
-    {
-      resource: getTracingGanttChartModule(),
-      importPlugin: () => import('@perses-dev/tracing-gantt-chart-plugin/lib/index.js')
-    }
+    panelPlugin(timeSeriesName, timeSeriesVersion, timeSeriesSpec, () =>
+      Promise.resolve({ TimeSeriesChart: timeSeriesRuntime })
+    ),
+    panelPlugin(logName, logVersion, logSpec, () => Promise.resolve({ LogsTable })),
+    panelPlugin(statName, statVersion, statSpec, () => Promise.resolve({ StatChart })),
+    panelPlugin(gaugeName, gaugeVersion, gaugeSpec, () => Promise.resolve({ GaugeChart })),
+    panelPlugin(tableName, tableVersion, tableSpec, () => Promise.resolve({ Table })),
+    panelPlugin(barName, barVersion, barSpec, () => import('@perses-dev/bar-chart-plugin/lib/BarChart.js')),
+    panelPlugin(pieName, pieVersion, pieSpec, () => import('@perses-dev/pie-chart-plugin/lib/PieChart.js')),
+    panelPlugin(
+      histogramName,
+      histogramVersion,
+      histogramSpec,
+      () => import('@perses-dev/histogram-chart-plugin/lib/HistogramChart.js')
+    ),
+    panelPlugin(
+      heatMapName,
+      heatMapVersion,
+      heatMapSpec,
+      () => import('@perses-dev/heatmap-chart-plugin/lib/HeatMapChart.js')
+    ),
+    panelPlugin(
+      scatterName,
+      scatterVersion,
+      scatterSpec,
+      () => import('@perses-dev/scatter-chart-plugin/lib/ScatterChart.js')
+    ),
+    panelPlugin(
+      timeSeriesTableName,
+      timeSeriesTableVersion,
+      timeSeriesTableSpec,
+      () => import('@perses-dev/timeseries-table-plugin/lib/TimeSeriesTable.js')
+    ),
+    panelPlugin(
+      markdownName,
+      markdownVersion,
+      markdownSpec,
+      () => import('@perses-dev/markdown-plugin/lib/Markdown.js')
+    ),
+    panelPlugin(
+      ganttName,
+      ganttVersion,
+      ganttSpec,
+      () => import('@perses-dev/tracing-gantt-chart-plugin/lib/TracingGanttChart.js')
+    )
   ])
 );
