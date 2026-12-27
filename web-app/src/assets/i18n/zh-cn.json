@@ -5965,7 +5965,9 @@
     },
     "states": {
       "empty": "此范围内无证据",
-      "unavailable": "不可用"
+      "unavailable": "不可用",
+      "noMetricQuery": "这条告警没有可用的指标查询。",
+      "noTopologyIdentity": "无法从这条告警确定查询拓扑所需的实体 ID 和类型。"
     },
     "actions": {
       "back": "返回告警",

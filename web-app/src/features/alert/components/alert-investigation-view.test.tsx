@@ -289,6 +289,40 @@ describe('AlertInvestigationView', () => {
     expect(screen.getByRole('tab', { name: /sections.logs/u })).toHaveTextContent('0');
     fireEvent.click(screen.getByRole('button', { name: 'alertInvestigation.actions.openTrace' }));
     expect(onOpenTrace).toHaveBeenCalledWith(snapshot.traces.traces[0]);
+    fireEvent.click(screen.getByRole('tab', { name: /sections.metrics/u }));
+    expect(screen.getByRole('tabpanel')).toHaveTextContent('alertInvestigation.states.noMetricQuery');
+    expect(runtime.metrics).not.toHaveBeenCalled();
+  });
+
+  it('explains a missing topology identity without calling an empty graph or a storage failure an identity error', () => {
+    const snapshot = alertInvestigationSnapshot();
+    snapshot.topology = { ...snapshot.topology, state: 'unavailable', reason: 'identity_unavailable', edges: [] };
+    if (snapshot.identity.identity) snapshot.identity.identity.entityType = null;
+    const view = () => (
+      <AlertInvestigationView
+        state={{
+          kind: 'ready',
+          route: alertReadyRoute(),
+          snapshot,
+          perses: createAlertInvestigationPersesResults(snapshot)
+        }}
+        onBack={vi.fn()}
+        onOpenLog={vi.fn()}
+        onOpenTrace={vi.fn()}
+        onOpenTopology={vi.fn()}
+      />
+    );
+    const { rerender } = render(view());
+    fireEvent.click(screen.getByRole('tab', { name: /sections.topology/u }));
+    const panel = screen.getByRole('tabpanel');
+    expect(panel).toHaveTextContent('alertInvestigation.states.noTopologyIdentity');
+    expect(within(panel).queryByRole('button')).toBeNull();
+    snapshot.topology.reason = 'storage_unavailable';
+    rerender(view());
+    expect(panel).toHaveTextContent('alertInvestigation.states.unavailable');
+    snapshot.topology = { ...snapshot.topology, state: 'empty', reason: 'no_data' };
+    rerender(view());
+    expect(panel).toHaveTextContent('alertInvestigation.states.empty');
   });
 
   it('opens the selected record from any Perses row in trigger order, including rows beyond the first five', () => {

@@ -5965,7 +5965,9 @@
     },
     "states": {
       "empty": "No evidence in this scope",
-      "unavailable": "Unavailable"
+      "unavailable": "Unavailable",
+      "noMetricQuery": "No metric query is available for this alert.",
+      "noTopologyIdentity": "The entity ID or type required for topology is missing from this alert."
     },
     "actions": {
       "back": "Back to alerts",

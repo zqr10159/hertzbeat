@@ -5965,7 +5965,9 @@
     },
     "states": {
       "empty": "この範囲にエビデンスはありません",
-      "unavailable": "利用不可"
+      "unavailable": "利用不可",
+      "noMetricQuery": "このアラートに使用できるメトリクスクエリはありません。",
+      "noTopologyIdentity": "このアラートからは、トポロジーの取得に必要なエンティティ ID と種類を特定できません。"
     },
     "actions": {
       "back": "アラートに戻る",

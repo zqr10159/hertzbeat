@@ -17,7 +17,7 @@
 
 import { useTranslation } from 'react-i18next';
 
-import { InvestigationSection } from '@/features/explore';
+import { InvestigationBlockState, InvestigationSection } from '@/features/explore';
 import { formatShortLocalTime } from '@/shared/time';
 
 import type { AlertInvestigationViewState } from '../model/alert-investigation-contract';
@@ -28,14 +28,15 @@ type ReadyState = Extract<AlertInvestigationViewState, { kind: 'ready' }>;
 
 export function AlertTopologySection({ state, onOpen }: { state: ReadyState; onOpen?: (() => void) | undefined }) {
   const { t } = useTranslation();
+  const { topology } = state.snapshot;
   return (
     <InvestigationSection
       title={t('alertInvestigation.sections.topology')}
-      action={state.snapshot.topology.state === 'ready' ? onOpen : undefined}
+      action={topology.state === 'ready' ? onOpen : undefined}
       actionLabel={t('alertInvestigation.actions.openTopology')}
       evidenceCurrent
     >
-      {state.snapshot.topology.state === 'ready' ? (
+      {topology.state === 'ready' ? (
         <div className={styles.tableScroll}>
           <table className={styles.evidenceTable}>
             <thead>
@@ -46,7 +47,7 @@ export function AlertTopologySection({ state, onOpen }: { state: ReadyState; onO
               </tr>
             </thead>
             <tbody>
-              {state.snapshot.topology.edges.map(edge => (
+              {topology.edges.map(edge => (
                 <tr
                   key={`${edge.sourceType}:${edge.sourceId}:${edge.targetType}:${edge.targetId}:${edge.relationType}`}
                 >
@@ -61,8 +62,10 @@ export function AlertTopologySection({ state, onOpen }: { state: ReadyState; onO
             </tbody>
           </table>
         </div>
+      ) : topology.state === 'unavailable' && topology.reason === 'identity_unavailable' ? (
+        <InvestigationBlockState state="unavailable" message={t('alertInvestigation.states.noTopologyIdentity')} />
       ) : (
-        <SignalBlockState state={state.snapshot.topology.state} />
+        <SignalBlockState state={topology.state} />
       )}
     </InvestigationSection>
   );

@@ -5965,7 +5965,9 @@
     },
     "states": {
       "empty": "Sem evidências neste escopo",
-      "unavailable": "Indisponível"
+      "unavailable": "Indisponível",
+      "noMetricQuery": "Não há consulta de métricas disponível para este alerta.",
+      "noTopologyIdentity": "Não foi possível obter deste alerta o ID e o tipo da entidade necessários para consultar a topologia."
     },
     "actions": {
       "back": "Voltar aos alertas",

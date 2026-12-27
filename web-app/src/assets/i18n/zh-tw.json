@@ -5965,7 +5965,9 @@
     },
     "states": {
       "empty": "此範圍內無證據",
-      "unavailable": "無法使用"
+      "unavailable": "無法使用",
+      "noMetricQuery": "這則告警沒有可用的指標查詢。",
+      "noTopologyIdentity": "無法從這則告警取得查詢拓撲所需的實體 ID 和類型。"
     },
     "actions": {
       "back": "返回告警",

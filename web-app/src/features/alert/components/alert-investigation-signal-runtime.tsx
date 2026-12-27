@@ -40,6 +40,7 @@ const messageScope = {
 
 export function AlertMetricsSection({ state, onOpen }: { state: ReadyState; onOpen?: (() => void) | undefined }) {
   const { t } = useTranslation();
+  const { metrics } = state.snapshot;
   const panels = state.perses.metrics.flatMap(panel =>
     panel.outcome.state === 'ready' ? [{ ...panel, outcome: panel.outcome }] : []
   );
@@ -51,11 +52,15 @@ export function AlertMetricsSection({ state, onOpen }: { state: ReadyState; onOp
       evidenceCurrent
     >
       {panels.length > 0 && <AnchorMarker state={state} />}
-      <InvestigationMetricPanels
-        metricBlock={state.snapshot.metrics}
-        panels={panels}
-        messages={investigationPrimitiveMessages(t, messageScope)}
-      />
+      {metrics.state === 'unavailable' && metrics.reason === 'query_strategy_unavailable' ? (
+        <InvestigationBlockState state="unavailable" message={t('alertInvestigation.states.noMetricQuery')} />
+      ) : (
+        <InvestigationMetricPanels
+          metricBlock={metrics}
+          panels={panels}
+          messages={investigationPrimitiveMessages(t, messageScope)}
+        />
+      )}
     </InvestigationSection>
   );
 }
