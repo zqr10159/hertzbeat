@@ -1089,6 +1089,83 @@ class AuthenticatedGreptimeThreeSignalPublicApiE2eTest extends GreptimeThreeSign
     }
 
     @Test
+    void serviceChangesAttributeDeduplicatedServerRequestsToTheirOwnBuildAndWorkspace() throws Exception {
+        initializeAdministrator();
+        installation.complete(new InstallationFingerprint("a".repeat(64)));
+        String home = login();
+        String sibling = provisionWorkspaceToken("change-attribution-sibling");
+        String service = "change-attribution-api";
+        String repository = "https://git.example/commerce/cart";
+        String failedSha = "a".repeat(40);
+        String healthySha = "b".repeat(40);
+        long start = System.currentTimeMillis() - 1_000;
+        var base = serviceResource(service, "commerce", "proof");
+        var versioned = base.toBuilder().addAttributes(attribute("service.version", "2.8.0"))
+                .addAttributes(attribute("vcs.repository.url.full", repository + ".git")).build();
+        var failed = versioned.toBuilder().addAttributes(attribute("vcs.ref.head.revision", failedSha)).build();
+        var healthy = versioned.toBuilder().addAttributes(attribute("git.commit.sha", healthySha)).build();
+        var failure = changeSpan(start + 10, 1, Span.SpanKind.SPAN_KIND_SERVER, Status.StatusCode.STATUS_CODE_ERROR);
+        var client = changeSpan(start + 20, 2, Span.SpanKind.SPAN_KIND_CLIENT, Status.StatusCode.STATUS_CODE_ERROR);
+        var success = changeSpan(start + 30, 3, Span.SpanKind.SPAN_KIND_SERVER, Status.StatusCode.STATUS_CODE_OK);
+        var unknown = changeSpan(start + 40, 4, Span.SpanKind.SPAN_KIND_SERVER, Status.StatusCode.STATUS_CODE_OK);
+        var foreign = changeSpan(start + 50, 5, Span.SpanKind.SPAN_KIND_SERVER, Status.StatusCode.STATUS_CODE_ERROR);
+        String failedTrace = HexFormat.of().formatHex(failure.getTraceId().toByteArray());
+        String failedSpan = HexFormat.of().formatHex(failure.getSpanId().toByteArray());
+
+        // Populate the native log table even when this test is run alone.
+        postSignal("logs", logs(failure.getStartTimeUnixNano(), failedTrace, failedSpan,
+                "change attribution", service, "commerce", "proof").toByteArray(), home);
+        var export = ExportTraceServiceRequest.newBuilder().addResourceSpans(changeSpans(failed, failure, client));
+        postSignal("traces", export.build().toByteArray(), home);
+        postSignal("traces", ExportTraceServiceRequest.newBuilder().addResourceSpans(changeSpans(healthy, foreign)).build().toByteArray(), sibling);
+        postSignal("traces", export.addResourceSpans(changeSpans(healthy, success)).addResourceSpans(changeSpans(base, unknown)).build().toByteArray(), home);
+
+        String route = "/api/entities/services/observations/context/changes";
+        var scope = Map.of("serviceName", service, "serviceNamespace", "commerce", "environment", "proof",
+                "start", Long.toString(start), "end", Long.toString(start + 100));
+        var failedGroup = OBJECT_MAPPER.readTree("""
+                {"version":"2.8.0","repositoryUrl":"%s","commitSha":"%s","requests":1,"errors":1,
+                 "sample":{"traceId":"%s","spanId":"%s","sampleTime":%d}}
+                """.formatted(repository, failedSha, failedTrace, failedSpan, start + 10));
+        var healthyGroup = OBJECT_MAPPER.readTree("""
+                {"version":"2.8.0","repositoryUrl":"%s","commitSha":"%s","requests":1,"errors":0,"sample":null}
+                """.formatted(repository, healthySha));
+        var unknownGroup = OBJECT_MAPPER.readTree("""
+                {"version":null,"repositoryUrl":null,"commitSha":null,"requests":1,"errors":0,"sample":null}
+                """);
+        await().atMost(Duration.ofSeconds(30)).pollInterval(Duration.ofSeconds(1)).untilAsserted(() -> {
+            var other = authenticatedGet(route, scope, sibling);
+            assertThat(other.path("requestGroups")).hasSize(1);
+            assertThat(other.at("/requestGroups/0/commitSha").asText()).isEqualTo(healthySha);
+            assertThat(other.at("/requestGroups/0/sample/traceId").asText()).isEqualTo(HexFormat.of().formatHex(foreign.getTraceId().toByteArray()));
+            var data = authenticatedGet(route, scope, home);
+            assertThat(data.path("state").asText()).isEqualTo("ready");
+            assertThat(data.path("telemetry").asText()).isEqualTo("ready");
+            assertThat(data.required("truncated").booleanValue()).isFalse();
+            assertThat(data.required("requestGroups")).containsExactlyInAnyOrder(failedGroup, healthyGroup, unknownGroup);
+            long requests = 0;
+            long errors = 0;
+            for (var bucket : data.required("trend")) {
+                requests += bucket.required("requests").longValue();
+                errors += bucket.required("errors").longValue();
+            }
+            assertThat(requests).isEqualTo(3);
+            assertThat(errors).isOne();
+        });
+    }
+
+    private static Span changeSpan(long time, int number, Span.SpanKind kind, Status.StatusCode status) {
+        return Span.newBuilder().setTraceId(id("ca11%028x".formatted(number))).setSpanId(id("ca12%012x".formatted(number)))
+                .setName("GET /cart").setKind(kind).setStatus(Status.newBuilder().setCode(status))
+                .setStartTimeUnixNano(time * 1_000_000L).setEndTimeUnixNano((time + 1) * 1_000_000L).build();
+    }
+
+    private static ResourceSpans changeSpans(Resource resource, Span... spans) {
+        return ResourceSpans.newBuilder().setResource(resource)
+                .addScopeSpans(ScopeSpans.newBuilder().addAllSpans(List.of(spans))).build();
+    }
+
+    @Test
     void frontendImpactFollowsProxyAncestryInTheAuthenticatedWorkspace() throws Exception {
         initializeAdministrator();
         installation.complete(new InstallationFingerprint("a".repeat(64)));

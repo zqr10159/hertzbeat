@@ -24,7 +24,7 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /** Validates operator-supplied link bases and repository-relative patterns without resolving hosts or files. */
-final class CodeLocationLinks {
+public final class CodeLocationLinks {
     private static final Map<String, String> PUBLIC_HOSTS = Map.of(
             "github.com", "github", "gitlab.com", "gitlab", "gitea.com", "gitea");
     private static final Pattern URL_SEGMENT = Pattern.compile("[a-zA-Z0-9._~-]+");
@@ -32,6 +32,27 @@ final class CodeLocationLinks {
     private static final Pattern PATH_SEGMENT = Pattern.compile("[\\p{L}\\p{N}._*?@+\\[\\]{},!-]+");
 
     private CodeLocationLinks() {
+    }
+
+    /** Return the canonical repository only if the original log and every supplied deployment agree. */
+    public static String confirmedRepository(String configured, String reported, String... deployments) {
+        if (configured == null || reported == null) {
+            return null;
+        }
+        try {
+            String expected = repository(configured, null);
+            if (!expected.equals(repository(reported, null))) {
+                return null;
+            }
+            for (String deployment : deployments) {
+                if (deployment == null || !expected.equals(repository(deployment, null))) {
+                    return null;
+                }
+            }
+            return expected;
+        } catch (IllegalArgumentException invalid) {
+            return null;
+        }
     }
 
     static String repository(String value, String provider) {

@@ -21,6 +21,8 @@ import static org.apache.hertzbeat.warehouse.constants.WarehouseConstants.LOG_TA
 import static org.apache.hertzbeat.warehouse.constants.WarehouseConstants.TRACE_TABLE_NAME;
 import static org.apache.hertzbeat.warehouse.repository.GreptimePeerCalls.attribute;
 import static org.apache.hertzbeat.warehouse.repository.GreptimePeerCalls.literal;
+import static org.apache.hertzbeat.warehouse.repository.GreptimeServiceObservationRepository.FAILED;
+import static org.apache.hertzbeat.warehouse.repository.GreptimeServiceObservationRepository.SERVER;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -30,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.apache.hertzbeat.warehouse.db.GreptimeSqlQueryExecutor;
@@ -52,7 +55,10 @@ public class GreptimeServiceChanges {
     private static final String RESOURCE_BUILD = "SELECT s.timestamp AS observed_at, " + VERSION + " AS version, "
             + attribute("s.resource_attributes", "vcs.repository.url.full") + " AS repository_url, "
             + attribute("s.resource_attributes", "vcs.ref.head.revision") + " AS revision, "
-            + attribute("s.resource_attributes", "git.commit.sha") + " AS git_sha FROM ";
+            + attribute("s.resource_attributes", "git.commit.sha") + " AS git_sha";
+    private static final String BUILD_ORDER = "last_seen DESC, version NULLS LAST, repository_url NULLS FIRST, commit_sha NULLS FIRST";
+    private static final Pattern TRACE_ID = Pattern.compile("[0-9a-f]{32}");
+    private static final Pattern SPAN_ID = Pattern.compile("[0-9a-f]{16}");
     private static final String RESOURCE_DIMENSIONS = "NULLIF(json_get_string(resource_attributes, "
             + "'$[\"service.namespace\"]'), '') AS ns, NULLIF(json_get_string(resource_attributes, "
             + "'$[\"deployment.environment.name\"]'), '') AS env";
@@ -65,6 +71,14 @@ public class GreptimeServiceChanges {
 
     /** Observed together on one resource or metric sample. Times are epoch milliseconds. */
     public record Build(String version, String repositoryUrl, String commitSha, long firstSeen, long lastSeen) {
+    }
+
+    /** Preserve nanoseconds until equivalent repositories and revisions have been merged. */
+    public record Failure(String traceId, String spanId, long timeNanos) {
+    }
+
+    /** All span kinds contribute build sightings. Only server spans contribute requests and failures. */
+    public record TraceBuild(Build build, long requests, long errors, Failure sample) {
     }
 
     private Map<String, Set<String>> columns(String... tables) {
@@ -120,15 +134,59 @@ public class GreptimeServiceChanges {
         return labels.contains(column) ? "NULLIF(" + column + ", '')" : "CAST(NULL AS STRING)";
     }
 
-    public List<Build> traceBuilds(Scope scope) {
-        return builds(RESOURCE_BUILD
-                + GreptimeServiceSpans.observations(scope.workspace(), scope.start(), scope.end())
-                + " s WHERE " + identity(scope), TimeUnit.NANOSECONDS);
+    public List<TraceBuild> traceBuilds(Scope scope) {
+        String spans = RESOURCE_BUILD + ", trace_id, span_id, CASE WHEN " + SERVER + " THEN 1 ELSE 0 END AS is_server,"
+                + " CASE WHEN " + SERVER + " AND " + FAILED + " THEN 1 ELSE 0 END AS failed FROM "
+                + GreptimeServiceSpans.observations(scope.workspace(), scope.start(), scope.end()) + " s WHERE " + identity(scope);
+        // Bound discovery-only builds, versioned traffic and unversioned traffic independently.
+        // In particular a stream of client-only builds must not displace an unknown server request.
+        String sql = """
+                WITH samples AS (
+                    SELECT CASE WHEN trim(version) <> '' THEN version END AS version, repository_url,
+                           CASE WHEN lower(revision) <> lower(git_sha) THEN NULL ELSE COALESCE(revision, git_sha) END AS commit_sha,
+                           observed_at, is_server, failed, trace_id, span_id,
+                           CASE WHEN failed = 1 AND regexp_like(trace_id, '^[0-9a-f]{32}$') AND trace_id <> '00000000000000000000000000000000'
+                                AND regexp_like(span_id, '^[0-9a-f]{16}$') AND span_id <> '0000000000000000'
+                                THEN CAST(observed_at AS BIGINT) END AS sample_ns
+                    FROM (%1$s) resources WHERE is_server = 1 OR trim(version) <> ''
+                ), builds AS (
+                    SELECT version, repository_url, commit_sha,
+                           CAST(MIN(observed_at) AS BIGINT) AS first_seen, CAST(MAX(observed_at) AS BIGINT) AS last_seen,
+                           SUM(is_server) AS requests, SUM(failed) AS errors,
+                           first_value(trace_id ORDER BY sample_ns DESC NULLS LAST, trace_id, span_id) AS trace_id,
+                           first_value(span_id ORDER BY sample_ns DESC NULLS LAST, trace_id, span_id) AS span_id,
+                           MAX(sample_ns) AS sample_ns
+                    FROM samples GROUP BY 1, 2, 3
+                ), ranked AS (
+                    SELECT *, ROW_NUMBER() OVER (PARTITION BY version IS NULL, requests = 0 ORDER BY %2$s) AS build_rank
+                    FROM builds
+                )
+                SELECT version, repository_url, commit_sha, first_seen, last_seen, requests, errors, trace_id, span_id, sample_ns
+                FROM ranked WHERE build_rank <= 101 ORDER BY %2$s
+                """.formatted(spans, BUILD_ORDER);
+        return executor.executeStrict(sql).stream().map(row -> traceBuild(row, scope)).toList();
+    }
+
+    private static TraceBuild traceBuild(Map<String, Object> row, Scope scope) {
+        long requests = ((Number) row.get("requests")).longValue();
+        long errors = ((Number) row.get("errors")).longValue();
+        if (requests < 0 || errors < 0 || errors > requests) {
+            throw new IllegalStateException("Invalid server request counts");
+        }
+        Failure sample = null;
+        if (errors > 0 && row.get("sample_ns") instanceof Number time
+                && row.get("trace_id") instanceof String trace && TRACE_ID.matcher(trace).matches() && !trace.equals("0".repeat(32))
+                && row.get("span_id") instanceof String span && SPAN_ID.matcher(span).matches() && !span.equals("0".repeat(16))
+                && time.longValue() >= TimeUnit.MILLISECONDS.toNanos(scope.start())
+                && time.longValue() <= TimeUnit.MILLISECONDS.toNanos(scope.end())) {
+            sample = new Failure(trace, span, time.longValue());
+        }
+        return new TraceBuild(build(row, TimeUnit.NANOSECONDS), requests, errors, sample);
     }
 
     public List<Build> logBuilds(Scope scope) {
         // A deployment announcement is not a runtime sample, even for event versions we cannot decode yet.
-        return builds(RESOURCE_BUILD + GreptimeNativeLogs.SOURCE + " s WHERE " + identity(scope)
+        return builds(RESOURCE_BUILD + " FROM " + GreptimeNativeLogs.SOURCE + " s WHERE " + identity(scope)
                 + " AND COALESCE(s.event_name, '') NOT LIKE 'dev.cdevents.service.deployed.%'", TimeUnit.NANOSECONDS);
     }
 
@@ -165,10 +223,14 @@ public class GreptimeServiceChanges {
                 FROM (%s) samples WHERE NULLIF(trim(version), '') IS NOT NULL
                 GROUP BY 1, 2, 3 ORDER BY last_seen DESC, version, repository_url NULLS FIRST, commit_sha NULLS FIRST LIMIT 101
                 """.formatted(samples).strip();
-        return executor.executeStrict(sql).stream().map(row -> new Build((String) row.get("version"),
+        return executor.executeStrict(sql).stream().map(row -> build(row, precision)).toList();
+    }
+
+    private static Build build(Map<String, Object> row, TimeUnit precision) {
+        return new Build((String) row.get("version"),
                 optional(row, "repository_url"), optional(row, "commit_sha"),
                 precision.toMillis(((Number) row.get("first_seen")).longValue()),
-                precision.toMillis(((Number) row.get("last_seen")).longValue()))).toList();
+                precision.toMillis(((Number) row.get("last_seen")).longValue()));
     }
 
     public List<Deployment> deployments(Scope scope) {

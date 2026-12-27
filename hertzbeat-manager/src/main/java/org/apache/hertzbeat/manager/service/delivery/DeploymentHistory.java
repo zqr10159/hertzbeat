@@ -97,17 +97,7 @@ public class DeploymentHistory {
     /** Both releases must refer to the same operator-configured repository as the original log. */
     public record SuccessfulPair(DeploymentEvent current, DeploymentEvent baseline) {
         public String confirmedRepository(String configured, String reported) {
-            if (configured == null || reported == null || current.repositoryUrl() == null || baseline.repositoryUrl() == null) {
-                return null;
-            }
-            try {
-                String repository = CodeLocationLinks.repository(configured, null);
-                return repository.equals(CodeLocationLinks.repository(reported, null))
-                        && repository.equals(CodeLocationLinks.repository(current.repositoryUrl(), null))
-                        && repository.equals(CodeLocationLinks.repository(baseline.repositoryUrl(), null)) ? repository : null;
-            } catch (IllegalArgumentException invalid) {
-                return null;
-            }
+            return CodeLocationLinks.confirmedRepository(configured, reported, current.repositoryUrl(), baseline.repositoryUrl());
         }
     }
 

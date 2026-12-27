@@ -37,7 +37,22 @@ public record ObservedRelease(String version, long firstSeen, long lastSeen, Lis
     public record Revision(String repositoryUrl, String commitSha, List<String> signals) {
     }
 
-    private record Source(String repository, String commit) {
+    record Source(String repository, String commit) {
+        static Source from(Build row) {
+            if (row.repositoryUrl() == null || row.commitSha() == null || !FULL_REVISION.matcher(row.commitSha()).matches()) {
+                return null;
+            }
+            try {
+                return new Source(CodeLocationLinks.repository(row.repositoryUrl(), null), row.commitSha().toLowerCase(Locale.ROOT));
+            } catch (IllegalArgumentException invalid) {
+                return null;
+            }
+        }
+    }
+
+    static String versionOf(Build row) {
+        String version = row.version();
+        return version != null && !version.isBlank() && version.length() <= 512 ? version : null;
     }
 
     static List<ObservedRelease> summarize(List<Build> traces, List<Build> logs, List<Build> metrics) {
@@ -53,8 +68,8 @@ public record ObservedRelease(String version, long firstSeen, long lastSeen, Lis
 
     private static void collect(Map<String, Observations> releases, String signal, List<Build> rows) {
         for (Build row : rows) {
-            String version = row.version();
-            if (version != null && !version.isBlank() && version.length() <= 512) {
+            String version = versionOf(row);
+            if (version != null) {
                 releases.computeIfAbsent(version, ignored -> new Observations()).add(signal, row);
             }
         }
@@ -70,18 +85,10 @@ public record ObservedRelease(String version, long firstSeen, long lastSeen, Lis
             first = Math.min(first, row.firstSeen());
             last = Math.max(last, row.lastSeen());
             signals.add(signal);
-            if (row.repositoryUrl() == null || row.commitSha() == null || !FULL_REVISION.matcher(row.commitSha()).matches()) {
-                return;
+            var source = Source.from(row);
+            if (source != null) {
+                revisions.computeIfAbsent(source, ignored -> new LinkedHashSet<>()).add(signal);
             }
-            String repository;
-            try {
-                repository = CodeLocationLinks.repository(row.repositoryUrl(), null);
-            } catch (IllegalArgumentException invalid) {
-                // Never return credentials or an unvalidated URL from a resource attribute.
-                return;
-            }
-            var source = new Source(repository, row.commitSha().toLowerCase(Locale.ROOT));
-            revisions.computeIfAbsent(source, ignored -> new LinkedHashSet<>()).add(signal);
         }
 
         ObservedRelease release(String version) {

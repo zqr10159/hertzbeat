@@ -28,10 +28,12 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import org.apache.hertzbeat.manager.service.logs.LogIssueSuspectService.CommitRange;
 
 /** Read only immutable local Git objects, with one time and output budget for the whole attribution. */
 final class LogIssueGitHistory {
     static final Pattern SHA = Pattern.compile("(?:[0-9a-f]{40}|[0-9a-f]{64})");
+    private static final int RANGE_LIMIT = 20;
     private static final Pattern HUNK = Pattern.compile("^@@ -[0-9]+(?:,[0-9]+)? \\+([0-9]+)(?:,([0-9]+))? @@");
     private final Path repository;
     private final long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(4);
@@ -106,6 +108,27 @@ final class LogIssueGitHistory {
             if (frame.line() >= start && frame.line() - start < count) return "changed";
         }
         return parsed ? "unchanged" : null;
+    }
+
+    /** Only after compare has verified both endpoints. A failed extra read must preserve that comparison. */
+    CommitRange range(String baseline, String deployed) {
+        if (baseline == null || deployed == null || baseline.equals(deployed) || baseline.length() != deployed.length()
+                || !SHA.matcher(baseline).matches() || !SHA.matcher(deployed).matches()) return null;
+        try {
+            var result = run("rev-list", "--topo-order", "--no-merges", "--max-count=" + (RANGE_LIMIT + 1),
+                    baseline + ".." + deployed, "--");
+            if (result.code() != 0) return null;
+            var commits = result.value().lines().toList();
+            if (commits.size() > RANGE_LIMIT + 1 || commits.stream().anyMatch(sha -> sha.length() != deployed.length()
+                    || !SHA.matcher(sha).matches() || sha.equals(baseline))) return null;
+            boolean truncated = commits.size() > RANGE_LIMIT;
+            return new CommitRange(truncated ? commits.subList(0, RANGE_LIMIT) : commits, truncated);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (IOException unavailable) {
+            return null;
+        }
     }
 
     private boolean isCommit(String revision) throws IOException, InterruptedException {

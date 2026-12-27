@@ -20,6 +20,7 @@ package org.apache.hertzbeat.manager.service.logs;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
+import org.apache.hertzbeat.manager.service.delivery.CodeLocationLinks;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /** Trusted local source mappings. Telemetry supplies a deployment SHA and frames, never the repository location. */
@@ -42,6 +43,10 @@ public record LogIssueSourceRepositories(List<Binding> repositories) {
 
         boolean matchesService(String ns, String name) {
             return Objects.equals(ns, namespace) && name.equals(service);
+        }
+
+        boolean matchesRepository(String reported) {
+            return CodeLocationLinks.confirmedRepository(repositoryUrl, reported) != null;
         }
     }
 }

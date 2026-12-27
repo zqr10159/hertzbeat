@@ -298,6 +298,7 @@ items:
       data.previous.artifact: pkg:oci/cart@41
       data.previous.version: build-41
       data.deployments.#: "0"
+      data.requestGroups.#: "0"
       data.truncated: false
     verify:
       - data.data.events[0].time == data.data.start
@@ -321,6 +322,7 @@ items:
       data.events.#: "2"
       data.events.0.eventId: "{{.deliveryPostEvent.data.eventId}}"
       data.events.1.eventId: "{{.deliveryPreviousSuccess.data.eventId}}"
+      data.requestGroups.#: "0"
     verify:
       - data.data.events[0].time == data.data.end
       - data.data.events[1].time == data.data.start
@@ -338,6 +340,7 @@ items:
       data.state: ambiguous
       data.candidates.#: "2"
       data.events.#: "0"
+      data.requestGroups.#: "0"
 
 - name: deliveryRejectStaleRemoval
   request:

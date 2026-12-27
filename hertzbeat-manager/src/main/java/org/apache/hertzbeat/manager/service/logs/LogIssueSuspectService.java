@@ -29,6 +29,7 @@ import lombok.RequiredArgsConstructor;
 import org.apache.hertzbeat.common.entity.log.LogEntry;
 import org.apache.hertzbeat.common.observability.dto.log.HistoricalLogRow;
 import org.apache.hertzbeat.manager.service.delivery.DeploymentHistory;
+import org.apache.hertzbeat.manager.service.logs.LogIssueSourceRepositories.Binding;
 import org.apache.hertzbeat.observability.logs.service.LogQueryService;
 import org.apache.hertzbeat.warehouse.repository.InvestigationQueryRepository;
 import org.springframework.beans.factory.ObjectProvider;
@@ -48,9 +49,13 @@ public class LogIssueSuspectService {
     private final ObjectProvider<InvestigationQueryRepository> investigations;
     private final DeploymentHistory deployments;
 
+    /** Non-merge commits introduced since the baseline, in Git topological order. */
+    public record CommitRange(List<String> commits, boolean truncated) { }
+
     /** Event sources identify deployment producers, independently of the telemetry source. */
     public record Comparison(String repositoryUrl, String source, String eventId, String baselineVersion,
-                             String baselineRevision, String baselineSource, String baselineEventId, String state) { }
+                             String baselineRevision, String baselineSource, String baselineEventId, String state,
+                             @JsonInclude(JsonInclude.Include.NON_NULL) CommitRange range) { }
 
     /** Source evidence for an operator. Repository paths on the server are private. */
     public record Evidence(String state, String uid, String firstNs, String release, String revision, String commit,
@@ -81,17 +86,33 @@ public class LogIssueSuspectService {
                 }).toList();
         if (rows.isEmpty()) return Evidence.state("insufficient");
         if (rows.size() > 1) return Evidence.state("ambiguous");
-        var row = rows.getFirst();
-        String service = LogIssueFingerprint.text(row.getResource(), "service.name", "service_name");
-        String namespace = LogIssueFingerprint.text(row.getResource(), "service.namespace", "service_namespace");
-        var bindings = scoped.stream().filter(b -> b.matchesService(namespace, service))
-                .filter(b -> b.environment() == null || matchesEnvironment(row.getResource(), b.environment())).toList();
-        if (bindings.isEmpty()) return Evidence.state("unconfigured");
-        if (bindings.size() != 1) return Evidence.state("ambiguous");
-        return attribute(bindings.getFirst(), row);
+        return selectRepository(scoped, rows.getFirst());
     }
 
-    private Evidence attribute(LogIssueSourceRepositories.Binding binding, LogEntry row) {
+    private Evidence selectRepository(List<Binding> scoped, LogEntry row) {
+        var resource = row.getResource();
+        String service = LogIssueFingerprint.text(resource, "service.name", "service_name");
+        String namespace = LogIssueFingerprint.text(resource, "service.namespace", "service_namespace");
+        String environment = LogIssueFingerprint.text(resource, "deployment.environment.name", "deployment_environment_name", "environment");
+        if (!agrees(resource, service, "service.name", "service_name")
+                || !agrees(resource, namespace, "service.namespace", "service_namespace")
+                || !matchesEnvironment(resource, environment)) return Evidence.state("insufficient");
+        var bindings = scoped.stream().filter(b -> b.matchesService(namespace, service))
+                .filter(b -> b.environment() == null || b.environment().equals(environment)).toList();
+        if (bindings.isEmpty()) return Evidence.state("unconfigured");
+        // A single legacy mapping can identify a local checkout without repository telemetry.
+        if (bindings.size() == 1 && bindings.getFirst().repositoryUrl() == null) return attribute(bindings.getFirst(), row);
+        String reported = LogIssueFingerprint.text(resource, "vcs.repository.url.full");
+        if (reported == null || !agrees(resource, reported, "vcs.repository.url.full")) {
+            return Evidence.state(bindings.size() == 1 ? "insufficient" : "ambiguous");
+        }
+        var matches = bindings.stream().filter(b -> b.matchesRepository(reported)).limit(2).toList();
+        if (matches.isEmpty()) return Evidence.state("unconfigured");
+        if (matches.size() > 1) return Evidence.state("ambiguous");
+        return attribute(matches.getFirst(), row);
+    }
+
+    private Evidence attribute(Binding binding, LogEntry row) {
         String uid = HistoricalLogRow.recordUid(row);
         String release = LogIssueFingerprint.text(row.getResource(), "service.version");
         String revision = deploymentRevision(row.getResource());
@@ -99,7 +120,8 @@ public class LogIssueSuspectService {
         if (stack == null && row.getBody() instanceof Map<?, ?> body) {
             stack = LogIssueFingerprint.text(body, "exception.stacktrace", "error.stack", "error.stack_trace");
         }
-        if (uid == null || release == null || revision == null) {
+        if (uid == null || release == null || revision == null
+                || !agrees(row.getResource(), release, "service.version", "service_version")) {
             return Evidence.state("insufficient");
         }
         var root = binding.path();
@@ -125,7 +147,7 @@ public class LogIssueSuspectService {
         }
     }
 
-    private Comparison compare(LogIssueSourceRepositories.Binding binding, LogEntry row, String release,
+    private Comparison compare(Binding binding, LogEntry row, String release,
                                String revision, LogIssueGitHistory git, LogIssueGitHistory.Match match) {
         if (!"external".equals(binding.source()) || binding.repositoryUrl() == null) return null;
         var resource = row.getResource();
@@ -147,7 +169,7 @@ public class LogIssueSuspectService {
             if (repository == null) return null;
             String state = git.compare(baseline.commitSha(), revision, match);
             return state == null ? null : new Comparison(repository, current.source(), current.eventId(), baseline.version(),
-                    baseline.commitSha(), baseline.source(), baseline.eventId(), state);
+                    baseline.commitSha(), baseline.source(), baseline.eventId(), state, git.range(baseline.commitSha(), revision));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             return null;
@@ -183,16 +205,23 @@ public class LogIssueSuspectService {
     private static boolean agrees(Map<?, ?> resource, String expected, String... keys) {
         boolean found = false;
         for (String key : keys) {
-            Object nested = resource;
-            for (String part : key.split("\\.")) {
-                nested = nested instanceof Map<?, ?> map ? map.get(part) : null;
+            // Check presence separately so an explicit null cannot hide a conflicting alias.
+            if (resource.containsKey(key)) {
+                if (!Objects.equals(expected, resource.get(key))) return false;
+                found = true;
             }
-            for (Object raw : new Object[]{resource.get(key), nested}) {
-                if (raw == null) continue;
-                if (!(raw instanceof String value) || value.isBlank() || !value.equals(expected)) return false;
+            int dot = key.lastIndexOf('.');
+            if (dot < 0) continue;
+            Object parent = resource;
+            for (String part : key.substring(0, dot).split("\\.")) {
+                parent = parent instanceof Map<?, ?> map ? map.get(part) : null;
+            }
+            String leaf = key.substring(dot + 1);
+            if (parent instanceof Map<?, ?> map && map.containsKey(leaf)) {
+                if (!Objects.equals(expected, map.get(leaf))) return false;
                 found = true;
             }
         }
-        return found || expected == null;
+        return expected == null || found && !expected.isBlank();
     }
 }

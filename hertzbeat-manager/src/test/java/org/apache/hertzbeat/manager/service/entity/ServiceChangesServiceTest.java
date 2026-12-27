@@ -55,9 +55,13 @@ import org.apache.hertzbeat.manager.service.delivery.ServiceChangeResolver;
 import org.apache.hertzbeat.manager.service.delivery.ServiceChangesService;
 import org.apache.hertzbeat.manager.service.delivery.ServiceChangesService.Request;
 import org.apache.hertzbeat.manager.service.delivery.ServiceChangesService.Result;
+import org.apache.hertzbeat.manager.service.delivery.ServiceRequestGroup;
+import org.apache.hertzbeat.manager.service.delivery.ServiceRequestGroup.Sample;
 import org.apache.hertzbeat.warehouse.repository.GreptimeServiceChanges;
 import org.apache.hertzbeat.warehouse.repository.GreptimeServiceChanges.Build;
 import org.apache.hertzbeat.warehouse.repository.GreptimeServiceChanges.Candidate;
+import org.apache.hertzbeat.warehouse.repository.GreptimeServiceChanges.Failure;
+import org.apache.hertzbeat.warehouse.repository.GreptimeServiceChanges.TraceBuild;
 import org.apache.hertzbeat.warehouse.repository.GreptimeServiceContext.Deployment;
 import org.apache.hertzbeat.warehouse.repository.GreptimeServiceObservationRepository.Bucket;
 import org.apache.hertzbeat.warehouse.repository.GreptimeServiceObservationRepository.Scope;
@@ -132,6 +136,7 @@ class ServiceChangesServiceTest {
         assertEquals(previous, result.previous());
         assertEquals("unavailable", result.telemetry());
         assertTrue(result.versions().isEmpty() && result.deployments().isEmpty() && result.trend().isEmpty());
+        assertTrue(result.requestGroups().isEmpty());
         assertTrue(result.candidates().isEmpty() && result.monitors().isEmpty());
         assertFalse(result.truncated());
         verify(history).between(WORKSPACE, "cart", null, null, START, END);
@@ -144,7 +149,7 @@ class ServiceChangesServiceTest {
         when(provider.getIfAvailable()).thenReturn(telemetry);
         var version = new Build("span-v", null, null, 2_000, 50_000);
         var log = new Deployment(3_000, "log-v", "uid");
-        when(telemetry.traceBuilds(PROD)).thenReturn(List.of(version));
+        when(telemetry.traceBuilds(PROD)).thenReturn(List.of(new TraceBuild(version, 11, 1, null)));
         when(telemetry.deployments(PROD)).thenReturn(List.of(log));
         when(telemetry.trend(PROD)).thenReturn(List.of(new Bucket(START, 8, 1, 16.75, null),
                 new Bucket(31_000, 3, 0, null, null)));
@@ -156,6 +161,7 @@ class ServiceChangesServiceTest {
         assertEquals(List.of(nativeEvent), result.events());
         assertEquals(List.of(log), result.deployments());
         assertEquals(List.of(new ObservedRelease("span-v", 2_000, 50_000, List.of("traces"), List.of())), result.versions());
+        assertEquals(List.of(new ServiceRequestGroup("span-v", null, null, 11, 1, null)), result.requestGroups());
         assertEquals(2, result.trend().size());
         var first = result.trend().getFirst();
         assertEquals(START, first.time());
@@ -171,7 +177,7 @@ class ServiceChangesServiceTest {
         when(provider.getIfAvailable()).thenReturn(telemetry);
         String url = "https://git.example.net/team/cart";
         String sha = "a".repeat(40);
-        when(telemetry.traceBuilds(PROD)).thenReturn(List.of(new Build("v2", url, sha, 3_000, 6_000)));
+        when(telemetry.traceBuilds(PROD)).thenReturn(List.of(new TraceBuild(new Build("v2", url, sha, 3_000, 6_000), 0, 0, null)));
         when(telemetry.logBuilds(PROD)).thenReturn(List.of(
                 new Build("v2", url + ".git", "A".repeat(40), 2_000, 5_000),
                 new Build("v2", url, "b".repeat(64), 4_000, 7_000),
@@ -180,11 +186,99 @@ class ServiceChangesServiceTest {
                 new Build("v1", url, null, 3_000, 4_000),
                 new Build("v2", null, null, 5_000, 8_000)));
         var result = service.read(EXACT);
+        assertTrue(result.requestGroups().isEmpty());
         assertEquals(List.of(
                 new ObservedRelease("v2", 2_000, 8_000, List.of("traces", "logs", "metrics"), List.of(
                         new ObservedRelease.Revision(url, sha, List.of("traces", "logs")),
                         new ObservedRelease.Revision(url, "b".repeat(64), List.of("logs")))),
                 new ObservedRelease("v1", 2_000, 4_000, List.of("logs", "metrics"), List.of())), result.versions());
+    }
+
+    @Test
+    void mergesOnlyCanonicalResourceTuplesAndNeverFillsMissingAttributesFromOtherSignals() {
+        when(provider.getIfAvailable()).thenReturn(telemetry);
+        String url = "https://git.example.net/team/cart";
+        String sha = "a".repeat(40);
+        String other = "b".repeat(64);
+        var first = new Failure("1".repeat(32), "2".repeat(16), 3_000_000_001L);
+        var last = new Failure("2".repeat(32), "3".repeat(16), 3_000_999_999L);
+        when(telemetry.traceBuilds(PROD)).thenReturn(List.of(
+                new TraceBuild(new Build("v1", url, sha, START, END), 5, 1, first),
+                new TraceBuild(new Build("v1", "https://GIT.example.net:443/team/cart.git/", "A".repeat(40), START, END), 4, 2, last),
+                new TraceBuild(new Build("v1", url, other, START, END), 3, 0, null),
+                new TraceBuild(new Build("v1", url, null, START, END), 1, 0, null),
+                new TraceBuild(new Build("v1", null, sha, START, END), 1, 0, null),
+                new TraceBuild(new Build("v1", url, "invalid", START, END), 1, 0, null),
+                new TraceBuild(new Build("v1", url + "?unsafe", sha, START, END), 1, 0, null),
+                new TraceBuild(new Build("v1", "http://git.example.net/team/cart", sha, START, END), 1, 0, null),
+                new TraceBuild(new Build(null, url, sha, START, END), 2, 0, null),
+                new TraceBuild(new Build(null, null, null, START, END), 1, 0, null),
+                new TraceBuild(new Build("client", url, other, START, END), 0, 0, null)));
+        when(telemetry.logBuilds(PROD)).thenReturn(List.of(new Build("v1", url, sha, START, END)));
+        when(telemetry.trend(PROD)).thenReturn(List.of(new Bucket(START, 20, 3, null, null)));
+
+        var result = service.read(EXACT);
+        assertEquals("ready", result.telemetry());
+        assertFalse(result.truncated());
+        assertEquals(List.of(
+                new ServiceRequestGroup("v1", url, sha, 9, 3, new Sample(last.traceId(), last.spanId(), 3_000)),
+                new ServiceRequestGroup("v1", null, null, 5, 0, null),
+                new ServiceRequestGroup("v1", url, other, 3, 0, null),
+                new ServiceRequestGroup(null, url, sha, 2, 0, null),
+                new ServiceRequestGroup(null, null, null, 1, 0, null)), result.requestGroups());
+        assertEquals(result.trend().getFirst().requests(), result.requestGroups().stream().mapToLong(ServiceRequestGroup::requests).sum());
+        assertEquals(result.trend().getFirst().errors(), result.requestGroups().stream().mapToLong(ServiceRequestGroup::errors).sum());
+        assertEquals(List.of("client", "v1"), result.versions().stream().map(ObservedRelease::version).toList());
+        verify(telemetry).traceBuilds(PROD);
+    }
+
+    @Test
+    void tiesAcrossEquivalentRepositoriesKeepOneWholeFailedSpanInEitherOrder() {
+        when(provider.getIfAvailable()).thenReturn(telemetry);
+        String url = "https://git.example.net/team/cart";
+        String sha = "a".repeat(40);
+        var preferred = new Failure("a".repeat(32), "f".repeat(16), 2_000_000_000L);
+        var other = new Failure("b".repeat(32), "1".repeat(16), 2_000_000_000L);
+        var traces = List.of(new TraceBuild(new Build("v1", url, sha, START, END), 1, 1, other),
+                new TraceBuild(new Build("v1", url + ".git", sha, START, END), 1, 1, preferred));
+        when(telemetry.traceBuilds(PROD)).thenReturn(traces).thenReturn(traces.reversed());
+        var expected = List.of(new ServiceRequestGroup("v1", url, sha, 2, 2,
+                new Sample(preferred.traceId(), preferred.spanId(), 2_000)));
+        assertEquals(expected, service.read(EXACT).requestGroups());
+        assertEquals(expected, service.read(EXACT).requestGroups());
+    }
+
+    @Test
+    void limitsRequestGroupsAfterMergingWithoutDisplacingVersionSightingsOrChangingTotals() {
+        when(provider.getIfAvailable()).thenReturn(telemetry);
+        var traces = new ArrayList<>(IntStream.range(0, 100)
+                .mapToObj(i -> new TraceBuild(new Build("v" + i, null, null, START, END), 1, 0, null)).toList());
+        traces.add(new TraceBuild(new Build(null, null, null, START, END), 10, 0, null));
+        when(telemetry.traceBuilds(PROD)).thenReturn(traces);
+        when(telemetry.trend(PROD)).thenReturn(List.of(new Bucket(START, 110, 0, null, null)));
+        var truncated = service.read(EXACT);
+        assertTrue(truncated.truncated());
+        assertEquals(100, truncated.requestGroups().size());
+        assertEquals(100, truncated.versions().size());
+        assertEquals(110, truncated.trend().getFirst().requests());
+        assertEquals(new ServiceRequestGroup(null, null, null, 10, 0, null), truncated.requestGroups().getFirst());
+
+        traces.set(99, new TraceBuild(new Build(null, null, "invalid", START, END), 1, 0, null));
+        var merged = service.read(EXACT);
+        assertFalse(merged.truncated());
+        assertEquals(100, merged.requestGroups().size());
+        assertEquals(11, merged.requestGroups().getFirst().requests());
+    }
+
+    @Test
+    void rejectsMissingTraceResultsAndRetainsIndependentEvidence() {
+        when(provider.getIfAvailable()).thenReturn(telemetry);
+        when(telemetry.traceBuilds(PROD)).thenReturn(null);
+        when(telemetry.trend(PROD)).thenReturn(List.of(new Bucket(START, 3, 2, null, null)));
+        var result = service.read(EXACT);
+        assertEquals("unavailable", result.telemetry());
+        assertTrue(result.requestGroups().isEmpty());
+        assertEquals(3, result.trend().getFirst().requests());
     }
 
     @Test
@@ -228,6 +322,7 @@ class ServiceChangesServiceTest {
         assertEquals("ready", result.state());
         assertEquals("unavailable", result.telemetry());
         assertTrue(result.versions().isEmpty());
+        assertTrue(result.requestGroups().isEmpty());
         assertEquals(List.of(log), result.deployments());
         assertEquals(events.subList(0, 100), result.events());
         assertTrue(result.truncated());
@@ -528,5 +623,6 @@ class ServiceChangesServiceTest {
         assertNull(result.previous());
         assertTrue(result.events().isEmpty() && result.versions().isEmpty() && result.deployments().isEmpty());
         assertTrue(result.trend().isEmpty() && result.monitors().isEmpty());
+        assertTrue(result.requestGroups().isEmpty());
     }
 }

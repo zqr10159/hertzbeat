@@ -25,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 import org.apache.hertzbeat.common.observability.gateway.AuthTokenRequestContext;
 import org.apache.hertzbeat.manager.service.entity.ServiceChangeIdentity;
 import org.apache.hertzbeat.warehouse.repository.GreptimeServiceChanges;
+import org.apache.hertzbeat.warehouse.repository.GreptimeServiceChanges.TraceBuild;
 import org.apache.hertzbeat.warehouse.repository.GreptimeServiceContext.Deployment;
 import org.apache.hertzbeat.warehouse.repository.GreptimeServiceObservationRepository;
 import org.apache.hertzbeat.warehouse.repository.GreptimeServiceObservationRepository.Scope;
@@ -78,7 +79,7 @@ public class ServiceChangesService {
                          ServiceChangeIdentity identity, List<ServiceChangeIdentity> candidates,
                          List<DeploymentEvent> events, DeploymentEvent previous, List<ObservedRelease> versions,
                          String telemetry, List<Deployment> deployments, boolean truncated, List<Trend> trend,
-                         List<MonitorLink> monitors) {
+                         List<MonitorLink> monitors, List<ServiceRequestGroup> requestGroups) {
     }
 
     public Result read(Request request) {
@@ -93,7 +94,7 @@ public class ServiceChangesService {
         if (identity == null) {
             return new Result(workspace, request.start(), request.end(), selection.state(), null, null,
                     selection.candidates(), List.of(), null, List.of(), evidence.status(), List.of(),
-                    selection.truncated(), List.of(), List.of());
+                    selection.truncated(), List.of(), List.of(), List.of());
         }
         var scope = request.scope(workspace, identity);
         var events = history.between(workspace, identity.serviceName(), identity.serviceNamespace(),
@@ -101,8 +102,13 @@ public class ServiceChangesService {
         var previous = history.preceding(workspace, identity.serviceName(), identity.serviceNamespace(),
                 identity.environment(), scope.start()).orElse(null);
         var links = resolver.links(workspace, selection.entityId(), identity);
+        var traces = evidence.fetch(source -> source.traceBuilds(scope));
+        var traceVersions = traces.stream().map(TraceBuild::build).filter(build -> build.version() != null).toList();
+        // The warehouse bounds unversioned traffic separately. Its overflow cannot be detected from versions.
+        evidence.truncated |= traces.size() - traceVersions.size() > LIMIT;
+        var requestGroups = evidence.bounded(ServiceRequestGroup.summarize(traces));
         var versions = evidence.bounded(ObservedRelease.summarize(
-                evidence.read(source -> source.traceBuilds(scope)),
+                evidence.bounded(traceVersions),
                 evidence.read(source -> source.logBuilds(scope)),
                 evidence.read(source -> source.metricBuilds(scope))));
         var deployments = evidence.read(source -> source.deployments(scope));
@@ -112,7 +118,7 @@ public class ServiceChangesService {
         String entityId = selection.entityId() == null ? null : selection.entityId().toString();
         return new Result(workspace, scope.start(), scope.end(), selection.state(), entityId, identity,
                 List.of(), events.stream().limit(LIMIT).toList(), previous, versions, evidence.status(), deployments,
-                events.size() > LIMIT || evidence.truncated || links.truncated(), trend, links.monitors());
+                events.size() > LIMIT || evidence.truncated || links.truncated(), trend, links.monitors(), requestGroups);
     }
 
     /** Per-request telemetry availability. A failed trace read must not discard logs or native history. */
@@ -131,12 +137,16 @@ public class ServiceChangesService {
         }
 
         <T> List<T> read(Function<GreptimeServiceChanges, List<T>> query) {
+            return bounded(fetch(query));
+        }
+
+        private <T> List<T> fetch(Function<GreptimeServiceChanges, List<T>> query) {
             if (source == null) {
                 return List.of();
             }
             try {
                 queried = true;
-                return bounded(query.apply(source));
+                return List.copyOf(query.apply(source));
             } catch (RuntimeException unavailable) {
                 failed = true;
                 return List.of();

@@ -39,8 +39,8 @@ public class GreptimeServiceObservationRepository {
     /** Maximum history for the service catalog and its trace dependency map. */
     public static final long MAX_WINDOW_MILLIS = java.time.Duration.ofDays(30).toMillis();
     private static final String METRICS = "greptime_physical_table";
-    private static final String SERVER = "span_kind IN ('SPAN_KIND_SERVER','SERVER')";
-    private static final String FAILED = "span_status_code IN ('STATUS_CODE_ERROR','ERROR')";
+    static final String SERVER = "span_kind IN ('SPAN_KIND_SERVER','SERVER')";
+    static final String FAILED = "span_status_code IN ('STATUS_CODE_ERROR','ERROR')";
     private final GreptimeSqlQueryExecutor executor;
     private final GreptimeMapReads<MapRequest, List<Row>> mapReads = new GreptimeMapReads<>();
 

@@ -20,6 +20,7 @@ package org.apache.hertzbeat.manager.service.logs;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -59,12 +60,32 @@ class LogIssueSuspectTest {
     }
 
     @Test
+    void matchesOnlyCanonicalConfiguredRepositoryRoots() {
+        var binding = new LogIssueSourceRepositories.Binding("w", null, null, "svc", Path.of("/git"),
+                null, null, "https://GIT.example:443/Org/service.git/", "prod");
+        assertTrue(binding.matchesRepository("https://git.example/Org/service"));
+        assertFalse(binding.matchesRepository("https://git.example/org/service"));
+        assertFalse(binding.matchesRepository("https://git.example/Org/service-fork"));
+        assertFalse(binding.matchesRepository("https://git.example:8443/Org/service"));
+        assertFalse(binding.matchesRepository(null));
+        assertFalse(app.matchesRepository("https://git.example/Org/service"));
+        for (String invalid : List.of("/git", "file:///git", "http://git.example/Org/service", "https://git.example/../service",
+                "https://git.example/Org/service?ref=HEAD", "https://git.example/Org/%2eservice", "https://git.example/Org/service.git.git")) {
+            var unsafe = new LogIssueSourceRepositories.Binding("w", null, null, "svc", Path.of("/git"),
+                    null, null, invalid, "prod");
+            assertFalse(unsafe.matchesRepository(invalid));
+        }
+    }
+
+    @Test
     void requiresOneFullRevisionAcrossFlatAndNestedResourceAttributes() {
         String sha = "a".repeat(40);
         var vcs = Map.of("ref", Map.of("head", Map.of("revision", sha)));
         assertEquals(sha, LogIssueSuspectService.deploymentRevision(Map.of("vcs", vcs, "git.commit.sha", sha)));
         assertNull(LogIssueSuspectService.deploymentRevision(Map.of("vcs", vcs, "git.commit.sha", "b".repeat(40))));
         assertNull(LogIssueSuspectService.deploymentRevision(Map.of("vcs", vcs, "vcs.ref.head.revision", "b".repeat(40))));
+        var missing = Map.of("ref", Map.of("head", Collections.singletonMap("revision", null)));
+        assertNull(LogIssueSuspectService.deploymentRevision(Map.of("vcs", missing, "git.commit.sha", sha)));
         assertNull(LogIssueSuspectService.deploymentRevision(Map.of("git.commit.sha", "main")));
         assertNull(LogIssueSuspectService.deploymentRevision(Map.of()));
     }
