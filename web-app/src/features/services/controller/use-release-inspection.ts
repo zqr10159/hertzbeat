@@ -19,7 +19,7 @@ import { useState } from 'react';
 import { servicesExactWindow, type ServicesQuery } from '@/shared/navigation/services-path';
 import { useServiceSections } from './use-service-changes';
 import type { DeliverySettings } from '../model/delivery-settings';
-import { releases, selectRelease, type ChangeContext } from '../model/service-changes';
+import { releases, selectRelease, type ChangeContext, type Release } from '../model/service-changes';
 import { compareReleases } from '../model/release-investigation';
 
 export function useReleaseInspection(
@@ -30,14 +30,7 @@ export function useReleaseInspection(
   const rows = releases(data);
   const selected = selectRelease(rows, query.anchor ?? data.end, query.deploymentEvent, data.truncated);
   const atAlert = query.anchor === undefined ? undefined : selectRelease(rows, query.anchor, undefined, data.truncated);
-  const open = useServiceSections();
-  const expanded = selected?.previous && {
-    ...query,
-    start: selected.time,
-    deploymentEvent: selected.key,
-    inspect: 'commit' as const
-  };
-  const expand = expanded && servicesExactWindow(expanded) ? () => open(expanded) : undefined;
+  const expand = useEarlierRelease(query, selected);
   const compared = compareReleases(data, rows, selected, settings, expand);
   const version = selected?.status === 'SUCCESS' ? (selected.version ?? undefined) : undefined;
   const diffUrl = compared.baselineVersion && version ? compared.diff(compared.baselineVersion, version) : undefined;
@@ -53,6 +46,13 @@ export function useReleaseInspection(
     restoreKey: atAlert && atAlert.key !== selectedKey ? atAlert.key : undefined,
     ...shortcut
   };
+}
+
+function useEarlierRelease(query: ServicesQuery, selected: Release | undefined) {
+  const open = useServiceSections();
+  if (!selected?.previous) return;
+  const expanded: ServicesQuery = { ...query, start: selected.time, deploymentEvent: selected.key, inspect: 'commit' };
+  if (servicesExactWindow(expanded)) return () => open(expanded);
 }
 
 function useIssueShortcut(data: ChangeContext, key: string | undefined, version: string | undefined, target: boolean) {

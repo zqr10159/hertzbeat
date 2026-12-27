@@ -76,6 +76,7 @@ export function LogIssueMembers({ issue, request, filters, query, sourceFor, ins
       <LogIssueSuspectDisclosure open={inspect} onToggle={setInspect}>
         <LogIssueSuspect
           firstNs={issue.firstNs}
+          release={filters.release}
           sourceFor={sourceFor}
           read={suspect}
           query={query}

@@ -20,7 +20,7 @@ import { Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ServiceEvidenceLink as Link } from '@/shared/navigation/service-evidence-link';
 import type { ServicesQuery } from '@/shared/navigation/services-path';
-import type { ChangeContext } from '../model/service-changes';
+import { changeKey, type ChangeContext } from '../model/service-changes';
 import type { ChangeLogSlot, ChangeMonitorSlot } from '../model/change-slots';
 import type { IssueSourceResolver } from '../model/delivery-links';
 import type { ServiceRead } from '../model/services-model';
@@ -64,9 +64,11 @@ export function ChangeEvidence(props: Props) {
   const target = useRef<HTMLElement>(null);
   const focusSource = inspectCommit ? 'logs' : query.insightSource;
   useEffect(() => {
-    if (!focusSource) return;
-    target.current?.focus({ preventScroll: true });
-    target.current?.scrollIntoView?.({ block: 'start' });
+    const section = target.current;
+    if (!focusSource || !section) return;
+    // Browser Back can restore a focused error panel from the query cache before this effect runs.
+    if (!section.contains(document.activeElement)) section.focus({ preventScroll: true });
+    section.scrollIntoView?.({ block: 'start' });
   }, [focusSource]);
   const [source, select] = useState<Source>(() => {
     if (focusSource === 'logs') return 'logs';
@@ -80,18 +82,19 @@ export function ChangeEvidence(props: Props) {
     const result = key === 'monitors' ? undefined : results[key];
     const count =
       key === 'monitors' ? data.monitors.length : result?.kind === 'ready' ? result.data.totalFindings : undefined;
-    return t('services.changes.' + key) + (count ? ' · ' + count : '');
+    return t(changeKey(key)) + (count ? ' · ' + count : '');
   };
+  const heading = t(changeKey('evidence'));
   return (
     <section
       ref={target}
       tabIndex={-1}
       data-inspect={Boolean(focusSource)}
       className={styles.evidence}
-      aria-label={t('services.changes.evidence')}
+      aria-label={heading}
     >
       <div className={styles.heading}>
-        <h3>{t('services.changes.evidence')}</h3>
+        <h3>{heading}</h3>
         {signal && (
           <Link to={buildServiceSignalPath(current, signal)}>
             {t({ logs: 'services.openLogs', metrics: 'services.openMetrics', traces: 'services.openTraces' }[signal])}
@@ -100,7 +103,7 @@ export function ChangeEvidence(props: Props) {
       </div>
       <Segmented<Source>
         value={source}
-        aria-label={t('services.changes.evidence')}
+        aria-label={heading}
         onChange={select}
         options={sources.map(value => ({ value, label: label(value) }))}
       />
@@ -192,7 +195,7 @@ function Signal({ query, insights, source, selectedVersion }: Props & { source: 
   const first = data.findings.find(row => row.dimension === 'service.version' && row.value === selectedVersion);
   return (
     <>
-      {first && <p className={styles.hint}>{t('services.changes.matchHint', { version: selectedVersion })}</p>}
+      {first && <p className={styles.hint}>{t(changeKey('matchHint'), { version: selectedVersion })}</p>}
       <ServiceInsightResults data={data} query={query} highlight={selectedVersion} />
     </>
   );

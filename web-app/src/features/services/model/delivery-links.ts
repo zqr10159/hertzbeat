@@ -112,6 +112,7 @@ export type IssueSourceLinks = {
 };
 export type IssueOccurrence = IssueLocation & {
   firstNs: string;
+  windowFirstNs?: string | undefined;
   comparison?:
     | (LineAttribution<string> & {
         repositoryUrl: string;

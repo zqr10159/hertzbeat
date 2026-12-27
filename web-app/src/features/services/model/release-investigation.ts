@@ -150,14 +150,19 @@ function observedCode(data: ChangeContext, rows: Release[], version: string) {
   return code;
 }
 
-function occurrenceTime(selected: Release, data: ChangeContext, evidence: IssueOccurrence) {
+function occurrenceTime(selected: Release, rows: Release[], data: ChangeContext, evidence: IssueOccurrence) {
   if (selected.status !== 'SUCCESS' || selected.version !== evidence.release) return;
   const first = Number(BigInt(evidence.firstNs) / 1_000_000n);
   if (first < selected.time || first > data.end) return;
-  if (first >= data.start) return first;
+  if (first >= data.start) return evidence.windowFirstNs ? undefined : first;
   // For an older first occurrence, a reused SHA alone cannot identify the deployment.
-  if (first > selected.time && selected.previous && selected.event && matchesOccurrence(selected.event, evidence))
-    return first;
+  if (first > selected.time && selected.previous && stillDeployed(rows, selected, data, evidence)) return first;
+}
+
+function stillDeployed(rows: Release[], selected: Release, data: ChangeContext, evidence: IssueOccurrence) {
+  if (!evidence.windowFirstNs || !selected.event || !matchesOccurrence(selected.event, evidence)) return false;
+  const time = Number(BigInt(evidence.windowFirstNs) / 1_000_000n);
+  return time >= data.start && time <= data.end && selectRelease(rows, time)?.key === selected.key;
 }
 
 function issueRepository(data: ChangeContext, rows: Release[], evidence: IssueOccurrence) {
@@ -187,7 +192,7 @@ export function compareReleases(
   const baselineVersion = data.truncated ? undefined : priorVersion(rows, selected);
   const sourceFor: IssueSourceResolver = evidence => {
     if (!selected) return;
-    const first = occurrenceTime(selected, data, evidence);
+    const first = occurrenceTime(selected, rows, data, evidence);
     if (first === undefined) return;
     const repository = issueRepository(data, rows, evidence);
     if (!repository) return;

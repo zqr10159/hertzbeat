@@ -630,7 +630,11 @@ async function installIssue(page: Page, last = minute(8)) {
   await page.route('**' + api + '**', route => {
     const target = new URL(route.request().url());
     const data = responses.get(target.pathname.slice(api.length));
-    if (target.pathname === api) expect(target.searchParams.get('release')).toBe(release);
+    if (target.pathname === api) {
+      expect(target.searchParams.get('release')).toBe(release);
+      // The issue list uses the first error inside the filter. The Git lookup uses the first retained one.
+      issue.firstNs = Number(target.searchParams.get('start')) > minute(8) ? issue.lastNs : firstNs;
+    }
     return route.fulfill({ json: { code: 0, data } });
   });
 }
@@ -682,6 +686,8 @@ test('reopens a prior deployment for an earlier first error without attributing 
   await page.goBack();
   await expect(panel.getByRole('button', { name: 'Review from deployment time' })).toBeVisible();
   await expect(changed).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
 });
 
 test('opens a verified line from an alert and keeps the deployed revision separate from the last edit', async ({

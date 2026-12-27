@@ -21,7 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { buildServicesPath, type ServicesQuery } from '@/shared/navigation/services-path';
 import { useServiceInsights } from '../controller/use-service-insights';
 import { useDeliverySettings } from '../controller/use-delivery-settings';
-import type { ChangeContext, ChangeIdentity } from '../model/service-changes';
+import { changeKey, type ChangeContext, type ChangeIdentity } from '../model/service-changes';
 import { useReleaseInspection } from '../controller/use-release-inspection';
 import type { ServiceRuntimeSlot } from '../components/service-runtime-section';
 import type { ChangeSlots } from '../model/change-slots';
@@ -59,10 +59,10 @@ export function ServiceChangeWorkspace(props: Props) {
     <div className={styles.workspace}>
       <div className={styles.heading}>
         <Flex align="center" wrap gap="small">
-          <h3>{t('services.changes.selection')}</h3>
+          <h3>{t(changeKey('selection'))}</h3>
           {restoreKey && (
             <Button size="small" onClick={() => select(restoreKey)}>
-              {t('services.changes.restoreAtAlert')}
+              {t(changeKey('restoreAtAlert'))}
             </Button>
           )}
         </Flex>
@@ -72,11 +72,11 @@ export function ServiceChangeWorkspace(props: Props) {
         <Alert
           showIcon
           type="warning"
-          message={t('services.changes.settingsUnavailable')}
+          message={t(changeKey('settingsUnavailable'))}
           action={<Button onClick={() => void read.refetch()}>{t('common.retry')}</Button>}
         />
       )}
-      {!data.entityId && <p className={styles.hint}>{t('services.changes.registerHint')}</p>}
+      {!data.entityId && <p className={styles.hint}>{t(changeKey('registerHint'))}</p>}
       <ChangeSummary
         anchor={query.anchor}
         loadingSettings={read.isFetching}
@@ -138,7 +138,7 @@ function ChangeActions({ data, identity, query, inspection, CompareVersions, Log
       ) : (
         <UnassignedServiceActions scope={{ ...identity, start, end }} query={query} />
       )}
-      {LogIssues && inspect && <Button onClick={inspect}>{t('services.changes.inspectCommit')}</Button>}
+      {LogIssues && inspect && <Button onClick={inspect}>{t(changeKey('inspectCommit'))}</Button>}
       {CompareVersions && (
         <Suspense fallback={<span role="status">{t('common.loading')}</span>}>
           <CompareVersions

@@ -348,6 +348,7 @@ describe('code evidence for incident response', () => {
     };
     const issue = {
       firstNs: '260000000',
+      windowFirstNs: '315000000',
       release: deployed.version,
       revision: revision.commitSha,
       commit: 'c'.repeat(40),
@@ -357,11 +358,17 @@ describe('code evidence for incident response', () => {
     };
     const resolve = (data: ChangeContext = window) => {
       const rows = releases(data);
-      return compareReleases(data, rows, rows[0], settings).sourceFor;
+      return compareReleases(
+        data,
+        rows,
+        rows.find(row => row.previous),
+        settings
+      ).sourceFor;
     };
     const links = resolve()(issue);
     expect(links?.line).toBe(repo + '/-/blob/' + issue.revision + '/app/quote.java#L10');
     expect(links?.candidate).toBe(repo + '/-/commit/' + issue.commit);
+    expect(links?.beforeWindow).toBeDefined();
     expect(links?.attribution).toBeUndefined();
     expect(links?.comparison).toBeUndefined();
     for (const mismatch of [
@@ -372,6 +379,10 @@ describe('code evidence for incident response', () => {
       { revision: previous.commitSha },
       { release: previous.version },
       { path: 'other/quote.java' },
+      { windowFirstNs: undefined },
+      { windowFirstNs: '309999999' },
+      { windowFirstNs: '501000000' },
+      { firstNs: '314999999' },
       { firstNs: '249999999' },
       { firstNs: '250000000' },
       { firstNs: '501000000' }
@@ -380,6 +391,10 @@ describe('code evidence for incident response', () => {
     expect(resolve({ ...window, truncated: true })(issue)).toBeUndefined();
     expect(resolve({ ...window, previous: { ...deployed, rollback: true } })(issue)).toBeUndefined();
     expect(resolve({ ...window, previous: { ...deployed, eventId: 'redeployed' } })(issue)).toBeUndefined();
+    const retry = { ...deployed, time: 312, eventId: 'retry' };
+    expect(resolve({ ...window, events: [retry] })(issue)).toBeUndefined();
+    expect(resolve({ ...window, events: [{ ...retry, status: 'FAILED' }] })(issue)?.line).toEqual(links?.line);
+    expect(resolve({ ...window, deployments: [{ version: deployed.version, time: 315 }] })(issue)).toBeUndefined();
   });
 
   describe('non-merge range for a verified line comparison', () => {

@@ -32,19 +32,20 @@ export function LogIssueSuspect({
   query,
   sourceFor,
   firstNs,
+  release,
   samples
 }: {
   read: ReturnType<typeof useLogIssueSuspect>;
   query: LogExploreQuery;
   firstNs: string | null;
+  release: string;
   sourceFor?: IssueSourceResolver | undefined;
   samples: IssueSample[] | undefined;
 }) {
   const { t } = useTranslation();
   if (read.isFetching || read.isPending) return <p role="status">{t('common.loading')}</p>;
   if (!read.isError && read.data.state === 'matched') {
-    // The server requires a unique occurrence at this nanosecond within the issue.
-    const links = firstNs === read.data.firstNs ? sourceFor?.(read.data) : undefined;
+    const links = issueLinks(read.data, firstNs, release, sourceFor);
     return <CommitEvidence evidence={read.data} query={query} links={links} />;
   }
   const state = read.isError ? 'failed' : read.data.state;
@@ -65,6 +66,13 @@ export function LogIssueSuspect({
       )}
     </AttributionNotice>
   );
+}
+
+function issueLinks(evidence: MatchedCommit, first: string | null, release: string, resolve?: IssueSourceResolver) {
+  if (first === evidence.firstNs) return resolve?.(evidence);
+  // The list is filtered to the window. Only the service can verify that both errors belong to one deployment.
+  if (first && evidence.comparison && evidence.release === release)
+    return resolve?.({ ...evidence, windowFirstNs: first });
 }
 
 function isAvailableSample(row: IssueSample) {
