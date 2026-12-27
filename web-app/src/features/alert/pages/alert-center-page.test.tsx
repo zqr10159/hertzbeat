@@ -16,6 +16,7 @@
  */
 
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { BrowserRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import en from '@/assets/i18n/en-us.json';
@@ -105,6 +106,10 @@ const selectedRecords: AlertGroup[] = [
   { ...record, id: 3, status: 'resolved' }
 ];
 
+function renderCenter() {
+  return render(<AlertCenterPage />, { wrapper: BrowserRouter });
+}
+
 describe('AlertCenterPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -124,7 +129,7 @@ describe('AlertCenterPage', () => {
 
   it('renders server-local time and translated persisted values without browser date parsing', () => {
     const parse = vi.spyOn(Date, 'parse');
-    render(<AlertCenterPage />);
+    renderCenter();
 
     expect(screen.getByText('2026-07-17 08:09:10')).toBeInTheDocument();
     expect(parse).not.toHaveBeenCalled();
@@ -143,7 +148,7 @@ describe('AlertCenterPage', () => {
   });
 
   it('uses HertzBeat alert workbench semantics instead of raw Ant status tags', () => {
-    render(<AlertCenterPage />);
+    renderCenter();
 
     expect(document.querySelector('[data-alert-filter-workbench]')).toBeInTheDocument();
     expect(document.querySelector('[data-alert-workbench]')).toBeInTheDocument();
@@ -177,7 +182,7 @@ describe('AlertCenterPage', () => {
         total: 1
       }
     });
-    render(<AlertCenterPage />);
+    renderCenter();
 
     expect(screen.getByText('Checkout latency exceeded the threshold.')).toBeInTheDocument();
     expect(screen.getByText('checkout-api')).toBeInTheDocument();
@@ -186,7 +191,7 @@ describe('AlertCenterPage', () => {
   });
 
   it('resolves every scope placeholder from the locale catalog', () => {
-    render(<AlertCenterPage />);
+    renderCenter();
 
     expect(screen.getByPlaceholderText(en.instrumentation.field.serviceName)).toBeInTheDocument();
     expect(screen.getByPlaceholderText(en.instrumentation.field.serviceNamespace)).toBeInTheDocument();
@@ -196,7 +201,7 @@ describe('AlertCenterPage', () => {
 
   it('uses the shared operational frame and a compact empty result', () => {
     controller.state = buildState({ list: { kind: 'empty' } });
-    render(<AlertCenterPage />);
+    renderCenter();
 
     expect(document.querySelector('[data-hb-operational-page]')).toHaveAttribute('data-mode', 'data');
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
@@ -208,7 +213,7 @@ describe('AlertCenterPage', () => {
 
   it('opens an individual firing directly from the group row using its id, time and a safe return', () => {
     window.history.replaceState({}, '', '/alerts?password=secret&status=firing');
-    render(<AlertCenterPage />);
+    renderCenter();
 
     const direct = screen.getByRole('link', { name: 'Latency · alert.investigate' });
     const target = new URL(direct.getAttribute('href')!, window.location.href);
@@ -218,6 +223,8 @@ describe('AlertCenterPage', () => {
     expect(target.searchParams.get('returnTo')).toBe('/alerts?status=firing');
     expect(target.searchParams.get('timeZone')).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
     expect(screen.getByRole('button', { name: 'alert.expandDetails' })).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(direct);
+    expect(window.location.href).toBe(target.href);
   });
 
   it('lets operators pick a firing without opening its evidence or guessing between identical names', () => {
@@ -237,7 +244,7 @@ describe('AlertCenterPage', () => {
     const unanchored = { ...first, id: 13, activeAt: null, startAt: null };
     const group = { ...record, alerts: [first, second, unanchored] };
     controller.state = buildState({ list: { kind: 'ready', records: [group], total: 1 } });
-    render(<AlertCenterPage />);
+    renderCenter();
 
     expect(screen.queryByRole('link', { name: /alert.investigate/ })).not.toBeInTheDocument();
     const choose = screen.getByRole('button', { name: 'Latency · alert.investigate (3)' });
@@ -259,14 +266,14 @@ describe('AlertCenterPage', () => {
   it('withholds a direct investigation for alerts without a usable timestamp', () => {
     const group = { ...record, alerts: [{ ...record.alerts[0]!, startAt: null, activeAt: null }] };
     controller.state = buildState({ list: { kind: 'ready', records: [group], total: 1 } });
-    render(<AlertCenterPage />);
+    renderCenter();
     expect(screen.queryByRole('link', { name: /alert.investigate/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'alert.expandDetails' })).toBeVisible();
   });
 
   it('expands a group into the operator-facing child alert evidence from Angular', async () => {
     window.history.replaceState({}, '', '/alerts?password=secret&status=firing');
-    render(<AlertCenterPage />);
+    renderCenter();
 
     expect(screen.queryByRole('link', { name: 'alert.investigate' })).not.toBeInTheDocument();
 
@@ -309,7 +316,7 @@ describe('AlertCenterPage', () => {
     controller.state = buildState({
       list: { kind: 'ready', records: [{ ...record, alerts: [] }], total: 1 }
     });
-    render(<AlertCenterPage />);
+    renderCenter();
 
     expect(screen.queryByRole('button', { name: 'alert.expandDetails' })).not.toBeInTheDocument();
   });
@@ -334,7 +341,7 @@ describe('AlertCenterPage', () => {
         total: 1
       }
     });
-    render(<AlertCenterPage />);
+    renderCenter();
 
     fireEvent.click(screen.getByRole('button', { name: 'alert.expandDetails' }));
     fireEvent.click(screen.getByText('Checkout latency is above 500 ms.'));
@@ -362,7 +369,7 @@ describe('AlertCenterPage', () => {
     controller.state = buildState({
       list: { kind: 'ready', records: [{ ...record, alerts: [resourceAlert] }], total: 1 }
     });
-    render(<AlertCenterPage />);
+    renderCenter();
 
     fireEvent.click(screen.getByRole('button', { name: 'alert.expandDetails' }));
     fireEvent.click(screen.getByText('Checkout latency is above 500 ms.'));
@@ -378,7 +385,7 @@ describe('AlertCenterPage', () => {
   });
 
   it('confirms deletion before delegating the selected alert group', async () => {
-    render(<AlertCenterPage />);
+    renderCenter();
 
     fireEvent.click(screen.getByRole('button', { name: 'alert.moreActions' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'alert.delete' }));
@@ -389,14 +396,14 @@ describe('AlertCenterPage', () => {
   });
 
   it('restores Angular row selection for the visible alert group', () => {
-    render(<AlertCenterPage />);
+    renderCenter();
 
     fireEvent.click(screen.getByRole('checkbox', { name: 'common.tableSelection.selectAll' }));
     expect(controller.selectIds).toHaveBeenCalledWith([1]);
   });
 
   it('offers the four work-order export scopes while keeping selected export selection-aware', async () => {
-    render(<AlertCenterPage />);
+    renderCenter();
 
     fireEvent.click(screen.getByRole('button', { name: 'alert.export.label' }));
 
@@ -414,7 +421,7 @@ describe('AlertCenterPage', () => {
       list: { kind: 'ready', records: selectedRecords, total: selectedRecords.length },
       selectedIds: [1, 3]
     });
-    render(<AlertCenterPage />);
+    renderCenter();
 
     expect(screen.queryByRole('button', { name: 'alert.acknowledgeSelected' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'alert.resolveSelected' })).not.toBeInTheDocument();
@@ -455,7 +462,7 @@ describe('AlertCenterPage', () => {
         pageSize: 8
       }
     });
-    render(<AlertCenterPage />);
+    renderCenter();
 
     fireEvent.click(screen.getByRole('button', { name: 'alert.export.label' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'alert.export.filtered' }));
@@ -477,7 +484,7 @@ describe('AlertCenterPage', () => {
   });
 
   it('opens an explicit alert-update time range dialog before exporting by time', async () => {
-    render(<AlertCenterPage />);
+    renderCenter();
 
     fireEvent.click(screen.getByRole('button', { name: 'alert.export.label' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'alert.export.timeRange' }));
@@ -492,7 +499,7 @@ describe('AlertCenterPage', () => {
       list: { kind: 'ready', records: [selectedRecords[0]], total: 1 },
       selectedIds: [1]
     });
-    render(<AlertCenterPage />);
+    renderCenter();
 
     fireEvent.click(screen.getByRole('button', { name: 'alert.deleteSelected' }));
     expect(await screen.findByRole('dialog', { name: 'alert.deleteScope.title' })).toBeInTheDocument();
@@ -532,7 +539,7 @@ describe('AlertCenterPage', () => {
       number: 0,
       size: 25
     });
-    render(<AlertCenterPage />);
+    renderCenter();
 
     fireEvent.click(screen.getByRole('button', { name: 'alert.deleteSelected' }));
     fireEvent.click(await screen.findByRole('radio', { name: /alert\.deleteScope\.filteredTitle/ }));
@@ -564,7 +571,7 @@ describe('AlertCenterPage', () => {
       list: { kind: 'ready', records: [selectedRecords[0]], total: 101 },
       selectedIds: [1]
     });
-    render(<AlertCenterPage />);
+    renderCenter();
 
     fireEvent.click(screen.getByRole('button', { name: 'alert.deleteSelected' }));
     fireEvent.click(await screen.findByRole('radio', { name: /alert\.deleteScope\.filteredTitle/ }));
@@ -591,7 +598,7 @@ describe('AlertCenterPage', () => {
       list: { kind: 'ready', records: [record], total: 2 },
       selectedIds: [1]
     });
-    render(<AlertCenterPage />);
+    renderCenter();
 
     fireEvent.click(screen.getByRole('button', { name: 'alert.deleteSelected' }));
     fireEvent.click(await screen.findByRole('radio', { name: /alert\.deleteScope\.filteredTitle/ }));
@@ -616,7 +623,7 @@ describe('AlertCenterPage', () => {
     controller.state = buildState({
       list: { kind: 'ready', records: [{ ...record, status: 'firing' }], total: 1 }
     });
-    const view = render(<AlertCenterPage />);
+    const view = renderCenter();
 
     fireEvent.click(screen.getByRole('button', { name: 'alert.moreActions' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'alert.resolve' }));
@@ -627,7 +634,7 @@ describe('AlertCenterPage', () => {
     controller.state = buildState({
       list: { kind: 'ready', records: [{ ...record, status: 'resolved' }], total: 1 }
     });
-    render(<AlertCenterPage />);
+    renderCenter();
     fireEvent.click(screen.getByRole('button', { name: 'alert.moreActions' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'alert.reopen' }));
     fireEvent.click(await screen.findByRole('button', { name: 'alert.confirmReopen' }));
@@ -637,7 +644,7 @@ describe('AlertCenterPage', () => {
   it('restores acknowledge and unacknowledge for their exact alert states', async () => {
     const firing = { ...record, status: 'firing' as const };
     controller.state = buildState({ list: { kind: 'ready', records: [firing], total: 1 } });
-    const view = render(<AlertCenterPage />);
+    const view = renderCenter();
 
     fireEvent.click(screen.getByRole('button', { name: 'alert.moreActions' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'alert.acknowledge' }));
@@ -647,7 +654,7 @@ describe('AlertCenterPage', () => {
 
     const acknowledged = { ...record, status: 'acknowledged' as const };
     controller.state = buildState({ list: { kind: 'ready', records: [acknowledged], total: 1 } });
-    render(<AlertCenterPage />);
+    renderCenter();
 
     fireEvent.click(screen.getByRole('button', { name: 'alert.moreActions' }));
     expect(screen.getByRole('menuitem', { name: 'alert.resolve' })).toBeInTheDocument();
@@ -662,7 +669,7 @@ describe('AlertCenterPage', () => {
     ['error', 'alert.listLoadFailed']
   ])('renders distinct list %s state and delegates retry', (kind, evidence) => {
     controller.state = buildState({ list: { kind } });
-    render(<AlertCenterPage />);
+    renderCenter();
 
     expect(screen.getByText(evidence)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
@@ -674,7 +681,7 @@ describe('AlertCenterPage', () => {
       command: 'idle',
       recovery: { kind: 'delete', ids: [1], phase: 'proof', failure: 'unavailable' }
     });
-    render(<AlertCenterPage />);
+    renderCenter();
 
     expect(screen.getByText('common.unavailable')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'common.retry' }));
@@ -694,7 +701,7 @@ describe('AlertCenterPage', () => {
         failure: 'error'
       }
     });
-    render(<AlertCenterPage />);
+    renderCenter();
 
     expect(screen.getByText('alert.unacknowledgeFailed')).toBeInTheDocument();
     expect(screen.queryByText('alert.reopenFailed')).not.toBeInTheDocument();
@@ -702,7 +709,7 @@ describe('AlertCenterPage', () => {
 
   it('keeps an out-of-range ready page as a table instead of an empty result', () => {
     controller.state = buildState({ list: { kind: 'ready', records: [], total: 5 } });
-    render(<AlertCenterPage />);
+    renderCenter();
 
     expect(screen.queryByText('alert.empty')).not.toBeInTheDocument();
     expect(screen.getByRole('table')).toBeInTheDocument();
@@ -710,19 +717,19 @@ describe('AlertCenterPage', () => {
 
   it('renders summary unavailable and contract-error states independently', () => {
     controller.state = buildState({ summary: { kind: 'unavailable' } });
-    const view = render(<AlertCenterPage />);
+    const view = renderCenter();
     expect(screen.getByText('alert.summaryUnavailable')).toBeInTheDocument();
     view.unmount();
 
     controller.state = buildState({ summary: { kind: 'error' } });
-    render(<AlertCenterPage />);
+    renderCenter();
     expect(screen.getByText('alert.summaryLoadFailed')).toBeInTheDocument();
     expect(screen.queryByText('alert.summary.total')).not.toBeInTheDocument();
   });
 
   it('renders summary permission rejection without presenting stale totals', () => {
     controller.state = buildState({ summary: { kind: 'permission' } });
-    render(<AlertCenterPage />);
+    renderCenter();
 
     expect(screen.getByText('common.permission.roleRequiredDescription')).toBeInTheDocument();
     expect(screen.queryByText('alert.summary.total')).not.toBeInTheDocument();

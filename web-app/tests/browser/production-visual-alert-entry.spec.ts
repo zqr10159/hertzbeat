@@ -16,7 +16,7 @@
  */
 
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 import { installBackendContract } from './production-browser-support';
 
 const anchor = 1_784_250_060_000;
@@ -73,6 +73,7 @@ for (const width of [360, 1360]) {
       await expect(main.getByRole('checkbox', { name: name + ' (#7)' })).toBeAttached();
       const direct = main.getByRole('link', { name: name + ' · Investigate', exact: true });
       await expect(direct).toBeVisible();
+      await expect(direct).toHaveAttribute('href', /pageIndex%3D0%26pageSize%3D8/u);
       const target = new URL((await direct.getAttribute('href'))!, page.url());
       expect(target.pathname).toBe('/alerts/11/investigate');
       expect(target.searchParams.get('start')).toBe(String(anchor - 900_000));
@@ -85,6 +86,15 @@ for (const width of [360, 1360]) {
       }
       await direct.hover();
       await checkAlertTable(page);
+      const documents: string[] = [];
+      const record = (request: Request) => {
+        if (request.isNavigationRequest() && request.frame() === page.mainFrame()) documents.push(request.url());
+      };
+      page.on('request', record);
+      await direct.press('Enter');
+      await expect(page).toHaveURL(target.href);
+      page.off('request', record);
+      expect(documents).toEqual([]);
       await openAlerts(page, true);
       const choose = main.getByRole('button', { name: name + ' · Investigate (2)' });
       await expect(choose).toBeVisible();

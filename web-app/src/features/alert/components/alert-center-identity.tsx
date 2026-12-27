@@ -19,6 +19,7 @@ import { DownOutlined, SearchOutlined } from '@ant-design/icons';
 import { Button } from 'antd';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useLinkClickHandler, useLocation } from 'react-router-dom';
 
 import { buildAlertInvestigationPath } from '../model/alert-investigation-route';
 import {
@@ -81,18 +82,20 @@ export function AlertIdentityCell({ group, expansion }: { group: AlertGroup; exp
 
 export function AlertInvestigationLink({ alert, label }: { alert: AlertRecord; label: string }) {
   const { t } = useTranslation();
-  const { pathname, search, hash } = window.location;
+  const { pathname, search, hash } = useLocation();
   const href = buildAlertInvestigationPath(
     alert,
     Intl.DateTimeFormat().resolvedOptions().timeZone,
     pathname + search + hash
   );
+  const onClick = useLinkClickHandler(href ?? pathname);
   if (!href) return null;
   return (
     <Button
       aria-label={label}
       className={styles.diagnosticPrimary ?? ''}
       href={href}
+      onClick={onClick}
       icon={<SearchOutlined aria-hidden />}
       size="small"
       type="text"
